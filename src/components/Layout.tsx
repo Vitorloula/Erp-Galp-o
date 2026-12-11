@@ -162,6 +162,7 @@ export function Layout() {
     { para: '/relatorios', rotulo: 'Relatórios', icone: FileSpreadsheet },
     ...(pode.movimentar ? [{ para: '/inventario', rotulo: 'Inventário', icone: ClipboardList }] : []),
     ...(pode.convidar || pode.gerenciarEquipe ? [{ para: '/equipe', rotulo: 'Equipe', icone: Users }] : []),
+    { para: '/empresa', rotulo: 'Empresa', icone: Building2 },
     ...(WHATSAPP_ATIVO ? [{ para: '/whatsapp', rotulo: 'Atendimento WhatsApp', icone: MessageCircle }] : []),
     ...(ehAdmin ? [{ para: '/admin', rotulo: 'Painel da plataforma', icone: ShieldCheck }] : []),
   ]
