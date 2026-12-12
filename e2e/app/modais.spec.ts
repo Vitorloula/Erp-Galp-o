@@ -12,6 +12,11 @@ import { ehCelular, expect, test } from '../base.ts'
 type Medidas = Awaited<ReturnType<typeof medirModal>>
 
 async function medirModal(page: import('@playwright/test').Page) {
+  // A entrada do modal anima por 220 ms (.animar-modal); medir antes do fim
+  // captura a posição intermediária e reprova a checagem de centralização.
+  await page
+    .locator('[data-modal-painel]')
+    .evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))))
   return page.locator('[data-modal-painel]').evaluate(painel => {
     const corpo = painel.querySelector<HTMLElement>('[data-modal-corpo]')
     const rodape = painel.querySelector<HTMLElement>('[data-modal-rodape]')
@@ -108,7 +113,10 @@ test.describe('Modais', () => {
     await expect(d.getByRole('button', { name: 'Cancelar' })).toBeVisible()
     await expect(d.getByRole('button', { name: 'Continuar' })).toBeVisible()
     const barra = page.locator('[data-modal-subcabecalho]')
-    await expect(barra).toContainText('Etapa 1 de 4')
+    // T-055: o total de etapas vem do próprio indicador (3 com FISCAL_ATIVO=false,
+    // 4 com a etapa fiscal ativa) — o subtítulo tem que concordar com ele.
+    const totalEtapas = await d.locator('ol[aria-label="Etapas"] li').count()
+    await expect(barra).toContainText(`Etapa 1 de ${totalEtapas}`)
     await expect(barra.getByRole('button', { name: /Etapa 1: Dados/ })).toHaveAttribute('aria-current', 'step')
 
     // O que foi digitado nos Dados continua ao visitar a etapa seguinte e voltar.

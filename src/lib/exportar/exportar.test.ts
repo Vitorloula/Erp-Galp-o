@@ -6,6 +6,7 @@ import { calcularCobertura, sugerirCompra } from '../estoque'
 import { hojeISO, somarDias } from '../formato'
 import { intervaloRapido } from '../periodos'
 import { montarRelatorio } from '../relatorio'
+import type { LinhaPosicaoRel, LinhaResumoRel } from '../relatorio'
 import type { Lote, Movimentacao, Produto, TipoMov } from '../tipos'
 import { gerarExcel } from './excel'
 import { gerarPdf } from './pdf'
@@ -187,5 +188,109 @@ describe('exportação', () => {
 
     const pdf = Buffer.from(await (await gerarPdf(comServicos, 'Empresa Teste', SO_SERVICOS)).arrayBuffer())
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  })
+
+  it('exporta Resultado, posição zerada e seções com um item ou sem registros', async () => {
+    const base = await relatorioReposicao()
+    const resumo: LinhaResumoRel[] = [{
+      codigo: 'P1',
+      produto: 'Produto zerado',
+      categoria: 'Defensivo',
+      unidade: 'un',
+      saldoInicial: 0,
+      entradas: 0,
+      saidas: 0,
+      ajustes: 0,
+      saldoFinal: 0,
+    }]
+    const posicao: LinhaPosicaoRel[] = [{
+      codigo: 'P1',
+      produto: 'Produto zerado',
+      categoria: 'Defensivo',
+      lote: '',
+      validade: null,
+      saldo: 0,
+      unidade: 'un',
+      situacao: 'zerado',
+      situacaoTexto: 'Sem estoque',
+    }]
+    const r = {
+      ...base,
+      resumo,
+      posicao,
+      compras: base.compras.slice(0, 1),
+      movimentacoes: [{
+        id: 1,
+        data: new Date('2026-10-02T12:00:00.000Z'),
+        tipo: 'ENTRADA' as const,
+        tipoNome: 'Entrada',
+        codigo: 'P1',
+        produto: 'Produto zerado',
+        unidade: 'un',
+        lote: '',
+        validade: null,
+        quantidade: -2,
+        documento: '',
+        usuario: '',
+        observacao: '',
+      }],
+      resultado: {
+        faturamentoBruto: 10000,
+        cmv: 4000,
+        lucro: 6000,
+        margem: 60,
+        canceladas: 0,
+        valorSemCusto: 1500,
+        porProduto: [{
+          produto_id: 'p1',
+          codigo: 'P1',
+          produto: 'Produto zerado',
+          faturamento: 10000,
+          cmv: 4000,
+          lucro: 6000,
+          margem: 60,
+        }],
+      },
+      servicos: { linhas: [], faturamento: 0 },
+    }
+
+    const wb = await lerWb(await gerarExcel(r, 'Empresa Teste', { ...TODAS, resultado: true, servicos: true }))
+    expect(wb.worksheets.map(ws => ws.name)).toContain('Resultado')
+    expect(wb.worksheets.map(ws => ws.name)).toContain('Serviços')
+    expect(wb.getWorksheet('Resultado')?.getCell('A6').value).toBe('Faturamento bruto')
+    expect(wb.getWorksheet('Resultado')?.getCell('A13').value).toContain('Itens sem custo cadastrado')
+    expect(wb.getWorksheet('Serviços')?.getCell('A6').value).toBe('Nenhuma ordem de serviço no período.')
+    expect(wb.getWorksheet('Posição de estoque')?.getRow(6).getCell(2).fill).toMatchObject({
+      fgColor: { argb: 'FFFDE2E2' },
+    })
+  })
+
+  it('PDF: Resultado sem produtos/custos e Serviços vazios mostram suas tabelas de estado vazio', async () => {
+    const base = await relatorioDemo()
+    const r = {
+      ...base,
+      resultado: {
+        faturamentoBruto: 0,
+        cmv: 0,
+        lucro: 0,
+        margem: 0,
+        canceladas: 0,
+        valorSemCusto: 0,
+        porProduto: [],
+      },
+      servicos: { linhas: [], faturamento: 0 },
+    }
+
+    const pdf = Buffer.from(await (await gerarPdf(r, 'Empresa Teste', {
+      resumo: false,
+      movimentacoes: false,
+      posicao: false,
+      compras: false,
+      resultado: true,
+      servicos: true,
+    })).arrayBuffer())
+
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(pdf.length).toBeGreaterThan(3000)
   })
 })

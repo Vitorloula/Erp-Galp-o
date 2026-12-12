@@ -27,6 +27,16 @@ describe('totais da venda', () => {
     expect(t.total).toBe(0)
     expect(t.descontos).toEqual([1000, 500])
   })
+
+  it('venda vazia e soma de item igual preservam os demais itens', () => {
+    expect(calcularTotais([], 100)).toMatchObject({ subtotal: 0, desconto: 0, total: 0 })
+    const a = item(500)
+    const b = item(900, 1, { produtoId: 'outro' })
+    const itens = adicionarItem([a, b], { ...a, quantidade: 2 }, false)
+    expect(itens).toHaveLength(2)
+    expect(itens[0].quantidade).toBe(3)
+    expect(itens[1]).toBe(b)
+  })
 })
 
 describe('pagamento', () => {

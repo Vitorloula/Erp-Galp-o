@@ -1,19 +1,34 @@
 # Guia de Testes — ERP Galpão
 
-## 1. Estado atual (19/11/2026)
+## 1. Estado atual (12/12/2026 — GATE P0 do T-055 VERDE, ambiente local)
 
 | Comando | Exit | Resultado |
 |---|---|---|
-| `npm run lint` (`tsc -p . --noEmit`) | 0 | sem erros de tipo |
-| `npm test` (Vitest) | 0 | **152/152** em 14 arquivos |
-| `npm run test:sql` (PGlite) | 0 | **335/335** verificações (ciclo anterior; sem migration nesta entrega) |
-| `npm run build` | 0 | `tsc` + Vite + PWA |
-| `npx tsc -p e2e --noEmit` | 0 | specs e helpers E2E |
-| Playwright direcionado | 0 | No desktop: **Produtos 8/8**, **Serviços 9/9**, **Modais 6/6**, **Resultado 5/5** e **Navegação 14/14**. No celular: **Produtos 8/8**, **Serviços 9/9** e **Navegação 13/13** (1 skip do menu lateral). Tudo com `--workers=1`; a suíte inteira com 4 workers sofre com o fixture do servidor e a fila de sincronização (ver §5) |
+| `npx tsc -p e2e --noEmit` | 0 | specs e helpers E2E (P0 + D7 + gate de troca de conta) |
+| `npx playwright test --list` | 0 | **239 testes em 25 arquivos, 8 projetos** (contagem preservada) |
+| Focados D7 (`vendas-fila`, 2 projetos, `--workers=1`) | 0 | **8/8 verde em 47,3 s** — aba fiscal oculta, abas Vendas/Caixas ok, venda concluída ×2 |
+| Focados colateral (`resultado`, 2 projetos) | 0 | **10/10 verde** (as 5 falhas de 11/12 no celular eram do install concorrente) |
+| `npm test` | 0 | **222/222 em 13,6 s** (P4/P6 somou ~60 testes) |
+| `npm run test:cobertura` | 1 (de propósito) | baseline pós-P4/P6: lines 21,86 / st 21,66 / br 15,19 / fn 15,10% — thresholds 80/80/75/80 acima do baseline |
+| `npm run test:cobertura:pastas` | 1 (de propósito) | piso 85% por pasta: `lib` 98,78% ✓; reprovadas por design: components/contexto/lib-admin/lib-dados/pages |
+| **Suíte E2E completa 8 projetos (`--workers=1`)** | 0 | **236 passou / 0 falhou / 3 pulou em 11,1 min** — gate 239/25 FECHADO (§11 do laudo) |
 
-Laudo da última rodada (custo e lucro, T-036): `memoria/laudo-custo-lucro.md` — **aprovado, sem
-defeito aberto** (a margem com casa decimal saiu com vírgula no Painel, nos Relatórios, no Excel
-e no PDF; ver o mesmo laudo, D-1).
+Laudo da rodada: `memoria/laudo-p0-t055.md` — §8 (D-A/D-B revisados e provados),
+§9 (gate D-B permanente no "Tempo real" estendido por acréscimo), §10 (D7
+aplicada aos 4 testes do `vendas-fila`), §11 (gate verde final).
+
+Gates da rodada anterior (T-053) seguem valendo: `navegacao.spec` 27+1 pulado,
+`pdv.spec` 12/12; lint/vitest 162/162 e `test:sql` 378/378 inalterados (nenhuma
+linha de produto editada pelo QA; única mudança de produto do ciclo: D4 a11y do
+Programador em `Painel.tsx`, validada nos specs do Painel).
+
+Rodada da flag (spec temporário do QA, executado e removido): `/whatsapp`, `/whatsapp/conectar`
+e `/whatsapp/uso` redirecionam para o painel nos dois viewports; menu sem "Atendimento
+WhatsApp"; nenhum teste do repo referencia a flag (reativar é virar 1 linha).
+
+Laudo da última rodada (T-053, link "Empresa"): `memoria/laudo-navegacao-empresa-t053.md` —
+diff de 1 linha confirmado, spec sem edição, gates verdes; a cadeia T-052 → T-051 depende do
+commit/push desse diff.
 
 O E2E completo roda no CI com **retries** e **2 workers**. Localmente, para investigar
 falhas, use `--workers=1` e um projeto por vez:
@@ -83,7 +98,26 @@ npm run test:e2e:ci      # CI, com retries
 
 - `e2e/app/produtos.spec.ts`: catálogo, detalhe de lotes, mínimo persistido. O cadastro é
   preenchido em **etapas** (`e2e/apoio/etapas.ts` → `etapaProduto`/`salvarProduto`):
-  Dados → Preços → Estoque → Fiscal.
+  a ordem é lida do próprio app (`ol[aria-label="Etapas"]`) e o save acontece na
+  **última etapa existente** (3 com `FISCAL_ATIVO=false`, 4 com a fiscal ativa) —
+  o helper nunca fixa a lista (T-055 §3).
+- `e2e/app/painel-estoque.spec.ts`: Painel pós-redesign (T-055, D1-D4) — banner
+  "Produtos com saldo" lido no parágrafo inteiro ("10 de 12 cadastrados";
+  `getByText` resolvia só o `<span>` interno), navegação assertada no link
+  "Ver disponibilidade" **da seção** "Produtos e disponibilidade" (há dois no
+  Painel), cap de 5 em "Atenção na loja" com ordem por situação e **cor no
+  badge** (`#DC2626`/`#D97706` — as classes `linha-*` são da tabela do
+  Estoque, não do card), o 1º vencendo do card amarrado ao `?filtro=vencendo`
+  **ordenado por validade**, `[data-mov]` = lista de movimentações (5 hoje) e
+  o card "Resumo de hoje" pela região nomeada (D4). Celular: atalhos da grade
+  inferior escopados pelo vizinho "Escanear baixa" (o card "Ações rápidas" tem
+  outro link "Entrada").
+- `e2e/app/equipe-empresa.spec.ts`: troca de empresa (T-055, D1) — empresa nova
+  (mercadinho) mostra **"0 de 1"**: o RPC `criar_empresa` chama
+  `app.seed_segmento`, que semeia o produto "Diversos" (migration do PDV);
+  volta à de exemplo lendo "10 de 12" no parágrafo do banner. "Tempo real":
+  busca da 1ª aba deve sobreviver ao boot do app na 2ª aba (gate do defeito
+  D-B; `toHaveCount(1)` antes dos textos).
 - `e2e/app/servicos.spec.ts`: OS de ponta a ponta — recebimento em **3 etapas**
   (Cliente → Aparelho → Problema e prazo) com validação por etapa e dados preservados ao
   voltar (`continuarEtapa`/`voltarEtapa`), comprovante em 80 mm, total em centavos, pagamento
@@ -165,6 +199,26 @@ Para ver o relatório: `npm run test:e2e:relatorio`.
 
 ## 6. Dívidas conhecidas
 
+- **D-A (crítico, T-055, Programador): o wizard de produto não salva com
+  `FISCAL_ATIVO=false`** — `ProdutoForm.tsx` `enviar()` só salva na etapa
+  `fiscal`; com a flag desligada a última etapa é Estoque e o botão "Salvar"
+  vira no-op (sem toast, sem erro, diálogo aberto). Flag commitada em
+  `52cb279` (24/11) na saas: o cadastro/edição de produto está quebrado no
+  HEAD publicado e, se o deploy segue a branch, no site. Bloqueia 10 specs
+  (produtos ×4, resultado ×5, movimentar:179) × 2 projetos. Prova e correção
+  sugerida: `memoria/laudo-p0-t055.md` §3.
+- **D-B (médio, T-055, Programador/PO): abrir o app numa 2ª aba reinicia a
+  1ª** — o efeito `[usuario]` em `Rotas` (`App.tsx`) zera `ehSuperAdmin` a
+  cada evento de sessão cross-tab do supabase-js e desmonta o app inteiro por
+  ~200 ms; o que o operador digitou (buscas, formulários) se perde. Regressão
+  dos commits super-admin de 18/11. Bloqueia "Tempo real" ×2 projetos. Prova:
+  mesmo laudo, §2.
+- **`navegacao.spec.ts:51` vermelho no HEAD publicado (`f00de32`) desde 24/11**: o item
+  "Empresa" saiu do menu lateral no commit `52cb279`. **Corrigido no ambiente local pelo
+  T-053** (1 linha em `src/components/Layout.tsx`; navegacao verde 27+1 no QA de 10/12) —
+  enquanto o commit/push da cadeia não subir, o workflow "Testes" segue vermelho no GitHub
+  e a proteção de branch do T-052 bloqueia qualquer push, inclusive o commit isolado da
+  flag (T-051). Prova: `memoria/laudo-navegacao-empresa-t053.md`.
 - Suíte E2E completa instável com workers padrão; usar retries no CI e `--workers=1`
   ao depurar.
 - Sem `@testing-library`: componentes são validados por Playwright, não por teste

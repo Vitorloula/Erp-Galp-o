@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import { filtrarItensCompra, montarReposicao } from '../estoque'
 import { formatarEmbalagens, formatarNumero, hojeISO, somarDias } from '../formato'
+import type { ItemCompra } from '../estoque'
 import type { Lote, Produto } from '../tipos'
 import { gerarListaCompraExcel, gerarListaCompraPdf, nomeArquivoListaCompra } from './lista-compra'
 
@@ -162,5 +163,18 @@ describe('exportar lista de compras', () => {
     const emb = formatarEmbalagens(p.sugestaoCompra, p.produto.conteudo_embalagem)
     // Exatamente o que `gerarListaCompraPdf` monta: `${textoNumero(...)} ${unidade}${emb ? ` (${emb})` : ''}`.
     expect(`${formatarNumero(p.sugestaoCompra)} ${p.unidade}${emb ? ` (${emb})` : ''}`).toBe('8 kg (2 emb.)')
+  })
+
+  it('exporta um item com dados opcionais ausentes e usa o título singular', async () => {
+    const item: ItemCompra = { ...itens[0], minimo: null, cobertura: null }
+    const wb = await lerWb(await gerarListaCompraExcel([item], 'Empresa'))
+    const ws = wb.getWorksheet('Lista de compras')!
+
+    expect(String(ws.getCell('A2').value)).toContain('1 produto ·')
+    expect(ws.getCell('F6').value).toBeNull()
+    expect(ws.getCell('G6').value).toBeNull()
+
+    const pdf = Buffer.from(await (await gerarListaCompraPdf([item], 'Empresa')).arrayBuffer())
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   })
 })

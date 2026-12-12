@@ -37,6 +37,53 @@ Outros incompletos verificados: não encontrei marcadores TODO/FIXME explícitos
 
 Implementado como simulacao sem custo (T-046). Desligado em producao (FISCAL_ATIVO=false) ate validacao com contador e virada de 2027. F2+ (emissao real via NotaaS) depende de credenciais/secrets e homologacao.
 
-## Atendimento WhatsApp (T-047) - em andamento
+## IA do produto (T-047 WhatsApp + F5 do T-039) — PARKED em 10/12/2026
 
-F0/F1 implementados: Worker em worker/ (Cloudflare Workers + Queues + Hono), migrations 20261124/20261125, RPCs catalogo_publico/criar_pedido/consultar_pedido/confirmar_pedido. Telas no ERP: /whatsapp (Conversas), /whatsapp/conectar (Conectar), /whatsapp/uso (Uso e custo). Motor validado end-to-end com numero de teste da Meta. Pendente: Embedded Signup v5 real, troca de token, echoes (auto-pausa), tela de Pedidos operacional, aprovacao Meta (Tech Provider + verificacao de negocio), templates de pedido.
+Decisão do dono por custo: **desativar e ocultar, sem remoção definitiva**. `WHATSAPP_ATIVO = false`
+em `src/lib/recursos.ts` (código, 3 telas, `src/lib/dados/whatsapp.ts`, `worker/` e as 8 tabelas ficam;
+rollback = 1 linha).
+Nenhum uso ou custo observado, agora confirmado por API pelo **DevOps** (`memoria/laudo-devops-custo-2026-12.md`):
+1 única conta Cloudflare visível com **0 Workers e 0 Queues** (as filas `whatsapp-in`/`whatsapp-dlq` nem existem),
+0 cron, 0 Edge Functions, `vault.secrets` vazio, 0 chaves no cofre do OpenBot, e a única chave de LLM local
+(DeepSeek, da fábrica de agentes) está **sem saldo**. No banco de produção só há 1 canal com número placeholder
+`1234567890` e 10 mensagens do simulador, com `custo_usd` somando zero. `supabase/functions/admin-ia/index.ts:13-22`
+é stub e nenhuma tela do painel chama o agente.
+
+**Achado que ainda incomoda:** o site publicado (Cloudflare Pages `erp-galp-o`) é o build de 24/11 (`f00de32`),
+feito **antes** da flag, e o arquivo `index-PACJEdUM.js` no ar ainda contém "Atendimento WhatsApp". No ar, o menu
+continua exposto; é vitrine, não cobrança. Ticket **T-051** cuida do próximo deploy — e o DevOps confirmou que a
+publicação é **automática no push do branch `saas`** (GitHub → Pages, sem comando e sem CI na frente). Isso virou
+o ticket **T-052**: um push com testes vermelhos ia ao ar na frente das lojas do piloto.
+**Decisão do dono (10/12/2026):** T-052 adota proteção de branch exigindo workflow verde (prioridade 1, em andamento) e a
+mudança `WHATSAPP_ATIVO = false` vai em **commit operacional isolado**, fora do ciclo fiscal (T-048). Nada é enviado
+agora: primeiro a proteção provada, depois QA independente nos gates, só então o commit.
+**Status da proteção (10/12/2026, DevOps):** a `saas` agora exige pull request e as verificações `qualidade` + `e2e`, sem
+aprovador humano. Prova: push direto recusado em **branch de teste com a mesma configuração**, PR vermelho bloqueado, PR verde
+permitido, e a produção segue no arquivo antigo, sem disparo de publicação. **Ressalva honesta:** o push direto não foi testado
+na própria `saas`, de propósito, para não arriscar publicar algo; a configuração foi lida por interface e a recusa observada no
+branch equivalente. T-052 sai como **validado com ressalva** e sobra o **T-054** (opcional: exigir CI no *commit* de merge e
+aprovador humano).
+
+**Efeito colateral que vale ler duas vezes:** como `e2e` virou verificação obrigatória, o bug do menu "Empresa" (**T-053**) agora
+trava **qualquer** pull request para a `saas`, inclusive o da flag. Ordem real: T-053 → pull request do T-051. Enquanto isso, o menu da IA
+continua visível no site publicado (build de 24/11). Fim da linha do que dá para verificar sem login: faturamento e
+API tokens na Cloudflare, secrets do repo no GitHub e o painel Meta for Business exigem a conta do dono.
+
+Marcas no backlog: T-047 (parked, prio 4), F5 do T-039 (parked, não remover) e T-049 (requisito futuro de IA,
+só se a IA voltar).
+
+Foco no lugar: **fiscal** (T-048) — NotaaS **a integrar e a testar** em homologação (nenhuma chamada autenticada feita até 10/12/2026); emissão real em
+produção só depois de alguns clientes assinarem e da aprovação contábil da matriz. `FISCAL_ATIVO` segue
+`false` (o dono pediu para não propor ligá-lo agora). **Cobrança Asaas separada da emissão fiscal**: o
+T-034 ficou `deferred` (prio 3) justamente para não acrescentar custo antes das adesões.
+**Abrangência do fiscal:** vale para **todo regime que cada cliente informar** (CRT 1 Simples, CRT 2 excesso de
+sublimite, CRT 3 regime normal incluindo Presumido e Real, CRT 4 MEI, e Simples pelo regime regular de IBS/CBS
+quando aplicável), como **configuração por empresa/loja** e com **testes por regime × operação × documento**
+(NFC-e 65, NF-e 55, NFS-e conforme regime/município — Emissor Nacional **ou** sistema municipal, ex. Saatri), sem valores/CST inventados. João Dourado/BA é só o **primeiro exemplo de
+piloto**: nenhuma regra, alíquota ou default fica fixado nele.
+
+### Incompleto que a IA deixa atrás (não apagar, só não usar)
+
+1. **Service role como token do canal** — Evidência: `worker/src/supabase.ts:27` devolve `SUPABASE_SERVICE_ROLE_KEY` e `worker/src/meta/client.ts:30` a envia como Bearer para a Meta. Impacto: alto (risco latente de segurança se reativar sem corrigir); esforço M. Bloqueia reativação.
+2. **Validação E2E da IA não reproduzível** — Evidência: `DOCUMENTACAO_ERP.md` afirmava "motor validado end-to-end com número de teste da Meta"; T-047 e `memoria/auditoria-pendencias-2027.md:14-15` negam no HEAD. Documentação corrigida em 10/12/2026. Impacto: médio (decisão de produto foi tomada sobre promessa falsa); esforço S.
+3. **Contas/app Meta e eventual recurso em outra conta Cloudflare** — Evidência: nenhuma (não verificado pelo PO). Impacto: médio (cobrança órfã); esforço S. **Ação do dono/DevOps** antes de dar qualquer coisa como "sem cobrança ativa".

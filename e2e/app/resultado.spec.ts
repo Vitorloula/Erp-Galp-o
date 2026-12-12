@@ -50,8 +50,9 @@ test.describe('Resultado (custo e lucro)', () => {
     await vender(page, 'T036P', 2)
 
     await page.goto('/painel')
-    const card = page.getByRole('region', { name: 'Resultado de hoje' })
-    await expect(card).toContainText('Faturamento bruto')
+    // D4 (T-055): região nomeada "Resumo de hoje", rótulos atuais (Regra 4: sem reverter UI).
+    const card = page.getByRole('region', { name: 'Resumo de hoje' })
+    await expect(card).toContainText('Vendas hoje')
     await expect(card).toContainText('R$ 40,00')
     await expect(card).toContainText('Lucro bruto')
     await expect(card).toContainText('R$ 20,00')
@@ -103,7 +104,8 @@ test.describe('Resultado (custo e lucro)', () => {
     await esperarSincronizado(page)
 
     await page.goto('/painel')
-    const card = page.getByRole('region', { name: 'Resultado de hoje' })
+    // D4 (T-055): região nomeada "Resumo de hoje" (era "Resultado de hoje" no markup antigo).
+    const card = page.getByRole('region', { name: 'Resumo de hoje' })
     await expect(card).toContainText('R$ 0,00')
     await expect(card).toContainText('Sem vendas concluídas hoje')
   })

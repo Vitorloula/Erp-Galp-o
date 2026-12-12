@@ -49,23 +49,28 @@ export default defineConfig(({ command, mode }) => {
       // nativos (.node) do Rolldown/LightningCSS no worker em ambientes com PATH
       // incompleto no Windows. Mesmo resultado, mais determinístico.
       pool: 'vmThreads',
-      include: ['src/**/*.test.ts', 'servidor-local/**/*.test.ts'],
+      // Páginas grandes (Painel/Relatórios/Histórico) montam muita UI e podem
+      // passar de 5 s quando a cobertura instrumenta o código; o limite maior
+      // evita falso negativo sem afrouxar nenhum assert.
+      testTimeout: 30_000,
+      hookTimeout: 30_000,
+      include: ['src/**/*.test.{ts,tsx}', 'servidor-local/**/*.test.ts'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'json', 'html'],
+        include: ['src/**/*.{ts,tsx}'],
         exclude: [
-          'node_modules/**',
-          'dist/**',
-          '**/*.config.ts',
+          'src/**/*.test.{ts,tsx}',
           'src/main.tsx',
           'src/vite-env.d.ts',
-          'servidor-local/**'
+          'src/lib/tipos.ts',
+          'src/lib/admin/tipos.ts'
         ],
         thresholds: {
-          lines: 80,
-          functions: 80,
-          branches: 75,
-          statements: 80
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90
         }
       }
     },

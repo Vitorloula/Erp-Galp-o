@@ -1,0 +1,110 @@
+# Pacote P1 (fast-fail do CI) - PRONTO, NAO APLICADO
+#
+# Origem: memoria/plano-testes-velocidade-cobertura.md (Arquiteto, revisao 2) §4-§5, P1;
+#         memoria/laudo-ci-fastfail-e2e.md (DevOps, 11/12/2026).
+# Regra: so aplicar depois do sinal de P0 verde (QA/Programador). Sem commit, sem push,
+#        sem deploy, sem PR de teste sem autorizacao.
+#
+# Escopo: SOMENTE .github/workflows/testes.yml (1 arquivo). Nada de package.json nem
+#         playwright.config.ts: os knobs de retries/timeout/max-failures sao passados por
+#         CLI no proprio step do workflow, que sobrescreve a config.
+# Check obrigatorio: o nome do job continua `e2e` (sem matrix, sem agregador, sem renomear).
+
+name: Testes
+
+on:
+  push:
+    # Antes: `push:` sem filtro, ou seja, todo push rodava a suite inteira. Como o job
+    # dispara tambem em `pull_request`, cada push de branch gerava 2 runs com os mesmos
+    # 239 casos (runs #96 e #97 no commit 0af4d4c). O check obrigatorio `e2e` vem do
+    # evento `pull_request`, com o mesmo nome de job, entao nada se perde.
+    branches:
+      - saas
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    # Build, regras de negócio e RLS não precisam do Edge/Windows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Build (tipos + produção)
+        run: npm run build
+
+      - name: Testes de regras (Vitest)
+        run: npm test
+
+      - name: Testes de segurança do banco (PGlite)
+        run: npm run test:sql
+
+  e2e:
+    # Windows já traz o Microsoft Edge, usado pelos testes de ponta a ponta.
+    runs-on: windows-latest
+    # Rede de segurança do job (antes 90). O limite que manda é o do STEP abaixo:
+    # timeout de job cancela o job e deixa os steps seguintes `skipped` (foi o que
+    # aconteceu no run #97, que perdeu o relatorio), timeout de step apenas falha o step.
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes de ponta a ponta (Playwright + Edge)
+        # CLI sobrepoe o playwright.config.ts:
+        #   --workers=1       (identico ao de hoje no CI)
+        #   --retries=1       (era 3): cada teste quebrado custava 4 tentativas x 120 s = 8 min;
+        #                      nas 30 runs verdes houve no maximo 1 flaky/run, sempre
+        #                      recuperado no retry #1, entao 1 retry ainda cobre esse caso.
+        #   --timeout=60000   (config tinha 120_000): o teste verde mais lento medido levou
+        #                      14,8 s (p95 6,9 s), entao 60 s continua 4x o pior caso verde.
+        #   --max-failures=3  guarda de falha rapida: o Playwright so conta a falha depois
+        #                      do ultimo retry, entao cada teste quebrado custa 2 x 60 s = 2 min
+        #                      e a run para depois de 3. Sem isto, 16 testes quebrados estouram
+        #                      90 min (run #97: 61 tentativas, 45 batendo 120 s, ~82 dos 90 min).
+        run: npx tsc -p e2e && npx playwright test --workers=1 --retries=1 --timeout=60000 --max-failures=3
+        # `shell: bash` explicito: o runner do Windows usa pwsh por padrao e o encadeamento
+        # `&&` nao deve depender disso. O job `qualidade` (ubuntu) ja usa bash.
+        shell: bash
+        env:
+          CI: true
+        # Limite do STEP, nao so do job: se estourar, o step falha, o job continua e o
+        # relatorio abaixo ainda e publicado. 25 min folga sobre a meta (verde <=10 min,
+        # vermelho <=15 min).
+        timeout-minutes: 25
+
+      - name: Relatório dos testes de ponta a ponta
+        # `always()` em vez de `failure()`: com `failure()` o relatorio sumia justamente no
+        # caso que importa (job cancelado por tempo). `always()` tambem roda em
+        # cancelamento, entao o step tem timeout proprio de 5 min para nao segurar o run.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+          # Playwright morto no meio pode deixar o HTML incompleto: nao derrubar o job por isso.
+          if-no-files-found: warn
+        timeout-minutes: 5

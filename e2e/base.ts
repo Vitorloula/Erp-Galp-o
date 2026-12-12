@@ -101,5 +101,7 @@ export async function semRolagemHorizontal(page: Page) {
 }
 
 export async function valorKpi(card: Locator): Promise<number> {
-  return Number((await card.locator('span.text-2xl').innerText()).trim())
+  // T-055: os tiles do Painel usam span.text-xl; o componente Kpi
+  // (Relatórios e afins) continua com span.text-2xl. O card tem só um dos dois.
+  return Number((await card.locator('span.text-2xl, span.text-xl').first().innerText()).trim())
 }

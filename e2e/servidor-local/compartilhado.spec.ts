@@ -29,9 +29,14 @@ test('computador e celular compartilham o mesmo banco, em tempo real', async ({ 
 
   // 1. No computador: cria a conta (sem confirmação de e-mail no servidor local) e a empresa de exemplo
   await computador.goto('/painel')
-  await criarConta(computador, 'Gerente Teste', 'gerente@teste.local', 'teste-gerente-1')
+  // E-mail único por tentativa: no retry dentro da mesma execução o banco
+  // persistente já tem a conta fixa e o login trava em "Este e-mail já tem
+  // cadastro" (laudo-p1-aplicado-fastfail-e2e §10, DevOps 12/12).
+  const email = `gerente-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@teste.local`
+  await criarConta(computador, 'Gerente Teste', email, 'teste-gerente-1')
   await computador.getByRole('button', { name: 'Conhecer com dados de exemplo' }).click()
-  await expect(computador.getByRole('button', { name: /Produtos com saldo/ })).toContainText('10')
+  // D1 (T-055): o botão "Produtos com saldo" virou banner ("10 de 12 cadastrados").
+  await expect(computador.locator('p', { hasText: /de \d+ cadastrados/ })).toContainText('10 de 12 cadastrados')
 
   // 2. Convida o celular do pátio pela tela Equipe
   await computador.goto('/equipe')
@@ -40,8 +45,10 @@ test('computador e celular compartilham o mesmo banco, em tempo real', async ({ 
   const link = await computador.getByLabel('Link do convite').inputValue()
 
   // 3. No celular: abre o link, cria a conta e aceita o convite
+  // (e-mail único por tentativa pelo mesmo motivo do gerente acima)
   await celular.goto(link.replace(/^https?:\/\/[^/]+/, ''))
-  await criarConta(celular, 'Operador Pátio', 'patio@teste.local', 'teste-patio-1')
+  const emailPatio = `patio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@teste.local`
+  await criarConta(celular, 'Operador Pátio', emailPatio, 'teste-patio-1')
   await celular.getByRole('button', { name: 'Aceitar convite' }).click()
   await expect(toast(celular, /Você entrou na equipe/)).toBeVisible()
 
