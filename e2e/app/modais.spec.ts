@@ -12,6 +12,11 @@ import { ehCelular, expect, test } from '../base.ts'
 type Medidas = Awaited<ReturnType<typeof medirModal>>
 
 async function medirModal(page: import('@playwright/test').Page) {
+  // A entrada do modal anima por 220 ms (.animar-modal); medir antes do fim
+  // captura a posição intermediária e reprova a checagem de centralização.
+  await page
+    .locator('[data-modal-painel]')
+    .evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))))
   return page.locator('[data-modal-painel]').evaluate(painel => {
     const corpo = painel.querySelector<HTMLElement>('[data-modal-corpo]')
     const rodape = painel.querySelector<HTMLElement>('[data-modal-rodape]')
