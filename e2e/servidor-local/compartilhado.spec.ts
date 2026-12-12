@@ -45,8 +45,10 @@ test('computador e celular compartilham o mesmo banco, em tempo real', async ({ 
   const link = await computador.getByLabel('Link do convite').inputValue()
 
   // 3. No celular: abre o link, cria a conta e aceita o convite
+  // (e-mail único por tentativa pelo mesmo motivo do gerente acima)
   await celular.goto(link.replace(/^https?:\/\/[^/]+/, ''))
-  await criarConta(celular, 'Operador Pátio', 'patio@teste.local', 'teste-patio-1')
+  const emailPatio = `patio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@teste.local`
+  await criarConta(celular, 'Operador Pátio', emailPatio, 'teste-patio-1')
   await celular.getByRole('button', { name: 'Aceitar convite' }).click()
   await expect(toast(celular, /Você entrou na equipe/)).toBeVisible()
 
