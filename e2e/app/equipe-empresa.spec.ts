@@ -1,4 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test'
+import { adicionarMembro, entrarComo } from '../apoio/supabase.ts'
 import { abrirMovimentar, ehCelular, escolherProduto, expect, linhasEstoque, test, toast } from '../base.ts'
 
 /** Abre a troca de empresa/loja: no computador pelo menu lateral, no celular pela barra do topo. */
@@ -113,12 +114,17 @@ test.describe('Empresa e lojas', () => {
     await page.getByText('Mercadinho / conveniência').click()
     await page.getByRole('button', { name: /Criar empresa/ }).click()
     await expect(toast(page, 'Empresa Empresa Nova criada. Bom trabalho!')).toBeVisible()
-    await expect(page.getByRole('button', { name: /Produtos com saldo/ })).toContainText('0')
+    // D1 (T-055): "Produtos com saldo" é banner estático — valor lido por texto.
+    // O getByText(/de \d+ cadastrados/) resolvia só o <span> interno ("de N cadastrados"),
+    // sem o número; lê o parágrafo inteiro. "0 de 1": o seed_segmento (migration do PDV)
+    // semeia o produto "Diversos" para mercadinho — a empresa nova tem 1 cadastrado.
+    await expect(page.getByText('Produtos com saldo')).toBeVisible()
+    await expect(page.locator('p', { hasText: /de \d+ cadastrados/ })).toContainText('0 de 1')
     await expect(page.getByText('Empresa de exemplo:')).toHaveCount(0)
 
     const troca = await abrirTroca(page, info)
     await troca.getByRole('button', { name: /Agro Exemplo/ }).click()
-    await expect(page.getByRole('button', { name: /Produtos com saldo/ })).toContainText('10')
+    await expect(page.locator('p', { hasText: /de \d+ cadastrados/ })).toContainText('10 de 12')
     await page.reload() // a escolha fica guardada no aparelho
     await expect(page.getByText('Empresa de exemplo:')).toBeVisible()
   })
@@ -137,9 +143,11 @@ test.describe('Mais', () => {
 })
 
 test.describe('Tempo real', () => {
-  test('lançamento feito em uma aba aparece na outra sem recarregar', async ({ context, page }) => {
+  test('lançamento feito em uma aba aparece na outra sem recarregar', async ({ context, page, servidor, conta }, info) => {
     await page.goto('/estoque')
     await page.getByLabel('Buscar').fill('Óleo')
+    // Conta antes do texto: evita strict-mode violation se a lista ainda não filtrou (Regra 6).
+    await expect(linhasEstoque(page)).toHaveCount(1)
     await expect(linhasEstoque(page)).toContainText('35')
 
     const operador = await context.newPage()
@@ -149,6 +157,26 @@ test.describe('Tempo real', () => {
     await operador.getByRole('button', { name: 'Dar baixa de 10 L' }).click()
     await expect(toast(operador, /Saída registrada/)).toBeVisible()
 
+    // A busca da 1ª aba precisa sobreviver ao boot do app na 2ª aba (T-055 RC-3:
+    // bug de produto — a remontagem limpa o filtro; ver laudo-p0-t055).
+    await expect(linhasEstoque(page)).toHaveCount(1)
     await expect(linhasEstoque(page)).toContainText('25')
+
+    // GATE D-B (T-055, fase aditiva — fluxo e asserts originais acima idênticos):
+    // troca de conta REAL na 2ª aba (outro usuario.id) precisa continuar
+    // REMONTANDO a 1ª aba; o gate de super-admin recalcula quando o id muda
+    // (decisão do PO; laudo-p0-t055 §8). Mesmo total de testes, só acréscimo.
+    const bia = await adicionarMembro(servidor, conta.usuarioId, conta.empresaId, 'estoquista', 'Bia Troca')
+    await entrarComo(operador, servidor, bia.usuarioId)
+    await operador.goto('/estoque')
+    await expect(operador.getByLabel('Buscar')).toBeVisible()
+    // A 1ª aba remonta para a conta nova: o filtro da busca é zerado.
+    await expect(page.getByLabel('Buscar')).toHaveValue('')
+    // No computador dá para provar o papel novo: o item "Equipe" some do menu
+    // (estoquista não gerencia a equipe). No celular o menu é gaveta; o zerar
+    // do filtro acima já comprova a remontagem nos dois viewports.
+    if (!ehCelular(info)) {
+      await expect(page.getByRole('link', { name: 'Equipe' })).toHaveCount(0)
+    }
   })
 })

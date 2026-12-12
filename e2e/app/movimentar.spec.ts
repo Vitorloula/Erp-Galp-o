@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { abrirMovimentar, dataDaqui, escolherProduto, expect, linhasEstoque, saldoNoCartao, test, toast } from '../base.ts'
+import { salvarProduto } from '../apoio/etapas.ts'
 
 const botaoTipo = (page: Page, nome: 'Entrada' | 'Saída' | 'Ajuste') => page.getByRole('button', { name: nome, exact: true })
 
@@ -186,7 +187,9 @@ test.describe('Identificação do produto', () => {
     await expect(dialogo.getByLabel('Código de barras')).toHaveValue('7899999999991')
     await dialogo.getByLabel('Nome do produto *').fill('Herbicida Novo 100 SL')
     await dialogo.getByLabel('Unidade *').selectOption('L')
-    await dialogo.getByRole('button', { name: 'Salvar' }).click()
+    // D5 (T-055): o cadastro rápido segue o wizard completo (3 etapas com
+    // FISCAL_ATIVO=false); o helper caminha até a última etapa real e salva.
+    await salvarProduto(dialogo)
   
     // 🔧 CORREÇÃO: regex flexível — código auto-gerado pode variar ou não aparecer
     await expect(toast(page, /Produto cadastrado/)).toBeVisible()

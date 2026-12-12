@@ -284,7 +284,11 @@ export function Painel() {
       <div className="stagger-in grid grid-cols-1 gap-4 lg:grid-cols-12" style={{ animationDelay: '60ms' }}>
         {/* Resumo de hoje (8 cols) */}
         <div className="lg:col-span-8">
-          <div className="cartao rounded-2xl border border-zinc-200/80 p-5">
+          <div
+            role="region"
+            aria-label="Resumo de hoje"
+            className="cartao rounded-2xl border border-zinc-200/80 p-5"
+          >
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ponto">Resumo de hoje</h2>
               <span className="text-xs text-texto-secundario">{detalheResultado}</span>

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { lerArquivo, lerCSV, mapearLinhas, modeloCSV, numeroPlanilha, dataPlanilha } from './importacao'
+import {
+  dataPlanilha,
+  detectarSeparador,
+  lerArquivo,
+  lerCSV,
+  mapearLinhas,
+  modeloCSV,
+  normalizarCabecalho,
+  numeroPlanilha,
+} from './importacao'
 
 describe('importação de catálogo', () => {
   it('lê CSV com ponto e vírgula, aspas, quebra de linha e BOM', () => {
@@ -115,5 +124,93 @@ describe('importação de catálogo', () => {
     expect(r.erros).toEqual([])
     expect(r.linhas).toHaveLength(1)
     expect(r.linhas[0].nome).toBe('Produto exemplo')
+  })
+
+  it('normaliza cabeçalhos e detecta tab fora de aspas', () => {
+    expect(normalizarCabecalho('  Código de Barras  ')).toBe('codigo_de_barras')
+    expect(detectarSeparador('"coluna;com ponto e vírgula"\tvalor')).toBe('\t')
+    expect(detectarSeparador('a,b;c')).toBe(';')
+  })
+
+  it('lê aspas duplicadas e descarta linhas vazias no CSV', () => {
+    expect(lerCSV('nome;observacao\n"Produto ""A""";"texto;com separador"\n\n;;\n')).toEqual([
+      ['nome', 'observacao'],
+      ['Produto "A"', 'texto;com separador'],
+    ])
+  })
+
+  it('lê CSV, TSV e TXT e recusa formatos não suportados', async () => {
+    const arquivo = (name: string, conteudo: string) => ({
+      name,
+      text: async () => conteudo,
+    }) as unknown as File
+
+    await expect(lerArquivo(arquivo('CATALOGO.CSV', 'nome;unidade\nArroz;kg')))
+      .resolves.toEqual([['nome', 'unidade'], ['Arroz', 'kg']])
+    await expect(lerArquivo(arquivo('catalogo.tsv', 'nome\tunidade\nArroz\tkg')))
+      .resolves.toEqual([['nome', 'unidade'], ['Arroz', 'kg']])
+    await expect(lerArquivo(arquivo('catalogo.txt', 'nome,unidade\nArroz,kg')))
+      .resolves.toEqual([['nome', 'unidade'], ['Arroz', 'kg']])
+    await expect(lerArquivo({ name: 'catalogo.pdf' } as File))
+      .rejects.toThrow('Envie um arquivo .xlsx ou .csv.')
+  })
+
+  it('retorna vazio quando o XLSX não tem abas', async () => {
+    const ExcelJS = (await import('exceljs')).default
+    const arquivo = {
+      name: 'vazio.xlsx',
+      arrayBuffer: async () => await new ExcelJS.Workbook().xlsx.writeBuffer(),
+    } as unknown as File
+
+    await expect(lerArquivo(arquivo)).resolves.toEqual([])
+  })
+
+  it('converte números e datas válidas e rejeita valores fora do formato', () => {
+    expect(numeroPlanilha(undefined)).toBeNull()
+    expect(numeroPlanilha(' R$ 1.234,56 ')).toBe(1234.56)
+    expect(numeroPlanilha('2,5')).toBe(2.5)
+    expect(numeroPlanilha('2.5')).toBe(2.5)
+    expect(numeroPlanilha('')).toBeNull()
+    expect(numeroPlanilha('1,2,3')).toBeNull()
+    expect(numeroPlanilha('Infinity')).toBeNull()
+
+    expect(dataPlanilha(null)).toBeNull()
+    expect(dataPlanilha('')).toBeNull()
+    expect(dataPlanilha('5/2/2027')).toBe('2027-02-05')
+    expect(dataPlanilha('45000.5')).toBe('2023-03-15')
+    expect(dataPlanilha('20000')).toBeNull()
+    expect(dataPlanilha('60000')).toBeNull()
+    expect(dataPlanilha('2027.02.31')).toBeNull()
+  })
+
+  it('valida colunas opcionais e usa defaults sem descartar uma linha válida', () => {
+    const r = mapearLinhas([
+      ['nome', 'quantidade', 'lote', 'validade', 'controla_estoque', 'rastreio'],
+      ['Produto A', '', '', '', '', ''],
+      ['Produto B', '0', 'LT-2', '2027-01-03', 'não', 'série'],
+      ['Produto C', '0', '', '', 'talvez', 'desconhecido'],
+    ])
+
+    expect(r.erros).toEqual([])
+    expect(r.linhas).toMatchObject([
+      { unidade: 'un', quantidade: 0, controla_estoque: true, rastreio: 'nenhum' },
+      { quantidade: 0, lote: 'LT-2', validade: '2027-01-03', controla_estoque: false, rastreio: 'serie' },
+      { controla_estoque: true, rastreio: 'nenhum' },
+    ])
+  })
+
+  it('informa cabeçalho, nome, mínimo, embalagem, validade e quantidade inválidos', () => {
+    expect(mapearLinhas([]).erros).toEqual(['A planilha precisa ter o cabeçalho e pelo menos uma linha de produto.'])
+    expect(mapearLinhas([['unidade'], ['kg']]).erros).toEqual(['A planilha precisa ter a coluna "nome".'])
+
+    const validar = (coluna: string, valor: string) => mapearLinhas([
+      ['nome', coluna],
+      ['Produto', valor],
+    ])
+    expect(mapearLinhas([['nome'], ['']]).erros[0]).toContain('informe o nome')
+    expect(validar('estoque_minimo', '-1').erros[0]).toContain('estoque mínimo inválido')
+    expect(validar('conteudo_embalagem', '0').erros[0]).toContain('conteúdo por embalagem inválido')
+    expect(validar('validade', 'data inválida').erros[0]).toContain('validade inválida')
+    expect(validar('quantidade', '-1').erros[0]).toContain('quantidade inicial não pode ser negativa')
   })
 })

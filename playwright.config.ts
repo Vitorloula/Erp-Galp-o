@@ -27,7 +27,10 @@ const cameraFalsa = (video: string) => ({
 const APP = 'http://localhost:5180'
 const SERVIDOR_LOCAL = 'http://localhost:5182'
 // Banco novo a cada execução, para não tocar no banco local de verdade.
-const BANCO_SERVIDOR_LOCAL = join(tmpdir(), `galpao-e2e-banco-${process.pid}`)
+// Sufixo único por execução (timestamp + pid + aleatório): PID reciclado pelo
+// Windows reutilizava o diretório velho de outra run e colidia com o e-mail de
+// teste fixo do servidor-local (laudo-p1-aplicado-fastfail-e2e §10, DevOps 12/12).
+const BANCO_SERVIDOR_LOCAL = join(tmpdir(), `galpao-e2e-banco-${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2)}`)
 
 // --- A CORREÇÃO ESTÁ AQUI ---
 // Usa o Microsoft Edge (já instalado no Windows) se estiver no Windows.

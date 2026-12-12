@@ -105,7 +105,9 @@ test.describe('Relatórios', () => {
       'Serviços',
     ]
     for (const secao of SECOES_DO_RELATORIO) {
-      await page.getByLabel(secao, { exact: true }).uncheck()
+      // T-055: pelo papel de checkbox — o link do menu "Serviços" tem o mesmo
+      // nome acessível e deixava o getByLabel ambíguo (2 elementos).
+      await page.getByRole('checkbox', { name: secao }).uncheck()
     }
 
     // Com nenhuma seção, o download NÃO deve disparar (asserção comportamental,

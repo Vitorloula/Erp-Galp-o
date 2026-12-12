@@ -8,13 +8,23 @@
 - **Build de produção:** `npm run build` → **OK**.
 - **E2E direcionado:** importação, inventário por lote, LGPD e produtos passaram com
   `--workers=1`. O E2E completo roda no CI com retries.
-- **Backlog:** a fonte de verdade é `memoria/estado.json`. Estão abertos **T-028**
-  (piloto em loja real + restauração), **T-034** (NFC-e/Asaas server-side) e **T-035**
-  (rastreio por série/IMEI).
+- **Backlog:** a fonte de verdade é `memoria/estado.json`. Estão abertos **T-048** (fiscal com NotaaS em
+  homologação — foco atual), **T-028** (piloto em loja real + restauração), **T-034** (cobrança Asaas),
+  **T-035** (rastreio por série/IMEI), **T-037** (Ajuda/SAC) e **T-040** (e-mails). **Parkeds (prio 4):**
+  **T-047** (atendimento WhatsApp com IA) e **T-049** (requisito futuro de IA).
 - **Módulo fiscal (F1):** implementado como simulação sem custo, mas **desligado em produção**
   (`FISCAL_ATIVO = false` em `src/lib/recursos.ts`) até validação com contador e virada de 2027.
-- **Atendimento WhatsApp:** módulo em F0/F1. Worker em `worker/`, telas Conversas/Conectar/Uso
-  no ERP (`WHATSAPP_ATIVO = true`). Motor validado end-to-end com número de teste da Meta.
+- **Atendimento WhatsApp (IA):** **parked por decisão do dono (10/12/2026)** — `WHATSAPP_ATIVO = false`.
+  Worker em `worker/` e telas Conversas/Conectar/Uso continuam no repositório, sem deploy. No ambiente
+  auditado em 10/12/2026 não houve uso nem custo observado: 0 Workers na conta Cloudflare conectada ao MCP e
+  `LLM_API_KEY`/`META_ACCESS_TOKEN` vazios em `worker/.dev.vars` (arquivo existe, ignorado pelo git).
+  **Não verificado**: outras contas Cloudflare, app/número na Meta e chaves em produção (laudo do DevOps pendente). A contagem de custo existe no schema (`whatsapp_mensagens.custo_usd`,
+  `whatsapp_uso_diario`), mas nunca foi alimentada em produção. Validação end-to-end com número de teste da
+  Meta **não é reproduzível no HEAD** (ver T-047 em `memoria/estado.json`). Reativação só com os critérios de
+  custo/segurança do ticket.
+- **Fiscal (T-048):** NotaaS **a integrar e a testar** — nenhuma chamada autenticada e nenhuma homologação
+  foram feitas até 10/12/2026. Emissão real em produção só depois de alguns clientes assinarem e da aprovação
+  contábil da matriz. `FISCAL_ATIVO` segue `false` até a autorização separada do dono.
 
 ## 2. Arquitetura
 
@@ -246,11 +256,13 @@ O `ia-diaria.yml` usa a branch `saas` e o mesmo caminho de E2E com retries.
 - **T-035** (prio 2, produto): rastreio de eletrônicos por série/IMEI e garantia.
   O cadastro atual ainda oferece apenas rastreio por lote ou nenhum; remover a promessa
   de série da comunicação até o fluxo de recebimento, venda, devolução e inventário existir.
-- **T-047** (prio 2, integração): Atendimento WhatsApp (cliente final). F0/F1 implementados:
-  Worker em `worker/`, telas Conversas/Conectar/Uso, migrations `20261124`/`20261125`,
-  RPCs `catalogo_publico`/`criar_pedido`/`consultar_pedido`. Motor validado end-to-end
-  com número de teste da Meta. Pendente: Embedded Signup v5 real, troca de token, echoes
-  (auto-pausa), tela de Pedidos operacional, aprovação Meta (Tech Provider + verificação).
+- **T-047** (prio 4, **parked** desde 10/12/2026): Atendimento WhatsApp com agente de IA. F0/F1 existem no
+  repositório (Worker em `worker/`, telas Conversas/Conectar/Uso, migrations `20261124`/`20261125`,
+  RPCs `catalogo_publico`/`criar_pedido`/`consultar_pedido`), **mas nada foi implantado e nada é cobrado**:
+  0 Workers na conta Cloudflare, chaves de LLM/Meta vazias em `worker/.dev.vars`. A frase anterior deste
+  documento ("motor validado end-to-end com número de teste da Meta") **não é reproduzível no HEAD** e foi
+  corrigida. Reativação condicionada a: blindagem de token, custo medido por conversa, demanda real de loja
+  e aprovação Meta. Ver T-049 e `memoria/analise-ia-2026-12.md`.
 
 Concluídos nesta atualização: transferências atômicas e auditáveis entre lojas, custo
 unitário de entrada, configurações operacionais editáveis, paginação das listas de
@@ -281,6 +293,8 @@ O detalhe de cada item está em
 
 Tela /fiscal, migration 20261123120000_fiscal_conferencia.sql, src/lib/fiscal.ts, src/lib/dados/fiscal.ts. Conferencia sem custo, decisao da loja (emitir/sem_nota), fechamento do dia (fim do dia), politica assistida/automatica com vigencia 2027. Permissao decidirFiscal. **Desligado em producao** (`FISCAL_ATIVO = false`).
 
-## Modulo atendimento WhatsApp (T-047)
+## Modulo atendimento WhatsApp (T-047) — PARKED (10/12/2026): nenhum uso ou custo observado no ambiente auditado
 
-Worker em `worker/` (Cloudflare Workers + Queues + Hono). Migrations `20261124120000_whatsapp_atendimento.sql` e `20261125120000_whatsapp_pedidos.sql`. Telas no ERP: `/whatsapp` (Conversas), `/whatsapp/conectar` (Conectar), `/whatsapp/uso` (Uso e custo). RPCs: `catalogo_publico`, `criar_pedido`, `consultar_pedido`, `confirmar_pedido`. Motor validado end-to-end com numero de teste da Meta (Groq como LLM). Flags: `FISCAL_ATIVO=false`, `WHATSAPP_ATIVO=true`. Pendente: Embedded Signup v5 real, troca de token, echoes (auto-pausa), tela de Pedidos operacional, aprovacao Meta (Tech Provider + verificacao de negocio).
+Worker em `worker/` (Cloudflare Workers + Queues + Hono). Migrations `20261124120000_whatsapp_atendimento.sql` e `20261125120000_whatsapp_pedidos.sql`. Telas no ERP: `/whatsapp` (Conversas), `/whatsapp/conectar` (Conectar), `/whatsapp/uso` (Uso e custo). RPCs: `catalogo_publico`, `criar_pedido`, `consultar_pedido`, `confirmar_pedido`. Flags atuais: `FISCAL_ATIVO=false`, `WHATSAPP_ATIVO=false`.
+
+Status real (auditoria 10/12/2026): nenhum Worker implantado na conta Cloudflare conectada ao MCP, `worker/.dev.vars` sem chaves de LLM/Meta, Embedded Signup v5 e troca de token ainda TODO, `worker/src/supabase.ts:27` devolve a service role como token do canal (arriscado se reativar sem corrigir), sem testes do Worker no HEAD. A frase antiga "motor validado end-to-end com numero de teste da Meta (Groq como LLM)" **nao e reproduzivel** e nao deve ser usada como base para decisao de custo. Reativacao: criterios nos tickets T-047 e T-049 de memoria/estado.json.

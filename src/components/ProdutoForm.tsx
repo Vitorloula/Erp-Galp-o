@@ -212,7 +212,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
   /** A última etapa salva; as anteriores validam e avançam (Enter também avança). */
   function enviar(e: React.FormEvent) {
     e.preventDefault()
-    if (FISCAL_ATIVO && etapa === 'fiscal') return void salvar()
+    if (etapa === ETAPAS_PRODUTO.at(-1)?.id) return void salvar()
     avancar()
   }
 

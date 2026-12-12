@@ -108,7 +108,10 @@ test.describe('Modais', () => {
     await expect(d.getByRole('button', { name: 'Cancelar' })).toBeVisible()
     await expect(d.getByRole('button', { name: 'Continuar' })).toBeVisible()
     const barra = page.locator('[data-modal-subcabecalho]')
-    await expect(barra).toContainText('Etapa 1 de 4')
+    // T-055: o total de etapas vem do próprio indicador (3 com FISCAL_ATIVO=false,
+    // 4 com a etapa fiscal ativa) — o subtítulo tem que concordar com ele.
+    const totalEtapas = await d.locator('ol[aria-label="Etapas"] li').count()
+    await expect(barra).toContainText(`Etapa 1 de ${totalEtapas}`)
     await expect(barra.getByRole('button', { name: /Etapa 1: Dados/ })).toHaveAttribute('aria-current', 'step')
 
     // O que foi digitado nos Dados continua ao visitar a etapa seguinte e voltar.

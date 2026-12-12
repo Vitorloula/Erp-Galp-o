@@ -3,7 +3,21 @@ import type { Locator, Page } from '@playwright/test'
 /** Etapas do cadastro de produto (wizard Dados → Preços → Estoque → Fiscal). */
 export type EtapaProduto = 'Dados' | 'Preços' | 'Estoque' | 'Fiscal'
 
-const ORDEM_PRODUTO: EtapaProduto[] = ['Dados', 'Preços', 'Estoque', 'Fiscal']
+/**
+ * Ordem real das etapas do wizard, lida do próprio app: o indicador
+ * (`ol[aria-label="Etapas"]` dentro do diálogo) lista as etapas que existem
+ * neste build. Com FISCAL_ATIVO=false são 3 (Dados → Preços → Estoque);
+ * com a etapa fiscal ativa, 4. O teste nunca fixa a lista (T-055 §3).
+ */
+async function ordemProduto(dialogo: Locator): Promise<string[]> {
+  return dialogo.locator('ol[aria-label="Etapas"] li button').evaluateAll(botoes =>
+    botoes.map(botao =>
+      (botao.getAttribute('aria-label') ?? '')
+        .replace(/^Etapa \d+: /, '')
+        .replace(/ \(concluída\)$/, ''),
+    ),
+  )
+}
 
 /**
  * Navega até uma etapa do cadastro de produto, avançando ou voltando.
@@ -11,8 +25,12 @@ const ORDEM_PRODUTO: EtapaProduto[] = ['Dados', 'Preços', 'Estoque', 'Fiscal']
  * obrigatórios antes de chamar a próxima etapa.
  */
 export async function etapaProduto(dialogo: Locator, etapa: EtapaProduto) {
-  const alvo = ORDEM_PRODUTO.indexOf(etapa) + 1
-  for (let i = 0; i < ORDEM_PRODUTO.length + 1; i++) {
+  const ordem = await ordemProduto(dialogo)
+  if (!ordem.includes(etapa)) {
+    throw new Error(`Etapa "${etapa}" não existe neste build (etapas: ${ordem.join(' → ')})`)
+  }
+  const alvo = ordem.indexOf(etapa) + 1
+  for (let i = 0; i < ordem.length + 1; i++) {
     const rotulo = await dialogo.locator('[aria-current="step"]').getAttribute('aria-label')
     const atual = Number(rotulo?.match(/Etapa (\d+)/)?.[1] ?? 0)
     if (atual === alvo) return
@@ -21,9 +39,10 @@ export async function etapaProduto(dialogo: Locator, etapa: EtapaProduto) {
   throw new Error(`Não foi possível chegar à etapa ${etapa}`)
 }
 
-/** Vai até a última etapa e salva o produto. */
+/** Vai até a última etapa existente e salva o produto. */
 export async function salvarProduto(dialogo: Locator) {
-  await etapaProduto(dialogo, 'Fiscal')
+  const ordem = await ordemProduto(dialogo)
+  await etapaProduto(dialogo, ordem[ordem.length - 1] as EtapaProduto)
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click()
 }
 

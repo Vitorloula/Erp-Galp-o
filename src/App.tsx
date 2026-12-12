@@ -105,11 +105,12 @@ function Retaguarda({ chave }: { chave: string }) {
 function Rotas() {
   const { usuario, pronto, definindoSenha } = useAuth()
   const [ehSuperAdmin, setEhSuperAdmin] = useState<boolean | null>(null)
+  const usuarioId = usuario?.id
   useEffect(() => {
-    if (!usuario) { setEhSuperAdmin(false); return }
+    if (!usuarioId) { setEhSuperAdmin(false); return }
     setEhSuperAdmin(null)
     adminSouAdmin().then(setEhSuperAdmin).catch(() => setEhSuperAdmin(false))
-  }, [usuario])
+  }, [usuarioId])
 
   if (!configurado)
     return (

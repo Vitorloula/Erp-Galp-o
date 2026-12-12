@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emitirVenda, montarDadosNFCe, serieNFCe, type DadosNFCe, type EmissorNFCe } from './nfce'
+import { criarEmissorNFCe, emitirVenda, montarDadosNFCe, serieNFCe, type DadosNFCe, type EmissorNFCe } from './nfce'
 import type { Produto } from './tipos'
 
 const produto = (extra: Partial<Produto> = {}): Produto => ({
@@ -71,5 +71,27 @@ describe('NFC-e', () => {
     const dados: DadosNFCe = montarDadosNFCe({ vendaId: 'v1', numero: '01-000001', caixaNumero: 1, total: 10, emitidaEm: '2026-10-21', itens: [] })
     const r = await emitirVenda(emissor, dados)
     expect(r.status).toBe('nao_configurado')
+  })
+
+  it('o emissor padrão não está configurado e não chama serviços externos', async () => {
+    const emissor = criarEmissorNFCe()
+    const dados: DadosNFCe = montarDadosNFCe({
+      vendaId: 'v1',
+      numero: '01-000001',
+      caixaNumero: 1,
+      total: 10,
+      emitidaEm: '2026-10-21',
+      itens: [],
+    })
+
+    expect(emissor.configurado).toBe(false)
+    await expect(emissor.emitir(dados)).resolves.toEqual({
+      status: 'nao_configurado',
+      mensagem: 'Integração NFC-e não homologada nem configurada no servidor.',
+    })
+    await expect(emissor.cancelar('chave', 'motivo')).resolves.toEqual({
+      status: 'nao_configurado',
+      mensagem: 'Integração NFC-e não configurada no servidor.',
+    })
   })
 })
