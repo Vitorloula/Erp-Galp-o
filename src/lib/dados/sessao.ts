@@ -36,19 +36,27 @@ export async function sessaoAtual(aoAtualizar: (p: Perfil) => void): Promise<Per
   return salvo
 }
 
-export async function entrar(email: string, senha: string): Promise<Perfil> {
-  const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password: senha })
+export async function entrar(email: string, senha: string, captchaToken?: string): Promise<Perfil> {
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: email.trim(),
+    password: senha,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  })
   if (error) throw traduzirErro(error)
   return perfil(data.user.id, data.user.email ?? null)
 }
 
 /** Cria a conta. Retorna se é preciso confirmar o e-mail antes de entrar. */
-export async function criarConta(nome: string, email: string, senha: string): Promise<{ confirmarEmail: boolean }> {
+export async function criarConta(nome: string, email: string, senha: string, captchaToken?: string): Promise<{ confirmarEmail: boolean }> {
   if (senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.')
   const { data, error } = await sb.auth.signUp({
     email: email.trim(),
     password: senha,
-    options: { data: { nome: nome.trim() }, emailRedirectTo: window.location.origin },
+    options: {
+      data: { nome: nome.trim() },
+      emailRedirectTo: window.location.origin,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   })
   if (error) {
     if (/already registered/i.test(error.message)) throw new Error('Este e-mail já tem cadastro. Use "Entrar".')
@@ -61,8 +69,10 @@ export async function criarConta(nome: string, email: string, senha: string): Pr
   return { confirmarEmail: !data.session }
 }
 
-export async function enviarLinkNovaSenha(email: string) {
-  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+export async function enviarLinkNovaSenha(email: string, captchaToken?: string) {
+  const opcoes: { redirectTo: string; captchaToken?: string } = { redirectTo: window.location.origin }
+  if (captchaToken) opcoes.captchaToken = captchaToken
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), opcoes)
   if (error) throw traduzirErro(error)
 }
 

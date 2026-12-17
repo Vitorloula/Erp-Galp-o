@@ -1,8 +1,9 @@
 import { CircleCheck, KeyRound, LoaderCircle, Lock, Mail, MailOpen, User } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { conviteGuardado, useInfoConvite } from '../components/Convite'
 import { TelaCheia } from '../components/TelaCheia'
 import { useToast } from '../components/Toast'
+import { Turnstile, TURNSTILE_ATIVO, type TurnstileRef } from '../components/Turnstile'
 import { Aviso, Segmentado } from '../components/ui'
 import { useAuth } from '../contexto/Auth'
 import { sessao } from '../lib/dados'
@@ -16,9 +17,11 @@ export function Login() {
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [token, setToken] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [enviado, setEnviado] = useState<'confirmacao' | 'recuperacao' | null>(null)
+  const captcha = useRef<TurnstileRef>(null)
   const convite = useInfoConvite(conviteGuardado())
 
   function mudar(m: Modo) {
@@ -29,20 +32,36 @@ export function Login() {
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
     setErro('')
+    if (modo === 'criar' && !nome.trim()) return setErro('Informe seu nome.')
+    const tokenAtivo = TURNSTILE_ATIVO ? token ?? undefined : undefined
+    if (TURNSTILE_ATIVO && !tokenAtivo) return
     setEnviando(true)
     try {
-      if (modo === 'entrar') await entrar(email, senha)
-      else if (modo === 'recuperar') {
-        await sessao.enviarLinkNovaSenha(email)
+      if (modo === 'entrar') {
+        if (tokenAtivo) await entrar(email, senha, tokenAtivo)
+        else await entrar(email, senha)
+      } else if (modo === 'recuperar') {
+        if (tokenAtivo) await sessao.enviarLinkNovaSenha(email, tokenAtivo)
+        else await sessao.enviarLinkNovaSenha(email)
+        setToken(null)
         setEnviado('recuperacao')
       } else {
-        if (!nome.trim()) throw new Error('Informe seu nome.')
-        const r = await sessao.criarConta(nome, email, senha)
+        const r = tokenAtivo
+          ? await sessao.criarConta(nome, email, senha, tokenAtivo)
+          : await sessao.criarConta(nome, email, senha)
+        setToken(null) // o token do captcha é de uso único
         if (r.confirmarEmail) setEnviado('confirmacao')
-        else await entrar(email, senha)
+        // Com captcha ativo, o cadastro sem confirmação já abre a sessão: o Auth
+        // recebe SIGNED_IN. Repetir entrar() gastaria um token já usado.
+        else if (!TURNSTILE_ATIVO) await entrar(email, senha)
       }
     } catch (er) {
       setErro((er as Error).message)
+      // Token de uso único: qualquer falha de envio pede um desafio novo.
+      if (TURNSTILE_ATIVO) {
+        setToken(null)
+        captcha.current?.resetar()
+      }
     } finally {
       setEnviando(false)
     }
@@ -122,10 +141,14 @@ export function Login() {
             />
           </Campo>
         )}
-        <button className="btn btn-primario btn-grande w-full" disabled={enviando}>
+        <Turnstile ref={captcha} aoMudarToken={setToken} />
+        <button className="btn btn-primario btn-grande w-full" disabled={enviando || (TURNSTILE_ATIVO && !token)}>
           {enviando && <LoaderCircle className="size-5 animate-spin" />}
           {modo === 'entrar' ? (enviando ? 'Entrando...' : 'Entrar') : modo === 'criar' ? (enviando ? 'Criando...' : 'Criar conta') : 'Enviar link'}
         </button>
+        {TURNSTILE_ATIVO && !token && (
+          <p className="text-center text-xs text-slate-500" aria-live="polite">Complete a verificação de segurança para continuar.</p>
+        )}
         {modo === 'entrar' && (
           <button type="button" className="w-full text-center text-sm font-medium text-marca-escura hover:underline" onClick={() => mudar('recuperar')}>
             Esqueci minha senha

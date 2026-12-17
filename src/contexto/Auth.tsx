@@ -7,7 +7,7 @@ interface AuthValor {
   pronto: boolean
   /** Entrou pelo link de "esqueci minha senha": precisa definir a nova senha. */
   definindoSenha: boolean
-  entrar(email: string, senha: string): Promise<void>
+  entrar(email: string, senha: string, captchaToken?: string): Promise<void>
   sair(): Promise<void>
   senhaDefinida(): void
   atualizarUsuario(p: Perfil): void
@@ -41,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     usuario,
     pronto,
     definindoSenha: definindoSenha && !!usuario,
-    async entrar(email, senha) {
-      setUsuario(await sessao.entrar(email, senha))
+    async entrar(email, senha, captchaToken) {
+      setUsuario(captchaToken ? await sessao.entrar(email, senha, captchaToken) : await sessao.entrar(email, senha))
     },
     async sair() {
       await sessao.sair()

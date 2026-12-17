@@ -35,6 +35,7 @@ function Sonda() {
       <span data-testid="usuario">{auth.usuario?.nome ?? 'sem'}</span>
       <span data-testid="senha">{auth.definindoSenha ? 'definindo' : 'ok'}</span>
       <button type="button" onClick={() => void auth.entrar('ana@teste.com', 'segredo')}>Entrar</button>
+      <button type="button" onClick={() => void auth.entrar('bia@teste.com', 'segredo', 'token-captcha')}>Entrar com captcha</button>
       <button type="button" onClick={() => void auth.sair()}>Sair</button>
       <button type="button" onClick={() => auth.senhaDefinida()}>Definiu</button>
       <button type="button" onClick={() => auth.atualizarUsuario({ id: 'u2', nome: 'Bia', email: null })}>Atualizar</button>
@@ -96,6 +97,17 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('usuario').textContent).toBe('Bia')
     fireEvent.click(screen.getByRole('button', { name: 'Definiu' }))
     expect(screen.getByTestId('senha').textContent).toBe('ok')
+  })
+
+  it('repassa o token do captcha ao entrar', async () => {
+    h.sessaoAtual.mockResolvedValue(null)
+    h.entrar.mockResolvedValue({ id: 'u2', nome: 'Bia', email: 'bia@teste.com' })
+    render(<AuthProvider><Sonda /></AuthProvider>)
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('pronto'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar com captcha' }))
+    await waitFor(() => expect(screen.getByTestId('usuario').textContent).toBe('Bia'))
+    expect(h.entrar).toHaveBeenCalledWith('bia@teste.com', 'segredo', 'token-captcha')
   })
 
   it('interrompe a atualização depois de desmontar', async () => {

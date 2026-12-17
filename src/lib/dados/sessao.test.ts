@@ -189,4 +189,56 @@ describe('sessão do usuário', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(receber).not.toHaveBeenCalled()
   })
+
+  it('repassa captchaToken nas três ações e não o envia quando não há token', async () => {
+    vi.mocked(sb.auth.signInWithPassword).mockResolvedValue({ data: { user: { id: 'u1', email: 'ana@teste.com' } }, error: null } as never)
+    fromHandler = () => ({ data: { id: 'u1', nome: 'Ana', email: 'ana@teste.com' }, error: null })
+
+    await sessao.entrar('ana@teste.com', 'segredo', 'token-login')
+    expect(sb.auth.signInWithPassword).toHaveBeenLastCalledWith({
+      email: 'ana@teste.com',
+      password: 'segredo',
+      options: { captchaToken: 'token-login' },
+    })
+
+    await sessao.entrar('ana@teste.com', 'segredo')
+    expect(sb.auth.signInWithPassword).toHaveBeenLastCalledWith({ email: 'ana@teste.com', password: 'segredo' })
+
+    vi.mocked(sb.auth.signUp).mockResolvedValue({ data: { user: { identities: [{}] }, session: null }, error: null } as never)
+    await sessao.criarConta('Ana', 'ana@teste.com', '123456', 'token-cadastro')
+    expect(sb.auth.signUp).toHaveBeenLastCalledWith({
+      email: 'ana@teste.com',
+      password: '123456',
+      options: { data: { nome: 'Ana' }, emailRedirectTo: 'https://erp.teste', captchaToken: 'token-cadastro' },
+    })
+
+    await sessao.criarConta('Ana', 'ana@teste.com', '123456')
+    expect(sb.auth.signUp).toHaveBeenLastCalledWith({
+      email: 'ana@teste.com',
+      password: '123456',
+      options: { data: { nome: 'Ana' }, emailRedirectTo: 'https://erp.teste' },
+    })
+
+    await sessao.enviarLinkNovaSenha('ana@teste.com', 'token-recuperar')
+    expect(sb.auth.resetPasswordForEmail).toHaveBeenLastCalledWith('ana@teste.com', {
+      redirectTo: 'https://erp.teste',
+      captchaToken: 'token-recuperar',
+    })
+
+    await sessao.enviarLinkNovaSenha('ana@teste.com')
+    expect(sb.auth.resetPasswordForEmail).toHaveBeenLastCalledWith('ana@teste.com', { redirectTo: 'https://erp.teste' })
+  })
+
+  it('traduz erro de captcha nas três ações para a mensagem clara', async () => {
+    const erro = { message: 'captcha protection: request disallowed (invalid-input-response)', code: 'captcha_failed' }
+
+    vi.mocked(sb.auth.signInWithPassword).mockResolvedValue({ data: { user: null }, error: erro } as never)
+    await expect(sessao.entrar('ana@teste.com', 'segredo', 'token')).rejects.toThrow('Falha na verificação de segurança. Tente novamente.')
+
+    vi.mocked(sb.auth.signUp).mockResolvedValue({ data: { user: null, session: null }, error: erro } as never)
+    await expect(sessao.criarConta('Ana', 'ana@teste.com', '123456', 'token')).rejects.toThrow('Falha na verificação de segurança. Tente novamente.')
+
+    vi.mocked(sb.auth.resetPasswordForEmail).mockResolvedValue({ data: null, error: erro } as never)
+    await expect(sessao.enviarLinkNovaSenha('ana@teste.com', 'token')).rejects.toThrow('Falha na verificação de segurança. Tente novamente.')
+  })
 })

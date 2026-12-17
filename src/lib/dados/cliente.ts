@@ -33,6 +33,7 @@ export function traduzirErro(e: ErroBanco | null | undefined): Error {
   const txt = `${msg} ${e?.details ?? ''}`
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg))
     return new Error('Sem conexão com o servidor. Verifique a internet e tente novamente.')
+  if (/captcha/i.test(msg)) return new Error('Falha na verificação de segurança. Tente novamente.')
   if (msg === 'Invalid login credentials') return new Error('E-mail ou senha incorretos.')
   if (/Email not confirmed/i.test(msg)) return new Error('E-mail ainda não confirmado. Verifique sua caixa de entrada.')
   switch (e?.code) {

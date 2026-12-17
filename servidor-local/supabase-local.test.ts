@@ -147,6 +147,47 @@ describe('Auth (cadastro sem confirmação, como no servidor local)', LENTO, () 
     const u = await fetch(`${a.url}/auth/v1/user`, { headers: { apikey: CHAVE_ANON_LOCAL, authorization: `Bearer ${adulterado}` } })
     expect(u.status).toBe(403)
   })
+
+  test('corpo com gotrue_meta_security (captcha) não muda as respostas de cadastro, login e recuperação', async () => {
+    const c = a.cliente()
+    const cadastro = await c.auth.signUp({
+      email: 'turnstile@teste.local',
+      password: 'segredo1',
+      options: { captchaToken: 'token-de-teste' },
+    })
+    expect(cadastro.error).toBeNull()
+    expect(cadastro.data.session?.access_token).toBeTruthy()
+
+    const repetido = await a.cliente().auth.signUp({
+      email: 'turnstile@teste.local',
+      password: 'segredo1',
+      options: { captchaToken: 'outro-token' },
+    })
+    expect(repetido.error).toMatchObject({ code: 'user_already_exists', status: 422 })
+
+    const entrou = await a.cliente().auth.signInWithPassword({
+      email: 'turnstile@teste.local',
+      password: 'segredo1',
+      options: { captchaToken: 'token-de-teste' },
+    })
+    expect(entrou.error).toBeNull()
+    expect(entrou.data.session?.access_token).toBeTruthy()
+
+    const errada = await a.cliente().auth.signInWithPassword({
+      email: 'turnstile@teste.local',
+      password: 'outra',
+      options: { captchaToken: 'token-de-teste' },
+    })
+    expect(errada.error).toMatchObject({ code: 'invalid_credentials', status: 400 })
+
+    const recuperar = await a.cliente().auth.resetPasswordForEmail('turnstile@teste.local', { captchaToken: 'token-de-teste' })
+    expect(recuperar.error).toBeNull()
+    expect(a.supabase.emails.some(e => e.para === 'turnstile@teste.local' && e.tipo === 'recovery')).toBe(true)
+
+    const desconhecido = await a.cliente().auth.resetPasswordForEmail('ninguem-captcha@teste.local', { captchaToken: 'token-de-teste' })
+    expect(desconhecido.error).toBeNull()
+    expect(a.supabase.emails.some(e => e.para === 'ninguem-captcha@teste.local')).toBe(false)
+  })
 })
 
 // ---------------------------------------------------------------------------
