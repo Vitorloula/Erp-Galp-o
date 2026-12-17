@@ -1,0 +1,22 @@
+{
+  "empresa": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "nome": "Mercadinho Bom Preço",
+    "razao_social": "Mercadinho Bom Preço Ltda",
+    "documento": "12345678000199"
+  },
+  "assinatura": {
+    "plano_id": "teste",
+    "status": "trial",
+    "trial_ate": "2026-12-30T12:00:00+00:00",
+    "pago_ate": null,
+    "asaas_customer_id": null,
+    "asaas_subscription_id": null
+  },
+  "plano": {
+    "id": "essencial",
+    "nome": "Essencial",
+    "preco_mensal": 79.9
+  },
+  "contato_email": "bruno@mercado.test"
+}

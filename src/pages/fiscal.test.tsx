@@ -261,7 +261,7 @@ describe('Fiscal — carga e conferência', () => {
         numero: 3,
         nfce_status: 'pendente',
         nfce_decisao: 'sem_nota',
-        nfce_motivo: 'Cliente não pediu',
+        nfce_motivo: 'Venda encerrada sem nota',
         nfce_decidido_em: `${hojeISO()}T12:05:00`,
       }),
       linha({ ...base, venda_id: 'v4', numero: 4, nfce_status: 'pendente', nfce_decisao: 'emitir' }),
@@ -276,7 +276,7 @@ describe('Fiscal — carga e conferência', () => {
     expect(screen.getByText('Sem nota')).toBeTruthy()
     expect(screen.getByText('Na fila para emitir')).toBeTruthy()
     expect(screen.getByText('Na fila (falhou)')).toBeTruthy()
-    expect(screen.getByText('Motivo: Cliente não pediu · 12:05')).toBeTruthy()
+    expect(screen.getByText('Motivo: Venda encerrada sem nota · 12:05')).toBeTruthy()
 
     expect(screen.queryByRole('button', { name: /^Emitir$/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sem nota' })).toBeNull()
@@ -312,11 +312,15 @@ describe('Fiscal — carga e conferência', () => {
       await screen.findByRole('heading', { name: `Conferência de ${formatarData(ontem)}` }),
     ).toBeTruthy()
     expect(h.fiscal.listarConferencia).toHaveBeenLastCalledWith('e1', 'l1', ontem)
-    expect(screen.getByText(/Este dia já passou: as vendas sem decisão não podem mais ser emitidas/)).toBeTruthy()
+    expect(
+      screen.getByText(/Este dia já passou: as vendas sem decisão continuam pendentes, não podem mais ser emitidas/),
+    ).toBeTruthy()
 
     const venda = linhaDaVenda('01-000002')
     expect(venda.textContent).toMatch(new RegExp(`${formatarData(ontem)} · Caixa 1 · Ana`))
-    expect(within(venda).getByText('Ficou sem decisão no dia: vale como sem nota.')).toBeTruthy()
+    expect(
+      within(venda).getByText('Ficou sem decisão no dia: pendência em aberto, não foi marcada como sem nota.'),
+    ).toBeTruthy()
     expect(within(venda).queryByRole('button', { name: /^Emitir$/ })).toBeNull()
     expect(within(venda).queryByRole('button', { name: 'Sem nota' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Emitir as/ })).toBeNull()
@@ -375,8 +379,8 @@ describe('Fiscal — carga e conferência', () => {
     expect(screen.getByRole('link', { name: 'Informar regime' }).getAttribute('href')).toBe('/empresa')
     expect(screen.getByText('3 venda(s) de dias anteriores ficaram sem decisão')).toBeTruthy()
     expect(screen.getByText(/\(desde 01\/12\/2026\)/)).toBeTruthy()
-    expect(screen.getByText(/Elas não podem mais ser emitidas por aqui — valem como sem nota/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Registrar como sem nota' })).toBeTruthy()
+    expect(screen.getByText(/Elas continuam como pendência explícita e não foram marcadas como sem nota/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Conferir pendências' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Configurar/ }).getAttribute('href')).toBe('/empresa')
     expect(screen.getByRole('link', { name: 'Ajustar na Empresa' }).getAttribute('href')).toBe('/empresa')
   })
@@ -539,8 +543,11 @@ describe('Fiscal — decisões', () => {
     fireEvent.click(salvar)
     expect(h.fiscal.decidirNFCe).not.toHaveBeenCalled()
 
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cliente não pediu a nota' }))
-    expect(motivo.value).toBe('Cliente não pediu a nota')
+    expect(within(dialogo).queryByText(/pediu/i)).toBeNull()
+    expect(within(dialogo).getByRole('button', { name: 'Faltam dados fiscais no produto' })).toBeTruthy()
+    expect(within(dialogo).getByRole('button', { name: 'Venda encerrada sem nota' })).toBeTruthy()
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Faltam dados fiscais no produto' }))
+    expect(motivo.value).toBe('Faltam dados fiscais no produto')
     expect(salvar.disabled).toBe(false)
 
     fireEvent.click(salvar)
@@ -548,7 +555,7 @@ describe('Fiscal — decisões', () => {
     await waitFor(() =>
       expect(h.toast.sucesso).toHaveBeenCalledWith('Venda 01-000001 registrada sem nota.'),
     )
-    expect(h.fiscal.decidirNFCe).toHaveBeenCalledWith('v1', 'sem_nota', 'Cliente não pediu a nota')
+    expect(h.fiscal.decidirNFCe).toHaveBeenCalledWith('v1', 'sem_nota', 'Faltam dados fiscais no produto')
     expect(h.dados.recarregar).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
@@ -598,6 +605,8 @@ describe('Fiscal — fechamento do dia', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Fechar o dia$/ }))
     const dialogo = screen.getByRole('dialog')
     expect(within(dialogo).getByRole('heading', { name: 'Fim do dia' })).toBeTruthy()
+    expect(dialogo.textContent).toContain('pendência explícita')
+    expect(dialogo.textContent).toContain('não marca nenhuma venda como sem nota automaticamente')
 
     const emitirAntes = within(dialogo).getByRole('checkbox', {
       name: /Marcar as 2 prontas para emitir antes de fechar/,
@@ -611,7 +620,7 @@ describe('Fiscal — fechamento do dia', () => {
 
     await waitFor(() =>
       expect(h.toast.sucesso).toHaveBeenCalledWith(
-        '2 venda(s) marcada(s) para emitir. 1 venda(s) registrada(s) sem nota.',
+        '2 venda(s) marcada(s) para emitir. 1 venda(s) continuam pendentes de decisão (não foram marcadas como sem nota).',
       ),
     )
     expect(h.fiscal.decidirNFCe.mock.calls.map(c => c[0])).toEqual(['v1', 'v2'])
@@ -636,7 +645,9 @@ describe('Fiscal — fechamento do dia', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Fechar o dia' }))
 
     await waitFor(() =>
-      expect(h.toast.sucesso).toHaveBeenCalledWith('2 venda(s) registrada(s) sem nota.'),
+      expect(h.toast.sucesso).toHaveBeenCalledWith(
+        '2 venda(s) continuam pendentes de decisão (não foram marcadas como sem nota).',
+      ),
     )
     expect(h.fiscal.decidirNFCe).not.toHaveBeenCalled()
     expect(h.fiscal.fecharDiaFiscal).toHaveBeenCalledWith('e1', 'l1', hojeISO())
@@ -708,23 +719,27 @@ describe('Fiscal — fechamento do dia', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
-  it('registra as vendas de dias anteriores como sem nota', async () => {
+  it('mantém as vendas de dias anteriores como pendência explícita, sem virar sem nota', async () => {
     h.fiscal.pendentesAnteriores.mockResolvedValue({ quantidade: 2, primeira: '2026-12-01' })
     h.fiscal.fecharDiaFiscal.mockResolvedValue(2)
 
     renderFiscal()
     await esperarVazio()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar como sem nota' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir pendências' }))
     const dialogo = screen.getByRole('dialog')
+    expect(within(dialogo).getByRole('heading', { name: 'Pendências de dias anteriores' })).toBeTruthy()
     expect(within(dialogo).getByText('2 venda(s)')).toBeTruthy()
-    expect(dialogo.textContent).toMatch(/serão registradas como sem nota/)
-    expect(within(dialogo).getByRole('button', { name: 'Registrar sem nota' })).toBeTruthy()
+    expect(dialogo.textContent).toContain('pendência explícita')
+    expect(dialogo.textContent).toMatch(/não são marcadas como sem nota automaticamente/)
+    expect(within(dialogo).getByRole('button', { name: 'Conferir pendências' })).toBeTruthy()
 
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar sem nota' }))
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Conferir pendências' }))
 
     await waitFor(() =>
-      expect(h.toast.sucesso).toHaveBeenCalledWith('2 venda(s) registrada(s) sem nota.'),
+      expect(h.toast.sucesso).toHaveBeenCalledWith(
+        '2 venda(s) continuam pendentes de decisão (não foram marcadas como sem nota).',
+      ),
     )
     expect(h.fiscal.decidirNFCe).not.toHaveBeenCalled()
     expect(h.fiscal.fecharDiaFiscal).toHaveBeenCalledWith('e1', 'l1', undefined)
@@ -749,7 +764,7 @@ describe('Fiscal — permissões', () => {
     expect(screen.queryByRole('button', { name: 'Sem nota' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Emitir as/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Fechar o dia$/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Registrar como sem nota' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Conferir pendências' })).toBeNull()
     expect(screen.getByText('1 venda(s) de dias anteriores ficaram sem decisão')).toBeTruthy()
   })
 

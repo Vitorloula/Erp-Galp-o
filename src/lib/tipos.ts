@@ -62,6 +62,29 @@ export interface Loja {
   modo_conferencia?: boolean
   ambiente_fiscal?: 'homologacao' | 'producao'
   regime_confirmado_em?: string | null
+  /** Cadastro fiscal (P2): todos opcionais; vazio = pendência, nunca presumido. */
+  im?: string | null
+  serie_fiscal?: number | null
+  certificado_ou_procuracao?: 'certificado_a1' | 'procuracao_rfb' | null
+  regime_ibs_cbs?: 'simples_das' | 'regular_opcao' | 'regime_normal' | null
+}
+
+/** Linha da visão public.fiscal_cadastro_loja (cadastro fiscal + pendências em pt-BR). */
+export interface CadastroFiscalLoja {
+  empresa_id: string
+  loja_id: string
+  loja_nome: string
+  cnpj: string | null
+  inscricao_estadual: string | null
+  inscricao_municipal: string | null
+  ambiente: 'homologacao' | 'producao'
+  serie: number | null
+  certificado_ou_procuracao: 'certificado_a1' | 'procuracao_rfb' | null
+  crt: 1 | 2 | 3 | 4 | null
+  regime_ibs_cbs: 'simples_das' | 'regular_opcao' | 'regime_normal' | null
+  pendencias: string[]
+  obrigacoes_ativas: boolean
+  situacao: 'pendente' | 'completo'
 }
 
 export interface ConfigEmpresa {
@@ -131,9 +154,8 @@ export interface Produto {
   origem: number | null
   unidade_tributavel: string | null
   cest: string | null
-  /** Reforma Tributária: alíquotas de IBS e CBS (%) — opcionais. */
-  ibs_aliquota: number | null
-  cbs_aliquota: number | null
+  /** Classificação fiscal versionada aprovada pelo contador/matriz (NCM/CFOP/CST/IBS/CBS). Nulo = pendente. */
+  classificacao_fiscal_id: string | null
   rastreio: Rastreio
   /** Vendido por peso (etiqueta de balança). */
   pesavel: boolean
@@ -174,8 +196,7 @@ export type ProdutoDados = Pick<
   | 'origem'
   | 'unidade_tributavel'
   | 'cest'
-  | 'ibs_aliquota'
-  | 'cbs_aliquota'
+  | 'classificacao_fiscal_id'
 >
 
 /** Lote com saldo na loja ativa (visão vw_estoque). */

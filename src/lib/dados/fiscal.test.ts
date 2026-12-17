@@ -93,10 +93,10 @@ describe('fiscal - conferência, decisões e configuração da loja', () => {
   it('decide a nota com motivo aparado ou nulo e traduz erro', async () => {
     rpcHandler = (nome, params) => {
       expect(nome).toBe('decidir_nfce')
-      expect(params).toEqual({ p_venda: 'v1', p_decisao: 'sem_nota', p_motivo: 'Cliente não pediu' })
+      expect(params).toEqual({ p_venda: 'v1', p_decisao: 'sem_nota', p_motivo: 'Venda encerrada sem nota' })
       return { data: null, error: null }
     }
-    await expect(fiscal.decidirNFCe('v1', 'sem_nota', ' Cliente não pediu ')).resolves.toBeUndefined()
+    await expect(fiscal.decidirNFCe('v1', 'sem_nota', ' Venda encerrada sem nota ')).resolves.toBeUndefined()
 
     rpcHandler = (_nome, params) => {
       expect(params.p_motivo).toBeNull()
@@ -108,7 +108,7 @@ describe('fiscal - conferência, decisões e configuração da loja', () => {
     await expect(fiscal.decidirNFCe('v1', 'emitir')).rejects.toThrow('Falha fiscal')
   })
 
-  it('fecha o dia e conta as pendências anteriores', async () => {
+  it('confere o fechamento do dia e conta as pendências anteriores', async () => {
     const chamadasRpc: Array<[string, Record<string, unknown>]> = []
     rpcHandler = (nome, params) => {
       chamadasRpc.push([nome, params])

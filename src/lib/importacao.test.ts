@@ -199,6 +199,13 @@ describe('importação de catálogo', () => {
     ])
   })
 
+  it('lê a coluna opcional de classificação fiscal sem inventar valor quando vazia', () => {
+    const r = mapearLinhas(lerCSV('nome;classificacao_fiscal\nProduto A;CODIGO-CONTADOR-TESTE\nProduto B;\n'))
+    expect(r.erros).toEqual([])
+    expect(r.linhas[0].classificacao_fiscal_codigo).toBe('CODIGO-CONTADOR-TESTE')
+    expect(r.linhas[1].classificacao_fiscal_codigo).toBeUndefined()
+  })
+
   it('informa cabeçalho, nome, mínimo, embalagem, validade e quantidade inválidos', () => {
     expect(mapearLinhas([]).erros).toEqual(['A planilha precisa ter o cabeçalho e pelo menos uma linha de produto.'])
     expect(mapearLinhas([['unidade'], ['kg']]).erros).toEqual(['A planilha precisa ter a coluna "nome".'])

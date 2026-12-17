@@ -78,8 +78,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
     origem: produto?.origem ?? null,
     unidade_tributavel: produto?.unidade_tributavel ?? null,
     cest: produto?.cest ?? null,
-    ibs_aliquota: produto?.ibs_aliquota ?? null,
-    cbs_aliquota: produto?.cbs_aliquota ?? null,
+    classificacao_fiscal_id: produto?.classificacao_fiscal_id ?? null,
   }))
   const [codigos, setCodigos] = useState<CodigoProduto[]>(produto?.codigos ?? [])
   const [novoCodigo, setNovoCodigo] = useState(codigoInicial ?? '')
@@ -486,16 +485,10 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                 <label className="rotulo" htmlFor="p-utrib">Unidade tributável</label>
                 <input id="p-utrib" className="campo" value={dados.unidade_tributavel ?? ''} onChange={e => muda('unidade_tributavel', e.target.value)} placeholder="Opcional" />
               </div>
-              <div>
-                <label className="rotulo" htmlFor="p-ibs">IBS (%)</label>
-                <input id="p-ibs" className="campo" inputMode="decimal" value={dados.ibs_aliquota ?? ''} onChange={e => muda('ibs_aliquota', e.target.value === '' ? null : Number(e.target.value.replace(',', '.')))} placeholder="Reforma — opcional" />
-              </div>
-              <div>
-                <label className="rotulo" htmlFor="p-cbs">CBS (%)</label>
-                <input id="p-cbs" className="campo" inputMode="decimal" value={dados.cbs_aliquota ?? ''} onChange={e => muda('cbs_aliquota', e.target.value === '' ? null : Number(e.target.value.replace(',', '.')))} placeholder="Reforma — opcional" />
-              </div>
             </div>
-            <p className="text-xs text-slate-500">Necessários para emitir a NFC-e na venda. Preencha com a orientação do contador. Se ainda não tiver os dados, é só concluir: o fiscal é opcional.</p>
+            <p className="text-xs text-slate-500">
+              IBS/CBS não são digitados como número livre: vêm da classificação fiscal versionada aprovada pelo contador/matriz (NCM, CFOP, CST/CSOSN, CST IBS/CBS e cClassTrib). Sem classificação válida, o fiscal segue pendente e não bloqueia a conclusão do cadastro.
+            </p>
           </div>
         )}
       </form>

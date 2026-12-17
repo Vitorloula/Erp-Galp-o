@@ -54,7 +54,7 @@ export default defineConfig(({ command, mode }) => {
       // evita falso negativo sem afrouxar nenhum assert.
       testTimeout: 30_000,
       hookTimeout: 30_000,
-      include: ['src/**/*.test.{ts,tsx}', 'servidor-local/**/*.test.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'servidor-local/**/*.test.ts', 'supabase/functions/**/*.test.ts'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'json', 'html'],

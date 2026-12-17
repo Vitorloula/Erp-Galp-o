@@ -1,21 +1,128 @@
 # Guia de Testes — ERP Galpão
 
-## 1. Estado atual (12/12/2026 — GATE P0 do T-055 VERDE, ambiente local)
+## 1. Estado atual (12/12/2026 — T-055 FECHADO E VALIDADO INDEPENDENTEMENTE, ambiente local)
 
 | Comando | Exit | Resultado |
 |---|---|---|
-| `npx tsc -p e2e --noEmit` | 0 | specs e helpers E2E (P0 + D7 + gate de troca de conta) |
-| `npx playwright test --list` | 0 | **239 testes em 25 arquivos, 8 projetos** (contagem preservada) |
-| Focados D7 (`vendas-fila`, 2 projetos, `--workers=1`) | 0 | **8/8 verde em 47,3 s** — aba fiscal oculta, abas Vendas/Caixas ok, venda concluída ×2 |
-| Focados colateral (`resultado`, 2 projetos) | 0 | **10/10 verde** (as 5 falhas de 11/12 no celular eram do install concorrente) |
-| `npm test` | 0 | **222/222 em 13,6 s** (P4/P6 somou ~60 testes) |
-| `npm run test:cobertura` | 1 (de propósito) | baseline pós-P4/P6: lines 21,86 / st 21,66 / br 15,19 / fn 15,10% — thresholds 80/80/75/80 acima do baseline |
-| `npm run test:cobertura:pastas` | 1 (de propósito) | piso 85% por pasta: `lib` 98,78% ✓; reprovadas por design: components/contexto/lib-admin/lib-dados/pages |
-| **Suíte E2E completa 8 projetos (`--workers=1`)** | 0 | **236 passou / 0 falhou / 3 pulou em 11,1 min** — gate 239/25 FECHADO (§11 do laudo) |
+| `npm test` | 0 | **764/764 em 45,2 s** (meta <=60 s ok) |
+| `npm run test:cobertura` | 0 | **96,2% st / 90,48% br / 95,02% fn / 97,58% linhas** — thresholds 90/90/90/90 passam; 1 flake jsdom em 3 rodadas (ressalva) |
+| `npm run test:cobertura:pastas` | 0 | **todas as pastas >=85%** (piores: `pdv` branches 85,56%, `lib/admin` branches 86,21%) |
+| `npm run lint` / `npm run build` | 0 | 0 erros / verde |
+| **Suíte E2E completa 8 projetos (`--workers=1`)** | 0 | **236 passou / 0 falhou / 3 pulou em 12,7 min** — contagem exata 239/25, zero skips novos |
 
-Laudo da rodada: `memoria/laudo-p0-t055.md` — §8 (D-A/D-B revisados e provados),
-§9 (gate D-B permanente no "Tempo real" estendido por acréscimo), §10 (D7
-aplicada aos 4 testes do `vendas-fila`), §11 (gate verde final).
+Laudo do ciclo: `memoria/laudo-p0-t055.md` — §8 (D-A/D-B), §9 (gate D-B
+permanente), §10 (D7), §11 (gate verde), §12 (validação independente do
+fechamento). Flake do `servidor-local` corrigido com o achado do DevOps
+(banco único por execução + e-mails únicos por tentativa; prova
+`--repeat-each=2` = 2/2 em 46 s).
+
+Revalidação do **T-058 (captcha Turnstile)** em 14/12 (branch `feature/captcha-turnstile`,
+P1-P5 sem commit, validação independente do QA): lint 0; `npm test` **784/784** em 31,5 s;
+cobertura **96,25/90,52/95,02/97,64** com todas as pastas ≥85%; `test:sql` 378/378; build e
+`tsc -p e2e` verdes; **bundle sem `challenges.cloudflare.com`** (sem key o app fica igual);
+E2E de acesso 8/8 sem editar spec; contagem 239/25 intacta. **P6 (key real) bloqueado**: a
+Cloudflare exige reautorização do dono — critérios de rede/widget real ficam pendentes.
+Laudo: `memoria/laudo-qa-t058.md`.
+
+Validação do **T-048 P1 (frente fiscal, A-1/A-2)** em 16/12 (working tree, sem
+commit/push, reexecutada do zero pelo QA): lint 0; `npm test` **785/785** em 61
+arquivos; `test:sql` **381/381**; build verde; `tsc -p e2e` 0; `vendas-fila.spec` +
+`pdv.spec` nos 2 projetos com `--workers=1` = **20/20**. Escopo conferido: comentário
+do MEI conforme Res. CGSN 195/2026 art. 106-C (`src/lib/nfce.ts`), `cliente_nao_pediu`
+fora de `MOTIVOS_SEM_NOTA` (`src/lib/fiscal.ts`), migration nova
+`20261216120000_fiscal_fechamento_pendencia.sql` (o `fechar_dia_fiscal` nunca converte
+venda sem decisão em `sem_nota`: devolve a contagem de pendentes, mesma assinatura e
+permissões), `FISCAL_ATIVO=false` intacto, `worker/` sem nenhuma mudança fiscal no
+diff e nenhum `.env` commitado (só `.env.example` rastreado). Aprovação pelo gate
+mecânico (todos os gates verdes).
+
+Validação do **T-034 A1 (cobrança Asaas server-side)** em 16/12 (working tree, sem
+commit/push, reexecutada do zero pelo QA): lint 0; `npm test` **803/803** em 62 arquivos;
+`test:sql` **413/413**; build verde; `deno check` da Edge Function ok; testes da function
+**18/18** (golden files). Escopo 5/5: `cobranca_eventos` com dedup e acesso revogado,
+RPCs `SECURITY DEFINER` com `search_path` fixo, provas negativas (dono não altera a
+própria assinatura nem chama RPCs server-side nem lê eventos), segredos só server-side
+sem `VITE_*` (sem key: `nao_configurado` sem tocar no Asaas; key não vaza em
+resposta/erro), cartão 400 explicativo com Pix/boleto ok, `FISCAL_ATIVO=false` intacto,
+`worker/` e `.env` intocados. Flake pré-existente corrigido pelo QA durante o ciclo
+(`equipe-empresa.test.tsx:408`: `getByLabelText` → `await findByLabelText`, mesma
+asserção).
+
+Validação do **T-048 P2 (modelo fiscal: cadastro por loja, classificação
+versionada, snapshot)** em 16/12 (working tree, sem commit/push, reexecutada do
+zero pelo QA): lint 0; `npm test` **805/805** em 62 arquivos; `test:sql`
+**537/537** (+124 novas); build verde; `tsc -p e2e` 0; Playwright `navegacao` +
+`equipe-empresa` + `produtos` + `importar` nos 2 projetos `--workers=1` =
+**59 passou / 0 falhou / 1 pulado legítimo**. Escopo 5/5: campos novos nascem
+nulos (defaults bloqueantes), produção bloqueada com pendência, classificação
+versionada/imutável sem `ibs_aliquota`/`cbs_aliquota` (A-4), snapshot imutável e
+idempotente, 9 funções `SECURITY DEFINER` com `search_path` fixo, fixtures por
+CRT 1/2/3/4 + Simples-regime-regular, **nenhum valor fiscal real** (só
+placeholders `DADO-CONTADOR-*`; números que aparecem são provas de rejeição ou
+schema legado). Flake de fuso pré-existente corrigido pelo QA
+(`whatsapp.test.ts`: helper `dia()` ancorado na meia-noite local, mesma base do
+`resumoUso` — falhava só entre 21h00 e 24h00 locais). Achado registrado
+(baixo impacto, WhatsApp desligado): `resumoUso` agrupa por dia UTC contra
+baldes de meia-noite local — mensagem pós-21h conta no dia seguinte.
+
+Implementação do **T-034 A2 (webhook da cobrança validado + revalidação na API +
+prorrogação idempotente)** em 16/12 (working tree, sem commit/push, gates do
+Programador; QA reexecuta do zero): lint 0; `npm test` **828/828** em 63 arquivos
+(23 novos em `supabase/functions/webhook-cobranca/webhook-cobranca.test.ts` com
+golden files); `test:sql` **598/598** (+59 verificações A2); build verde;
+`deno check` ok. Migration `20261216170000_cobranca_webhook_prorrogacao.sql`:
+`cobranca_pagamentos` (um por pagamento Asaas) e 6 RPCs `SECURITY DEFINER` com
+`search_path` fixo só para `service_role` (`cobranca_pagamento_confirmar` prorroga
++1 mês e faz trial→ativa uma vez por pagamento; `cobranca_pagamento_estornar`
+reverte e deixa `cancelada`/`ativa` conforme cobertura; `cobranca_pagamento_cancelar`,
+`cobranca_assinatura_cancelar`, `cobranca_empresa_por_asaas`, `cobranca_evento_marcar`).
+Edge Function `webhook-cobranca`: valida `asaas-access-token` contra
+`ASAAS_WEBHOOK_TOKEN` (401 sem tocar no banco), dedup por
+`cobranca_evento_registrar`, reconsulta `/v3/payments/{id}` ou
+`/v3/subscriptions/{id}` antes de decidir, API fora/status inconclusivo vira
+`pendente_conciliacao` (fila do A4), sem `ASAAS_API_KEY` responde
+`nao_configurado`. Provas negativas: dono/visitante não executam as RPCs novas,
+não leem/escrevem `cobranca_pagamentos` nem alteram `pago_ate`/status.
+`FISCAL_ATIVO=false`, `worker/` e nenhum `.env` intocados; deploy real com
+`--no-verify-jwt` documentado no README.
+
+Implementação do **T-048 P2-UI (cadastro fiscal da loja em `/empresa`)** em
+16/12 (working tree, sem commit/push, gates do Programador; QA reexecuta do
+zero): lint 0; `npm test` **841/841** em 64 arquivos (+13: helper
+`src/lib/fiscal-cadastro.ts` + 9 testes; `equipe-empresa.test.tsx` 18 casos);
+`test:sql` **598/598**; build verde; `tsc -p e2e` 0 erros. Playwright
+`--workers=1`: `fiscal-cadastro.spec.ts` novo (6 cenários, 12/12 nos 2
+projetos) + `equipe-empresa.spec.ts` = **24/24**; regressão `navegacao` +
+`modais` = **63 passou / 0 falhou / 1 pulado legítimo**; `acesso/equipe-papeis`
+= **8/8**. Escopo: seção "Cadastro fiscal da loja" visível com
+`FISCAL_ATIVO=false`; CNPJ/IE/IM/série/certificado-ou-procuracao/regime IBS-CBS
++ CRT/ambiente movidos para o cadastro (Conferência mantém política e linha
+"Hoje"); CNPJ/IE fora do modal de loja (criar loja = nome+ativo); pendências
+renderizadas exatamente como vêm da view `fiscal_cadastro_loja`; bloqueio de
+produção em 2 camadas (UI + gatilho `CADASTRO_FISCAL_PENDENTE`); não-dono só
+lê; sem campo de arquivo/senha de certificado; `regime_confirmado_em` acompanha
+o CRT. Observação: o e2e pegou um bug real durante a implementação (loja nova
+não recarregava a view) — corrigido recarregando a view quando a lista de
+lojas muda. Emissão de nota em homologação NÃO executada: P3/P4 ainda não
+existem, o projeto Supabase tem 0 Edge Functions implantadas e as lojas de
+teste só têm placeholders `DADO-CONTADOR-*`.
+
+Validação do **T-048 P2-UI (Cadastro fiscal da loja em /empresa)** em 16/12
+(working tree, sem commit/push, reexecutada do zero pelo QA): lint 0; `npm test`
+**841/841** em 64 arquivos; `test:sql` **598/598**; build verde; `tsc -p e2e` 0;
+Playwright `fiscal-cadastro.spec.ts` + `equipe-empresa.spec.ts` (2 projetos,
+`--workers=1`) = **24/24**; regressão `navegacao` + `modais` = **39 passou / 0
+falhou / 1 pulado legítimo**; `acesso/equipe-papeis` = **8/8**. Escopo 6/6: seção
+visível com `FISCAL_ATIVO=false` inalterado (entre Lojas e Conferência), campos
+com rótulos exatos da spec (CNPJ/IE/IM/série/certificado/regime IBS-CBS) com CRT e
+ambiente movidos para o cadastro (`regime_confirmado_em` acompanha), CNPJ/IE fora
+do modal Editar loja (loja nova nasce nome+ativo), pendências renderizadas
+exatamente como a view devolve com chips + `aria-live`, bloqueio de produção em 2
+camadas (botão desabilitado com `aria-describedby` + gatilho
+`CADASTRO_FISCAL_PENDENTE`), não-dono só visualiza, nenhum campo de
+arquivo/senha de certificado, nenhum valor fiscal real, `worker/` e `.env`
+intocados. A11y da spec conferida no código e no e2e (390px sem rolagem
+horizontal, foco no campo após erro).
 
 Gates da rodada anterior (T-053) seguem valendo: `navegacao.spec` 27+1 pulado,
 `pdv.spec` 12/12; lint/vitest 162/162 e `test:sql` 378/378 inalterados (nenhuma
@@ -49,6 +156,20 @@ npm run test:e2e:ci      # CI, com retries
 ```
 
 `npm run test:tudo` encadeia build + testes unitários + SQL + E2E.
+
+## 2.1 Emissão fiscal em homologação (T-048, P3–P5) — plano de testes do QA
+
+O dono registrou `NOTAAS_ORG_API_KEY_DEV` nos secrets do Supabase e pediu o teste
+de emissão para a loja de teste. **Verificado em 16/12: a emissão ainda não pode
+rodar** — o emissor (P3/P4) não existe, as migrations fiscais não estão aplicadas
+no dev e a loja de teste não tem dados fiscais (a UI do cadastro fiscal está em
+implementação). A bateria completa que o QA executa quando cada peça chegar —
+golden files (autorizada, rejeitada, duplicada, timeout, cancelamento), provas
+SQL do cofre `fiscal_credenciais`, e2e com emissor mockado, sequência real de
+homologação começando pelo `dryRun` (dispensa certificado, custo zero) e os gates
+por passo — está definida em `memoria/plano-testes-emissao-homologacao.md`.
+Baseline de cobertura pós-P2 (sem regressão): 96,27 st / 90,62 br / 95,12 fn /
+97,68 lin, todas as pastas ≥85.
 
 ## 3. Cobertura por área
 
@@ -93,6 +214,39 @@ npm run test:e2e:ci      # CI, com retries
 > (snapshot imutável depois de mudar o custo, trigger `SECURITY DEFINER` com `search_path = ''`,
 > item avulso, RLS multiempresa e a matriz de papéis no banco) foram verificadas pelo QA em script
 > temporário — ver `memoria/laudo-custo-lucro.md` §2. Vale transformer em casos permanentes.
+
+### Login e captcha (T-058 — Cloudflare Turnstile)
+
+- `src/components/Turnstile.test.tsx`: com site key, injeta o `api.js` **uma única vez** e chama
+  `render` com `sitekey`/`language: 'pt-BR'`/`theme: 'auto'`; o token chega ao pai pelo callback;
+  **expiração limpa o token e renova o desafio sozinha** com o aviso exato; erro/timeout mostram
+  "Tentar de novo" sem travar; `resetar()` da ref chama `turnstile.reset` (e refaz o widget se a
+  API reclamar); desmonte não quebra. Script que nunca carrega → aviso, sem throw.
+- `src/components/Turnstile.desligado.test.tsx`: **sem `VITE_TURNSTILE_SITE_KEY` o componente
+  renderiza `null` e não injeta script** — o login fica idêntico ao de antes (CI sem key por
+  design; nenhum spec E2E precisou mudar).
+- `src/pages/Login.captcha.test.tsx`: botão desabilitado até o token existir; **qualquer falha de
+  submit limpa o token e chama `resetar()`** (token de uso único); token mantido ao trocar de
+  modo e usado na recuperação; cadastro sem confirmação de e-mail não repete `entrar()` com
+  token já gasto; nome validado antes de gastar o token.
+- `src/lib/dados/sessao.test.ts`: com `captchaToken` afirma `options.captchaToken` nas 3 chamadas
+  (`signInWithPassword`/`signUp`/`resetPasswordForEmail`); **sem token o contrato antigo segue
+  intacto**; erro `/captcha/i` traduzido.
+- `servidor-local/supabase-local.test.ts`: corpo com `gotrue_meta_security` **não muda nenhuma
+  resposta** de `/signup`, `/token` e `/recover` — zero mudança de rota no servidor local (P4).
+- **P6 com a site key real (15/12, QA + Teste, laudo §6):** os 4 POSTs de autenticação
+  saíram com `captcha_token` real observado na rede (`signup`, `recover` e os dois
+  `token` — este com **tokens distintos** entre a tentativa de senha errada (400) e a
+  certa, provando o reset de uso único); bloqueio de `challenges.cloudflare.com` mostra
+  o aviso exato + "Tentar de novo" que recarrega o widget sem reload; a11y completa
+  (região rotulada, `aria-live`, altura 72px, Tab até o widget, 375px sem rolagem
+  horizontal); **bundle sem key = zero** `challenges.cloudflare.com`, **com key =**
+  script + key presentes. Vigias para o futuro: o desafio real **não resolve em
+  Playwright/CDP nesta máquina** (WARP ativo — validar com widget real no navegador
+  embutido ou humano), e o widget renderiza em **shadow DOM fechado** (locator de
+  `iframe[src*=challenges…]` nunca acha; usar a altura da caixa). Build local sem
+  `VITE_SUPABASE_URL` **poda o app inteiro** no minificador (só a tela "Sistema sem
+  configuração" sobrevive) — greps de bundle exigem as envs de build configuradas.
 
 ### Telas (Playwright)
 

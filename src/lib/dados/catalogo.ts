@@ -45,15 +45,14 @@ function paraProduto(r: Record<string, unknown>): Produto {
     preco_venda: numOuNulo(r.preco_venda),
     custo_ultimo: numOuNulo(r.custo_ultimo),
     origem: numOuNulo(r.origem),
-    ibs_aliquota: numOuNulo(r.ibs_aliquota),
-    cbs_aliquota: numOuNulo(r.cbs_aliquota),
+    classificacao_fiscal_id: (r.classificacao_fiscal_id as string | null) ?? null,
     garantia_meses: numOuNulo(r.garantia_meses),
     codigos: [],
   }
 }
 
 const COLUNAS_PRODUTO_BASE =
-  'id, codigo_interno, nome, categoria_id, unidade, conteudo_embalagem, preco_venda, custo_ultimo, rastreio, pesavel, codigo_balanca, controla_estoque, garantia_meses, fabricante, observacao, ativo, ncm, cfop, cst_csosn, origem, unidade_tributavel, cest, ibs_aliquota, cbs_aliquota, criado_em'
+  'id, codigo_interno, nome, categoria_id, unidade, conteudo_embalagem, preco_venda, custo_ultimo, rastreio, pesavel, codigo_balanca, controla_estoque, garantia_meses, fabricante, observacao, ativo, ncm, cfop, cst_csosn, origem, unidade_tributavel, cest, classificacao_fiscal_id, criado_em'
 const COLUNAS_PRODUTO = `${COLUNAS_PRODUTO_BASE}, estoque_minimo`
 
 /** true quando o banco ainda não tem a coluna do estoque mínimo (migration pendente). */
@@ -108,6 +107,7 @@ export async function salvarProduto(empresaId: string, dados: ProdutoDados, codi
         cst_csosn: dados.cst_csosn?.trim() || null,
         unidade_tributavel: dados.unidade_tributavel?.trim() || null,
         cest: dados.cest?.trim() || null,
+        classificacao_fiscal_id: dados.classificacao_fiscal_id?.trim() || null,
       },
       // Envia como na embalagem (o banco normaliza): mensagens de erro mostram o código que a pessoa conhece.
       p_codigos: codigos.map(c => ({ codigo: exibirCodigo(c.codigo.trim()), fator: c.fator })),
@@ -201,6 +201,8 @@ export interface LinhaImportacao {
   observacao: string
   controla_estoque: boolean
   rastreio: 'nenhum' | 'lote' | 'serie'
+  /** Código da classificação fiscal versionada aprovada pelo contador/matriz (opcional). */
+  classificacao_fiscal_codigo?: string
   codigos: CodigoProduto[]
 }
 

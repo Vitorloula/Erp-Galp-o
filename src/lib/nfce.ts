@@ -1,9 +1,13 @@
 /**
  * NFC-e (Nota Fiscal de Consumidor Eletrônica, modelo 65).
  *
- * Ponto de integração fiscal para o caixa. A partir de 01/01/2027 (LC 214/2025),
- * o MEI passa a emitir documento fiscal em toda venda — emitir a NFC-e direto no
- * fechamento da venda é o diferencial (em vez do emissor gratuito manual da SEFAZ).
+ * Ponto de integração fiscal para o caixa. Pela Res. CGSN 195/2026 (art. 106-C,
+ * efeitos a partir de 01/01/2027), a DASN-Simei pode servir de documento fiscal
+ * nas vendas do MEI a consumidor final pessoa física sem CNPJ, com a nota mensal
+ * consolidada prevista pela Res. CGSN 196/2026. Operações com qualquer CNPJ
+ * continuam exigindo documento fiscal individual. Emitir a NFC-e direto no
+ * fechamento da venda segue sendo o diferencial para quem precisa do documento
+ * por venda (em vez do emissor gratuito manual da SEFAZ).
  *
  * Esta camada:
  *  - modela o estado da nota (pendente/emitida/cancelada/erro/resolvida);
@@ -24,9 +28,6 @@ export interface ItemNFCe {
   cfop: string | null
   cst: string | null
   origem: number | null
-  /** Reforma Tributária: alíquotas de IBS e CBS (%) — opcionais. */
-  ibs: number | null
-  cbs: number | null
   unidade: string
   quantidade: number
   /** Valor total do item (quantidade × unitário − rateio do desconto). */
@@ -61,7 +62,7 @@ export function serieNFCe(numeroCaixa: number): string {
 }
 
 interface ItemVenda {
-  produto: Pick<Produto, 'codigo_interno' | 'nome' | 'unidade' | 'ncm' | 'cfop' | 'cst_csosn' | 'origem' | 'ibs_aliquota' | 'cbs_aliquota'>
+  produto: Pick<Produto, 'codigo_interno' | 'nome' | 'unidade' | 'ncm' | 'cfop' | 'cst_csosn' | 'origem'>
   quantidade: number
   valor: number
 }
@@ -90,8 +91,6 @@ export function montarDadosNFCe(args: {
       cfop: i.produto.cfop ?? null,
       cst: i.produto.cst_csosn ?? null,
       origem: i.produto.origem ?? null,
-      ibs: i.produto.ibs_aliquota ?? null,
-      cbs: i.produto.cbs_aliquota ?? null,
       unidade: i.produto.unidade,
       quantidade: i.quantidade,
       valor: i.valor,

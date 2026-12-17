@@ -1,0 +1,24 @@
+# Graphify: nunca indexar segredos nem artefatos de build.
+# Defesa em profundidade sobre o .gitignore (o graphify também o honra).
+.env
+.env.*
+worker/.dev.vars
+worker/.dev.vars.*
+*.pfx
+*.pem
+*.key
+supabase/.temp/
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.vitest/
+.e2e/
+worker/.wrangler/
+agents/venv/
+venv/
+__pycache__/
+servidor-local/banco/
+servidor-local/backup/
+graphify-out/

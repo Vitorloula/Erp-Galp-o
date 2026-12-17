@@ -1,4 +1,4 @@
-import { Building2, CreditCard, Download, Monitor, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
+import { Building2, CircleCheck, CreditCard, Download, Monitor, OctagonAlert, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useToast } from '../components/Toast'
 import { Aviso, Cabecalho, Carregando, Modal, Nota, cx } from '../components/ui'
@@ -7,11 +7,19 @@ import { empresas, fiscal, lgpd, vendas as dadosVendas } from '../lib/dados'
 import type { AmbienteFiscal, PoliticaEmissao } from '../lib/dados/fiscal'
 import type { Caixa } from '../lib/dados/vendas'
 import { REGIMES, VIGENCIA_PADRAO, nomeRegime, type Crt } from '../lib/fiscal'
+import {
+  OPCOES_CERTIFICADO,
+  OPCOES_REGIME_IBS_CBS,
+  errosCadastroLocal,
+  formatarCnpj,
+  type CertificadoOuProcuracao,
+  type RegimeIbsCbs,
+} from '../lib/fiscal-cadastro'
 import { formatarData } from '../lib/formato'
 import { NOME_PAPEL } from '../lib/permissoes'
 import { FISCAL_ATIVO } from '../lib/recursos'
 import { baixarArquivo } from '../lib/relatorio'
-import type { ConfigEmpresa, DadosEmpresa, Loja, Vinculo } from '../lib/tipos'
+import type { CadastroFiscalLoja, ConfigEmpresa, DadosEmpresa, Loja, Vinculo } from '../lib/tipos'
 import { SEGMENTOS } from './BoasVindas'
 
 const ESTADO: Record<Vinculo['estado'], { texto: string; classe: string }> = {
@@ -203,6 +211,15 @@ export function EmpresaConfig() {
         )}
       </section>
 
+      <CadastroFiscalLoja
+        empresaId={empresa.empresa_id}
+        lojas={todasLojas}
+        aoAtualizar={async () => {
+          setTodasLojas(await empresas.listarLojas(empresa.empresa_id))
+          await recarregar()
+        }}
+      />
+
 {FISCAL_ATIVO && (
       <FiscalLoja
         lojas={todasLojas}
@@ -372,8 +389,6 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
   const { empresa } = useAtiva()
   const toast = useToast()
   const [nome, setNome] = useState('')
-  const [cnpj, setCnpj] = useState('')
-  const [ie, setIe] = useState('')
   const [endereco, setEndereco] = useState('')
   const [uf, setUf] = useState('')
   const [ativo, setAtivo] = useState(true)
@@ -382,8 +397,6 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
 
   useEffect(() => {
     setNome(loja?.nome ?? '')
-    setCnpj(loja?.cnpj ?? '')
-    setIe(loja?.ie ?? '')
     setEndereco(loja?.endereco ?? '')
     setUf(loja?.uf ?? '')
     setAtivo(loja?.ativo ?? true)
@@ -395,7 +408,12 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
     setErro('')
     setSalvando(true)
     try {
-      await empresas.salvarLoja(empresa.empresa_id, { nome, cnpj, ie, endereco, uf, ativo }, loja?.id)
+      // CNPJ/IE e demais dados fiscais moram no "Cadastro fiscal da loja";
+      // aqui fica só a identificação da loja (loja nova nasce com nome+ativo).
+      const dados = loja?.id
+        ? { nome, endereco, uf, ativo }
+        : { nome, ativo: true }
+      await empresas.salvarLoja(empresa.empresa_id, dados, loja?.id)
       await aoSalvar()
       toast.sucesso(loja?.id ? 'Loja atualizada.' : `Loja ${nome.trim()} criada.`)
       aoFechar()
@@ -424,47 +442,326 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
           <label className="rotulo" htmlFor="loja-nome">Nome da loja *</label>
           <input id="loja-nome" className="campo" value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex.: Filial Centro" autoFocus />
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="rotulo" htmlFor="loja-cnpj">CNPJ da loja</label>
-            <input id="loja-cnpj" className="campo" inputMode="numeric" value={cnpj} onChange={e => setCnpj(e.target.value)} placeholder="Opcional" />
-          </div>
-          <div>
-            <label className="rotulo" htmlFor="loja-ie">Inscrição Estadual (IE)</label>
-            <input id="loja-ie" className="campo" value={ie} onChange={e => setIe(e.target.value)} placeholder="Opcional" />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_5.5rem]">
-          <div>
-            <label className="rotulo" htmlFor="loja-endereco">Endereço</label>
-            <input id="loja-endereco" className="campo" value={endereco} onChange={e => setEndereco(e.target.value)} placeholder="Rua, número, bairro, cidade" />
-          </div>
-          <div>
-            <label className="rotulo" htmlFor="loja-uf">UF</label>
-            <input id="loja-uf" className="campo uppercase" maxLength={2} value={uf} onChange={e => setUf(e.target.value)} placeholder="SP" />
-          </div>
-        </div>
         {loja?.id && (
-          <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-            <input type="checkbox" className="size-4.5 accent-ponto" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
-            Loja ativa (desmarque para esconder sem apagar o histórico)
-          </label>
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_5.5rem]">
+              <div>
+                <label className="rotulo" htmlFor="loja-endereco">Endereço</label>
+                <input id="loja-endereco" className="campo" value={endereco} onChange={e => setEndereco(e.target.value)} placeholder="Rua, número, bairro, cidade" />
+              </div>
+              <div>
+                <label className="rotulo" htmlFor="loja-uf">UF</label>
+                <input id="loja-uf" className="campo uppercase" maxLength={2} value={uf} onChange={e => setUf(e.target.value)} placeholder="SP" />
+              </div>
+            </div>
+            <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+              <input type="checkbox" className="size-4.5 accent-ponto" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
+              Loja ativa (desmarque para esconder sem apagar o histórico)
+            </label>
+          </>
         )}
       </form>
     </Modal>
   )
 }
 
-/** Configuração fiscal da loja: regime (CRT) e política de emissão (assistida ou automática). */
+/**
+ * Cadastro fiscal da loja (T-048 / P2-UI): aparece mesmo com FISCAL_ATIVO=false
+ * porque cadastrar dado não emite documento. As pendências vêm prontas em pt-BR
+ * da view `fiscal_cadastro_loja` (fonte única) e produção fica bloqueada enquanto
+ * houver qualquer pendência (UI + gatilho no banco).
+ */
+function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: string; lojas: Loja[] | null; aoAtualizar: () => Promise<void> }) {
+  const { pode } = useAtiva()
+  const toast = useToast()
+  const [cadastros, setCadastros] = useState<CadastroFiscalLoja[] | null>(null)
+  const [erroCarga, setErroCarga] = useState('')
+  const [lojaId, setLojaId] = useState('')
+  const [origem, setOrigem] = useState<CadastroFiscalLoja | null>(null)
+  const [cnpj, setCnpj] = useState('')
+  const [ie, setIe] = useState('')
+  const [im, setIm] = useState('')
+  const [serie, setSerie] = useState('')
+  const [certificado, setCertificado] = useState<CertificadoOuProcuracao | ''>('')
+  const [regimeIbs, setRegimeIbs] = useState<RegimeIbsCbs | ''>('')
+  const [crt, setCrt] = useState<Crt | ''>('')
+  const [ambiente, setAmbiente] = useState<AmbienteFiscal>('homologacao')
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function carregar() {
+    setErroCarga('')
+    try {
+      setCadastros(await fiscal.cadastroLoja(empresaId))
+    } catch {
+      setErroCarga('Não foi possível carregar o cadastro fiscal. Tente novamente.')
+    }
+  }
+
+  useEffect(() => {
+    // Recarrega quando a empresa muda e quando a lista de lojas é atualizada
+    // (ex.: loja recém-criada precisa aparecer na view com as pendências dela).
+    if (lojas) carregar()
+  }, [empresaId, lojas])
+
+  const ativas = (lojas ?? []).filter(l => l.ativo)
+  const loja = ativas.find(l => l.id === lojaId) ?? ativas[0] ?? null
+  const cadastro = loja ? cadastros?.find(c => c.loja_id === loja.id) ?? null : null
+
+  // Sincroniza o formulário com a linha da view durante o próprio render (sem
+  // efeito assíncrono): ao trocar de loja ou recarregar após salvar, os campos
+  // já nascem com os valores novos, sem janela para digitação ser sobrescrita.
+  if (cadastro && cadastro !== origem) {
+    setOrigem(cadastro)
+    setCnpj(cadastro.cnpj ? formatarCnpj(cadastro.cnpj) : '')
+    setIe(cadastro.inscricao_estadual ?? '')
+    setIm(cadastro.inscricao_municipal ?? '')
+    setSerie(cadastro.serie === null || cadastro.serie === undefined ? '' : String(cadastro.serie))
+    setCertificado(cadastro.certificado_ou_procuracao ?? '')
+    setRegimeIbs(cadastro.regime_ibs_cbs ?? '')
+    setCrt(cadastro.crt ?? '')
+    setAmbiente(cadastro.ambiente ?? 'homologacao')
+    setErro('')
+  }
+
+  const pendencias = cadastro?.pendencias ?? []
+  const digitosCnpj = cnpj.replace(/\D/g, '')
+  const serieNumero = serie.trim() === '' ? NaN : Number(serie)
+  const formularioCompleto =
+    digitosCnpj.length === 14 &&
+    ie.trim() !== '' &&
+    im.trim() !== '' &&
+    Number.isInteger(serieNumero) &&
+    serieNumero >= 1 &&
+    serieNumero <= 999 &&
+    certificado !== '' &&
+    regimeIbs !== '' &&
+    crt !== ''
+  // Bloqueia produção pelo que está no formulário (não deixa o usuário preso
+  // numa view desatualizada) e o gatilho do banco repete a mesma regra.
+  const producaoBloqueada = ambiente === 'producao' && !formularioCompleto
+  const itensFaltando = pendencias.length > 0 ? pendencias.length : 1
+  const regime = REGIMES.find(r => r.crt === crt)
+  const editavel = pode.gerenciarEmpresa && pode.gravavel
+
+  function focar(id: string) {
+    const el = document.getElementById(id) as HTMLElement | null
+    el?.focus()
+  }
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!loja || !cadastro) return
+    setErro('')
+    const locais = errosCadastroLocal({ cnpj, serie })
+    if (locais.cnpj) {
+      setErro(locais.cnpj)
+      focar('cf-cnpj')
+      return
+    }
+    if (locais.serie) {
+      setErro(locais.serie)
+      focar('cf-serie')
+      return
+    }
+    if (producaoBloqueada) return
+    setSalvando(true)
+    try {
+      const crtNovo = crt === '' ? null : crt
+      const regimeConfirmadoEm =
+        crtNovo === null
+          ? null
+          : loja.crt === crtNovo && loja.regime_confirmado_em
+            ? loja.regime_confirmado_em
+            : new Date().toISOString()
+      await empresas.salvarLoja(
+        empresaId,
+        {
+          nome: loja.nome,
+          cnpj,
+          ie,
+          im,
+          serie_fiscal: serie.trim() === '' ? null : Number(serie),
+          certificado_ou_procuracao: certificado || null,
+          regime_ibs_cbs: regimeIbs || null,
+          crt: crtNovo,
+          ambiente_fiscal: ambiente,
+          regime_confirmado_em: regimeConfirmadoEm,
+          endereco: loja.endereco,
+          cod_municipio_ibge: loja.cod_municipio_ibge,
+          uf: loja.uf,
+          ativo: loja.ativo,
+        },
+        loja.id,
+      )
+      toast.sucesso('Cadastro fiscal salvo.')
+      await carregar()
+      await aoAtualizar()
+    } catch (er) {
+      const mensagem = (er as Error).message
+      setErro(mensagem)
+      toast.erro(mensagem)
+      if (/CNPJ/i.test(mensagem)) focar('cf-cnpj')
+      else if (/Série fiscal/i.test(mensagem)) focar('cf-serie')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <section className="cartao p-4" id="cadastro-fiscal">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
+        <ShieldCheck className="size-5 text-marca" /> Cadastro fiscal da loja
+      </h2>
+      <Nota>Esses dados vêm do contador ou do cartão CNPJ. O sistema não adivinha nada: enquanto faltar um campo, as obrigações fiscais ficam desligadas.</Nota>
+
+      {!lojas ? (
+        <div className="mt-3"><Carregando /></div>
+      ) : ativas.length === 0 ? (
+        <div className="mt-3"><Aviso tom="alerta">Cadastre uma loja ativa para preencher o cadastro fiscal.</Aviso></div>
+      ) : erroCarga ? (
+        <div className="mt-3 space-y-2">
+          <Aviso tom="erro">Não foi possível carregar o cadastro fiscal. Tente novamente.</Aviso>
+          <button type="button" className="btn btn-secundario" onClick={carregar}>Tentar de novo</button>
+        </div>
+      ) : !cadastro ? (
+        <div className="mt-3"><Carregando texto="Carregando cadastro fiscal…" /></div>
+      ) : (
+        <div className="mt-3 space-y-4">
+          {ativas.length > 1 && (
+            <div>
+              <label className="rotulo" htmlFor="cf-loja">Loja</label>
+              <select id="cf-loja" className="campo" value={loja?.id ?? ''} onChange={e => setLojaId(e.target.value)}>
+                {ativas.map(l => (
+                  <option key={l.id} value={l.id}>{l.nome}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div aria-live="polite" className="space-y-2">
+            {cadastro.situacao === 'completo' ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-marca-escura ring-1 ring-emerald-200">
+                <CircleCheck className="size-4" aria-hidden /> Cadastro completo
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+                <OctagonAlert className="size-4" aria-hidden /> Cadastro incompleto ({pendencias.length})
+              </span>
+            )}
+            {pendencias.length > 0 && (
+              <Aviso tom="alerta">
+                <strong>Complete o cadastro fiscal.</strong> Sem todos os dados, a loja não tem obrigações fiscais ligadas e a produção fica bloqueada.
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {pendencias.map(p => <li key={p}>{p}</li>)}
+                </ul>
+              </Aviso>
+            )}
+          </div>
+
+          <form id="form-cf" noValidate onSubmit={salvar} className="space-y-4">
+            {erro && <Aviso tom="erro">{erro}</Aviso>}
+            <fieldset disabled={!editavel} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="rotulo" htmlFor="cf-cnpj">CNPJ da loja</label>
+                  <input id="cf-cnpj" className="campo" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" value={cnpj} onChange={e => setCnpj(formatarCnpj(e.target.value))} />
+                  <Nota className="mt-1.5">Os 14 dígitos do CNPJ desta loja. Filial tem CNPJ próprio.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-ie">Inscrição Estadual (IE)</label>
+                  <input id="cf-ie" className="campo" value={ie} onChange={e => setIe(e.target.value)} />
+                  <Nota className="mt-1.5">Digite ISENTO se a loja não tem inscrição estadual.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-im">Inscrição Municipal (IM)</label>
+                  <input id="cf-im" className="campo" value={im} onChange={e => setIm(e.target.value)} />
+                  <Nota className="mt-1.5">Digite ISENTO se o município não exige inscrição.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-serie">Série fiscal</label>
+                  <input id="cf-serie" type="number" min={1} max={999} inputMode="numeric" className="campo sm:max-w-[10rem]" value={serie} onChange={e => setSerie(e.target.value)} />
+                  <Nota className="mt-1.5">Número de 1 a 999 usado na nota. Em dúvida, pergunte ao contador.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-certificado">Certificado ou procuração</label>
+                  <select id="cf-certificado" className="campo" value={certificado} onChange={e => setCertificado(e.target.value as CertificadoOuProcuracao | '')}>
+                    <option value="">Ainda não definido</option>
+                    {OPCOES_CERTIFICADO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  </select>
+                  <Nota className="mt-1.5">{OPCOES_CERTIFICADO[0].ajuda}</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-regime-ibs">Regime de IBS/CBS</label>
+                  <select id="cf-regime-ibs" className="campo" value={regimeIbs} onChange={e => setRegimeIbs(e.target.value as RegimeIbsCbs | '')}>
+                    <option value="">Ainda não definido</option>
+                    {OPCOES_REGIME_IBS_CBS.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  </select>
+                  <Nota className="mt-1.5">{OPCOES_REGIME_IBS_CBS[0].ajuda}</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-crt">Regime tributário (como paga imposto)</label>
+                  <select id="cf-crt" className="campo" value={crt} onChange={e => setCrt(e.target.value ? (Number(e.target.value) as Crt) : '')}>
+                    <option value="">Escolha o regime...</option>
+                    {REGIMES.map(r => (
+                      <option key={r.crt} value={r.crt}>{r.nome}</option>
+                    ))}
+                  </select>
+                  {regime ? (
+                    <Nota className="mt-1.5">{regime.resumo} {regime.exemplo}</Nota>
+                  ) : (
+                    <Nota className="mt-1.5">Em dúvida, pergunte ao contador: é ele quem confirma o regime do CNPJ.</Nota>
+                  )}
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-ambiente">Ambiente da nota</label>
+                  <select id="cf-ambiente" className="campo" value={ambiente} onChange={e => setAmbiente(e.target.value as AmbienteFiscal)}>
+                    <option value="homologacao">Testes (homologação) — sem valor fiscal</option>
+                    <option value="producao">Produção — nota valendo</option>
+                  </select>
+                  <Nota className="mt-1.5">A produção fica bloqueada enquanto houver pendência no cadastro fiscal.</Nota>
+                </div>
+              </div>
+            </fieldset>
+
+            {producaoBloqueada && (
+              <div id="cf-aviso-producao">
+                <Aviso tom="erro">
+                  <strong>A produção fica bloqueada até o cadastro ficar completo.</strong> Falta(m): {itensFaltando} item(ns) — veja a lista acima.
+                </Aviso>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {pode.gerenciarEmpresa ? (
+                <button
+                  type="submit"
+                  className="btn btn-primario"
+                  disabled={salvando || producaoBloqueada || !pode.gravavel}
+                  title={producaoBloqueada ? 'Complete o cadastro fiscal para usar o ambiente de produção.' : undefined}
+                  aria-describedby={producaoBloqueada ? 'cf-aviso-producao' : undefined}
+                >
+                  {salvando ? 'Salvando...' : 'Salvar cadastro fiscal'}
+                </button>
+              ) : (
+                <p className="text-xs text-slate-500">Somente o dono preenche o cadastro fiscal da loja.</p>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Conferência fiscal da loja: política de emissão (assistida ou automática). CRT e ambiente moram no cadastro fiscal. */
 function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () => Promise<void> }) {
   const { pode } = useAtiva()
   const toast = useToast()
   const [lojaId, setLojaId] = useState('')
-  const [crt, setCrt] = useState<Crt | ''>('')
   const [politica, setPolitica] = useState<PoliticaEmissao>('assistida')
   const [vigencia, setVigencia] = useState(VIGENCIA_PADRAO)
   const [modo, setModo] = useState(true)
-  const [ambiente, setAmbiente] = useState<AmbienteFiscal>('homologacao')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -475,15 +772,11 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
     if (!lojas) return
     const alvo = lojas.filter(l => l.ativo).find(l => l.id === lojaId) ?? lojas.filter(l => l.ativo)[0]
     if (!alvo) return
-    setCrt(alvo.crt ?? '')
     setPolitica(alvo.politica_emissao ?? 'assistida')
     setVigencia(alvo.politica_vigencia ?? VIGENCIA_PADRAO)
     setModo(alvo.modo_conferencia ?? true)
-    setAmbiente(alvo.ambiente_fiscal ?? 'homologacao')
     setErro('')
   }, [lojas, lojaId])
-
-  const regime = REGIMES.find(r => r.crt === crt)
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault()
@@ -491,19 +784,15 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
     setErro('')
     setSalvando(true)
     try {
-      const crtNovo = crt === '' ? null : crt
+      // CRT e ambiente são preservados como estão no cadastro fiscal; aqui só
+      // muda a política. regime_confirmado_em acompanha o CRT vigente.
       await fiscal.salvarConfigFiscal(loja.id, {
-        crt: crtNovo,
+        crt: loja.crt ?? null,
         politica_emissao: politica,
         politica_vigencia: vigencia || VIGENCIA_PADRAO,
         modo_conferencia: modo,
-        ambiente_fiscal: ambiente,
-        regime_confirmado_em:
-          crtNovo === null
-            ? null
-            : loja.crt === crtNovo && loja.regime_confirmado_em
-              ? loja.regime_confirmado_em
-              : new Date().toISOString(),
+        ambiente_fiscal: loja.ambiente_fiscal ?? 'homologacao',
+        regime_confirmado_em: loja.regime_confirmado_em ?? null,
       })
       toast.sucesso('Configuração fiscal salva.')
       await aoSalvar()
@@ -541,45 +830,6 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
               </select>
             </div>
           )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="rotulo" htmlFor="fiscal-crt">Regime tributário (como paga imposto)</label>
-              <select
-                id="fiscal-crt"
-                className="campo"
-                value={crt}
-                onChange={e => setCrt(e.target.value ? (Number(e.target.value) as Crt) : '')}
-              >
-                <option value="">Escolha o regime...</option>
-                {REGIMES.map(r => (
-                  <option key={r.crt} value={r.crt}>{r.nome}</option>
-                ))}
-              </select>
-              {regime ? (
-                <Nota className="mt-1.5">
-                  {regime.resumo} {regime.exemplo}
-                </Nota>
-              ) : (
-                <Nota className="mt-1.5">Em dúvida, pergunte ao contador: é ele quem confirma o regime do CNPJ.</Nota>
-              )}
-            </div>
-            <div>
-              <label className="rotulo" htmlFor="fiscal-ambiente">Ambiente da nota</label>
-              <select
-                id="fiscal-ambiente"
-                className="campo"
-                value={ambiente}
-                onChange={e => setAmbiente(e.target.value as AmbienteFiscal)}
-              >
-                <option value="homologacao">Testes (homologação) — sem valor fiscal</option>
-                <option value="producao">Produção — nota valendo</option>
-              </select>
-              <Nota className="mt-1.5">
-                A emissão real só acontece quando a integração com a SEFAZ estiver ligada. Hoje o sistema apenas confere.
-              </Nota>
-            </div>
-          </div>
 
           <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm font-medium text-slate-800">
             <input type="checkbox" className="mt-0.5 size-4.5 accent-ponto" checked={modo} onChange={e => setModo(e.target.checked)} />

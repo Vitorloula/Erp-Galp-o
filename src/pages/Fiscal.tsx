@@ -253,7 +253,9 @@ export function Fiscal() {
       )
       const partes = [
         emitidas ? `${emitidas} venda(s) marcada(s) para emitir.` : '',
-        fechadas ? `${fechadas} venda(s) registrada(s) sem nota.` : 'Nenhuma venda estava sem decisão.',
+        fechadas
+          ? `${fechadas} venda(s) continuam pendentes de decisão (não foram marcadas como sem nota).`
+          : 'Nenhuma venda estava sem decisão.',
       ].filter(Boolean)
       toast.sucesso(partes.join(' '))
       setFechamento(null)
@@ -324,12 +326,12 @@ export function Fiscal() {
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <strong>{anteriores.quantidade} venda(s) de dias anteriores ficaram sem decisão</strong>
-              {anteriores.primeira ? ` (desde ${formatarData(anteriores.primeira)})` : ''}. Elas não podem mais ser emitidas
-              por aqui — valem como sem nota.
+              {anteriores.primeira ? ` (desde ${formatarData(anteriores.primeira)})` : ''}. Elas continuam como pendência
+              explícita e não foram marcadas como sem nota — fale com o contador.
             </span>
             {pode.decidirFiscal && (
               <button className="btn btn-secundario px-3 py-1.5 text-xs" onClick={() => abrirFechamento('anteriores')}>
-                Registrar como sem nota
+                Conferir pendências
               </button>
             )}
           </span>
@@ -352,7 +354,7 @@ export function Fiscal() {
             <p className="mt-0.5 text-xs text-texto-secundario">
               {ehHoje
                 ? 'Confira e decida até o fim do dia. Depois disso a venda não pode mais ser emitida por aqui.'
-                : 'Este dia já passou: as vendas sem decisão não podem mais ser emitidas — fale com o contador.'}
+                : 'Este dia já passou: as vendas sem decisão continuam pendentes, não podem mais ser emitidas por aqui — fale com o contador.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -441,7 +443,7 @@ export function Fiscal() {
                       )}
                       {!l.nfce_decisao && !ehHoje && l.nfce_status !== 'emitida' && l.nfce_status !== 'cancelada' && (
                         <p className="mt-1 text-xs font-medium text-amber-800">
-                          Ficou sem decisão no dia: vale como sem nota.
+                          Ficou sem decisão no dia: pendência em aberto, não foi marcada como sem nota.
                         </p>
                       )}
                     </div>
@@ -584,7 +586,7 @@ export function Fiscal() {
               className="campo"
               value={motivo}
               onChange={e => setMotivo(e.target.value)}
-              placeholder="Ex.: cliente não pediu a nota"
+              placeholder="Ex.: venda encerrada sem nota"
               autoFocus
             />
           </div>
@@ -594,14 +596,14 @@ export function Fiscal() {
       <Modal
         aberto={!!fechamento}
         aoFechar={() => setFechamento(null)}
-        titulo="Fim do dia"
+        titulo={fechamento === 'anteriores' ? 'Pendências de dias anteriores' : 'Fim do dia'}
         rodape={
           <>
             <button className="btn btn-secundario flex-1" onClick={() => setFechamento(null)}>
               Cancelar
             </button>
             <button className="btn btn-primario flex-1" onClick={confirmarFechamento} disabled={ocupado !== null}>
-              {ocupado === 'fechar' ? 'Fechando...' : fechamento === 'anteriores' ? 'Registrar sem nota' : 'Fechar o dia'}
+              {ocupado === 'fechar' ? 'Fechando...' : fechamento === 'anteriores' ? 'Conferir pendências' : 'Fechar o dia'}
             </button>
           </>
         }
@@ -611,19 +613,19 @@ export function Fiscal() {
           {fechamento === 'anteriores' ? (
             <>
               <p className="text-sm text-slate-600">
-                Existem <strong>{anteriores.quantidade} venda(s)</strong> de dias anteriores sem decisão. Como o prazo de cada
-                dia já passou, elas serão registradas como <strong>sem nota</strong> — com o motivo “dia encerrado” e seu nome.
+                Existem <strong>{anteriores.quantidade} venda(s)</strong> de dias anteriores sem decisão. Elas continuam como{' '}
+                <strong>pendência explícita</strong> e não são marcadas como sem nota automaticamente.
               </p>
               <Nota icone={Info}>
-                Se alguma dessas vendas precisar de nota, fale com o contador antes de fechar. Depois não é possível emitir por
-                aqui.
+                O prazo de decisão pelo caixa já passou. Fale com o contador para orientar como regularizar cada pendência;
+                nenhuma venda é omitida.
               </Nota>
             </>
           ) : (
             <>
               <p className="text-sm text-slate-600">
-                Ao fechar {ehHoje ? 'o dia de hoje' : 'este dia'}, as vendas que ainda estão sem decisão passam a valer como
-                <strong> sem nota</strong>. Isso não pode ser desfeito.
+                Ao fechar {ehHoje ? 'o dia de hoje' : 'este dia'}, as vendas que ainda estão sem decisão continuam como{' '}
+                <strong>pendência explícita</strong> — o sistema não marca nenhuma venda como sem nota automaticamente.
               </p>
               <ul className="space-y-1.5 rounded-xl bg-superficie px-3 py-2.5 text-sm text-slate-700">
                 <li className="flex items-center justify-between gap-2">
@@ -652,7 +654,7 @@ export function Fiscal() {
               )}
               <Nota icone={Info}>
                 Fechar o dia não envia nada à SEFAZ. As notas escolhidas entram na fila e serão emitidas quando a integração
-                estiver ligada. Vendas novas do mesmo dia ainda podem ser decididas depois.
+                estiver ligada. As vendas sem decisão ficam visíveis como pendência, inclusive no aviso de dias anteriores.
               </Nota>
             </>
           )}
