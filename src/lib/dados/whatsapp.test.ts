@@ -102,9 +102,12 @@ describe('whatsapp - canais, conversas, mensagens e pedidos', () => {
 
   it('resume uso por dia, totais, conversas e top sem resposta', async () => {
     const hoje = new Date()
+    // Mesma base do resumoUso (meia-noite local convertida em UTC): sem isso,
+    // depois das 21h (UTC-3) o "hoje" em UTC já virou e o teste falhava.
     const dia = (offset: number) => {
       const d = new Date(hoje)
       d.setDate(d.getDate() - offset)
+      d.setHours(0, 0, 0, 0)
       return d.toISOString().slice(0, 10)
     }
     fromHandler = chamada => {

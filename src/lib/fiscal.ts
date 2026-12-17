@@ -185,9 +185,12 @@ export function resumirConferencia(linhas: LinhaResumo[]): ResumoConferencia {
   return r
 }
 
-/** Motivos rápidos para "sem nota" (o operador pode escrever outro). */
+/**
+ * Motivos rápidos para "sem nota" (o operador pode escrever outro).
+ * A recusa do cliente não entra na lista: a obrigação de emitir é da loja, não
+ * uma escolha do consumidor, e o fechamento do dia nunca marca "sem nota" sozinho.
+ */
 export const MOTIVOS_SEM_NOTA = [
-  { valor: 'cliente_nao_pediu', texto: 'Cliente não pediu a nota' },
   { valor: 'venda_sem_dados', texto: 'Faltam dados fiscais no produto' },
   { valor: 'venda_encerrada', texto: 'Venda encerrada sem nota' },
 ] as const

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conferirVenda, diasAte, nomeRegime, resumirConferencia, type EntradaConferencia } from './fiscal'
+import { MOTIVOS_SEM_NOTA, conferirVenda, diasAte, nomeRegime, resumirConferencia, type EntradaConferencia } from './fiscal'
 
 const base: EntradaConferencia = {
   crt: 1,
@@ -78,6 +78,14 @@ describe('resumo da conferência', () => {
 
   it('lista vazia zera tudo', () => {
     expect(resumirConferencia([])).toMatchObject({ total: 0, prontas: 0, aDecidir: 0 })
+  })
+})
+
+describe('motivos rápidos de sem nota', () => {
+  it('não oferece a recusa do cliente como motivo', () => {
+    expect(MOTIVOS_SEM_NOTA.map(m => m.valor)).not.toContain('cliente_nao_pediu')
+    expect(MOTIVOS_SEM_NOTA.some(m => /pediu/i.test(m.texto))).toBe(false)
+    expect(MOTIVOS_SEM_NOTA.map(m => m.valor)).toEqual(['venda_sem_dados', 'venda_encerrada'])
   })
 })
 

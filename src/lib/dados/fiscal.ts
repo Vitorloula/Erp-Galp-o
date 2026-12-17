@@ -1,5 +1,6 @@
 /** Acesso à conferência fiscal e às configurações fiscais da loja. */
 import type { Crt, DecisaoNFCe } from '../fiscal'
+import type { CadastroFiscalLoja } from '../tipos'
 import { exigir, num, sb, traduzirErro } from './cliente'
 
 export type PoliticaEmissao = 'assistida' | 'automatica'
@@ -78,8 +79,9 @@ export async function decidirNFCe(vendaId: string, decisao: DecisaoNFCe, motivo?
 }
 
 /**
- * Fecha a conferência de um dia: o que não foi decidido vira "sem nota".
- * Sem `dia`, fecha todos os dias anteriores a hoje. Devolve quantas vendas fechou.
+ * Confere o fechamento da conferência de um dia: o que não foi decidido continua
+ * pendente (nunca vira "sem nota" automaticamente). Sem `dia`, confere todos os
+ * dias anteriores a hoje. Devolve quantas vendas seguem pendentes de decisão.
  */
 export async function fecharDiaFiscal(empresaId: string, lojaId: string, dia?: string): Promise<number> {
   return num(exigir(await sb.rpc('fechar_dia_fiscal', { p_empresa: empresaId, p_loja: lojaId, p_dia: dia ?? null })))
@@ -92,6 +94,16 @@ export async function pendentesAnteriores(empresaId: string, lojaId: string): Pr
     | null
   const r = linhas?.[0]
   return { quantidade: num(r?.quantidade), primeira: (r?.primeira as string | null) ?? null }
+}
+
+/**
+ * Cadastro fiscal de todas as lojas da empresa, com as pendências em pt-BR
+ * vindas da view `fiscal_cadastro_loja` (RLS de lojas respeitada pela view).
+ */
+export async function cadastroLoja(empresaId: string): Promise<CadastroFiscalLoja[]> {
+  return exigir(
+    await sb.from('fiscal_cadastro_loja').select('*').eq('empresa_id', empresaId).order('loja_nome'),
+  ) as CadastroFiscalLoja[]
 }
 
 /** Salva o regime e o modo de conferência da loja (somente dono, pela RLS). */

@@ -25,6 +25,7 @@ const ALIASES: Record<string, string[]> = {
   observacao: ['observacao', 'observação', 'obs', 'nota'],
   controla_estoque: ['controla_estoque', 'controla estoque', 'estoque'],
   rastreio: ['rastreio', 'controlar_lote', 'controla_lote', 'lote_serie'],
+  classificacao_fiscal_codigo: ['classificacao_fiscal', 'classificacao fiscal', 'classificacao_fiscal_codigo', 'classificacao'],
 }
 
 /** Remove acentos, baixa a caixa e troca qualquer separador por "_". */
@@ -275,6 +276,7 @@ export function mapearLinhas(tabela: string[][]): LeituraImportacao {
     for (const codigo of codigosDaLinha) codigosVistos.add(codigo)
     if (codigoInterno) internosVistos.add(codigoInterno)
 
+    const classificacao = col(bruta, 'classificacao_fiscal_codigo')
     linhas.push({
       linha: numeroLinha,
       nome,
@@ -291,6 +293,7 @@ export function mapearLinhas(tabela: string[][]): LeituraImportacao {
       observacao: col(bruta, 'observacao'),
       controla_estoque: controla,
       rastreio: rastreioDe(col(bruta, 'rastreio'), lote, validade),
+      ...(classificacao ? { classificacao_fiscal_codigo: classificacao } : {}),
       codigos,
     })
   }

@@ -304,12 +304,12 @@ export async function marcarNFCeResolvida(vendaId: string, motivo: string) {
 
 /** Item da venda com os campos fiscais do produto (para montar a NFC-e). */
 export interface ItemFiscalVenda {
-  produto: Pick<Produto, 'codigo_interno' | 'nome' | 'unidade' | 'ncm' | 'cfop' | 'cst_csosn' | 'origem' | 'ibs_aliquota' | 'cbs_aliquota'> | null
+  produto: Pick<Produto, 'codigo_interno' | 'nome' | 'unidade' | 'ncm' | 'cfop' | 'cst_csosn' | 'origem'> | null
   quantidade: number
   valor: number
 }
 
-/** Itens da venda já cruzados com o produto (NCM/CFOP/CST/origem/IBS/CBS). */
+/** Itens da venda já cruzados com o produto (NCM/CFOP/CST/origem). */
 export async function itensFiscaisDaVenda(vendaId: string): Promise<ItemFiscalVenda[]> {
   const itens = exigir(await sb.from('vendas_itens').select('produto_id, quantidade, total').eq('venda_id', vendaId)) as {
     produto_id: string
@@ -318,7 +318,7 @@ export async function itensFiscaisDaVenda(vendaId: string): Promise<ItemFiscalVe
   }[]
   const ids = [...new Set(itens.map(i => i.produto_id))]
   const produtos = ids.length
-    ? (exigir(await sb.from('produtos').select('id, codigo_interno, nome, unidade, ncm, cfop, cst_csosn, origem, ibs_aliquota, cbs_aliquota').in('id', ids)) as Record<string, unknown>[])
+    ? (exigir(await sb.from('produtos').select('id, codigo_interno, nome, unidade, ncm, cfop, cst_csosn, origem').in('id', ids)) as Record<string, unknown>[])
     : []
   const porId = new Map(produtos.map(p => [p.id as string, p]))
   return itens.map(i => {
@@ -333,8 +333,6 @@ export async function itensFiscaisDaVenda(vendaId: string): Promise<ItemFiscalVe
             cfop: (p.cfop as string | null) ?? null,
             cst_csosn: (p.cst_csosn as string | null) ?? null,
             origem: numOuNulo(p.origem),
-            ibs_aliquota: numOuNulo(p.ibs_aliquota),
-            cbs_aliquota: numOuNulo(p.cbs_aliquota),
           }
         : null,
       quantidade: num(i.quantidade),

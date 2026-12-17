@@ -1,0 +1,5 @@
+{
+  "errors": [
+    { "code": "not_found", "description": "Cobrança não encontrada." }
+  ]
+}

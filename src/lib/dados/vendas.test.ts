@@ -225,12 +225,12 @@ describe('vendas, caixas, sessões e divergências', () => {
       if (chamada.tabela === 'vendas_itens')
         return { data: [{ produto_id: 'p1', quantidade: '2', total: '20' }, { produto_id: 'p2', quantidade: 1, total: 5 }], error: null }
       if (chamada.tabela === 'produtos')
-        return { data: [{ id: 'p1', codigo_interno: 'P1', nome: 'Produto', unidade: 'un', ncm: '123', cfop: null, cst_csosn: null, origem: '0', ibs_aliquota: '1.5', cbs_aliquota: null }], error: null }
+        return { data: [{ id: 'p1', codigo_interno: 'P1', nome: 'Produto', unidade: 'un', ncm: '123', cfop: null, cst_csosn: null, origem: '0' }], error: null }
       return { data: null, error: null }
     }
     await expect(vendas.itensFiscaisDaVenda('v1')).resolves.toEqual([
       {
-        produto: { codigo_interno: 'P1', nome: 'Produto', unidade: 'un', ncm: '123', cfop: null, cst_csosn: null, origem: 0, ibs_aliquota: 1.5, cbs_aliquota: null },
+        produto: { codigo_interno: 'P1', nome: 'Produto', unidade: 'un', ncm: '123', cfop: null, cst_csosn: null, origem: 0 },
         quantidade: 2,
         valor: 20,
       },

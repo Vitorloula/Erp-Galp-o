@@ -56,6 +56,15 @@ async function criarUsuario(email, nome) {
   return id
 }
 
+/** Mesma troca de papel/claims de comoUsuario, para um banco PGlite separado (teste de upgrade). */
+async function comoUsuarioEm(dbAlvo, uid, fn) {
+  await dbAlvo.exec('reset role')
+  const claims = uid ? JSON.stringify({ sub: uid, email: emails.get(uid), role: 'authenticated' }) : ''
+  await dbAlvo.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`, [uid ?? '', claims])
+  await dbAlvo.exec(uid ? 'set role authenticated' : 'set role anon')
+  try { return await fn() } finally { await dbAlvo.exec('reset role') }
+}
+
 // ======================================================================
 console.log('Criando ambiente Supabase simulado...')
 await db.exec(AMBIENTE_SUPABASE)
@@ -288,7 +297,9 @@ await comoUsuario(donoB, async () => {
     const c = await um(`select column_name from information_schema.column_privileges where table_schema = 'public' and table_name = $1 and grantee = 'authenticated' and privilege_type = 'UPDATE' limit 1`, [o.nome])
     colunasUpdate.set(o.nome, c?.column_name ?? 'empresa_id')
   }
-  const plataforma = ['admin_auditoria', 'admin_incidentes', 'admin_incidente_acoes', 'admin_inspecoes', 'admin_incidente_analises']
+  // Tabelas sem leitura por authenticated (só service role / SECURITY DEFINER):
+  // as admin_*, a fila de eventos e os pagamentos da cobrança (provas negativas abaixo).
+  const plataforma = ['admin_auditoria', 'admin_incidentes', 'admin_incidente_acoes', 'admin_inspecoes', 'admin_incidente_analises', 'cobranca_eventos', 'cobranca_pagamentos']
   await comoUsuario(donoA, async () => {
     for (const { nome, tipo } of objetos) {
       if (plataforma.includes(nome)) continue
@@ -859,9 +870,9 @@ secao('PDV — caixa que vende sem internet:')
 
     await esperaErro('conferência: sem nota exige motivo', () =>
       db.query(`select public.decidir_nfce($1, 'sem_nota', 'ab')`, [vendaFiscal]), 'Informe o motivo')
-    await db.query(`select public.decidir_nfce($1, 'sem_nota', 'Cliente não pediu a nota')`, [vendaFiscal])
+    await db.query(`select public.decidir_nfce($1, 'sem_nota', 'Venda encerrada sem nota')`, [vendaFiscal])
     const s = await um('select nfce_decisao, nfce_status, nfce_motivo from public.vendas where id = $1', [vendaFiscal])
-    confere(s.nfce_decisao === 'sem_nota' && s.nfce_status === 'resolvida' && s.nfce_motivo === 'Cliente não pediu a nota',
+    confere(s.nfce_decisao === 'sem_nota' && s.nfce_status === 'resolvida' && s.nfce_motivo === 'Venda encerrada sem nota',
       'conferência: sem nota guarda o motivo e sai da fila', JSON.stringify(s))
     await esperaErro('conferência: sem nota não volta atrás', () =>
       db.query(`select public.decidir_nfce($1, 'emitir')`, [vendaFiscal]), 'já foi registrada sem nota')
@@ -872,21 +883,30 @@ secao('PDV — caixa que vende sem internet:')
          and (ocorrido_em at time zone 'America/Sao_Paulo')::date = $3`, [empP, loja, diaFiscal])).rows
     confere(pendentes.length > 0, 'conferência: há vendas a decidir antes do fim do dia')
     const n = Number((await um('select public.fechar_dia_fiscal($1, $2, $3) as n', [empP, loja, diaFiscal])).n)
-    confere(n === pendentes.length, 'fim do dia: todas as vendas sem decisão viram sem nota', `${n} de ${pendentes.length}`)
-    const fechada = await um('select nfce_decisao, nfce_status, nfce_motivo from public.vendas where id = $1', [pendentes[0].id])
-    confere(fechada.nfce_decisao === 'sem_nota' && fechada.nfce_status === 'resolvida' && fechada.nfce_motivo === 'Dia encerrado sem decisão da loja',
-      'fim do dia: o motivo do encerramento fica registrado', JSON.stringify(fechada))
+    confere(n === pendentes.length, 'fim do dia: conta as vendas sem decisão como pendência explícita', `${n} de ${pendentes.length}`)
+    const fechada = await um('select nfce_decisao, nfce_status, nfce_motivo, nfce_decidido_em, nfce_resolucao from public.vendas where id = $1', [pendentes[0].id])
+    confere(fechada.nfce_decisao === null && fechada.nfce_status === 'pendente' && fechada.nfce_motivo === null
+      && fechada.nfce_decidido_em === null && fechada.nfce_resolucao === null,
+      'fim do dia: venda sem decisão continua pendente e nunca vira sem nota automática', JSON.stringify(fechada))
+    const semNotaAuto = await um(`select count(*)::int as n from public.vendas
+       where empresa_id = $1 and loja_id = $2 and nfce_decisao = 'sem_nota'
+         and nfce_motivo = 'Dia encerrado sem decisão da loja'`, [empP, loja])
+    confere(semNotaAuto.n === 0, 'fim do dia: nenhuma venda recebe o motivo automático antigo', JSON.stringify(semNotaAuto))
     const linhas = (await db.query(`select nfce_decisao from public.conferencia_fiscal($1, $2, $3)`, [empP, loja, diaFiscal])).rows
-    confere(linhas.every(l => l.nfce_decisao !== null), 'fim do dia: o dia fica sem vendas a decidir')
+    confere(linhas.filter(l => l.nfce_decisao === null).length === pendentes.length,
+      'fim do dia: as pendências continuam visíveis na conferência', JSON.stringify(linhas))
     const n2 = Number((await um('select public.fechar_dia_fiscal($1, $2, $3) as n', [empP, loja, diaFiscal])).n)
-    confere(n2 === 0, 'fim do dia: fechar de novo não muda nada')
+    confere(n2 === n, 'fim do dia: repetir o fechamento só reconfirma as mesmas pendências', `${n2} vs ${n}`)
 
-    // Dias anteriores são fechados à parte (sem p_dia).
+    // Dias anteriores são conferidos à parte (sem p_dia): seguem pendentes.
     confere((await um('select nfce_decisao from public.vendas where id = $1', [antiga.dados.venda_id])).nfce_decisao === null,
       'fim do dia: venda de outro dia não é fechada junto')
     const nAnt = Number((await um('select public.fechar_dia_fiscal($1, $2) as n', [empP, loja])).n)
-    confere(nAnt >= 1 && (await um('select nfce_decisao from public.vendas where id = $1', [antiga.dados.venda_id])).nfce_decisao === 'sem_nota',
-      'fim do dia: dias anteriores viram sem nota à parte', `n=${nAnt}`)
+    const antigaDepois = await um('select nfce_decisao, nfce_status, nfce_motivo from public.vendas where id = $1', [antiga.dados.venda_id])
+    confere(nAnt >= 1 && antigaDepois.nfce_decisao === null && antigaDepois.nfce_status === 'pendente' && antigaDepois.nfce_motivo === null,
+      'fim do dia: dias anteriores continuam pendentes, sem sem_nota automático', JSON.stringify(antigaDepois))
+    const pendAnt = (await db.query(`select quantidade, primeira from public.fiscal_pendentes_anteriores($1, $2)`, [empP, loja])).rows[0]
+    confere(Number(pendAnt.quantidade) >= 1, 'fim do dia: a pendência anterior aparece no aviso da tela', JSON.stringify(pendAnt))
   })
 
   await comoUsuario(operadora, () =>
@@ -1011,6 +1031,1247 @@ await db.query(`update public.assinaturas set trial_ate = now() - interval '30 d
 confere((await um('select app.estado_empresa($1) as e', [empA])).e === 'suspensa', '30 dias de atraso: suspensa')
 await db.query(`update public.assinaturas set status = 'cortesia' where empresa_id = $1`, [empA])
 confere((await um('select app.estado_empresa($1) as e', [empA])).e === 'ativa', 'conta cortesia (ex.: cliente galpão) fica sempre ativa')
+
+// ----------------------------------------------------------------------
+secao('Cobrança Asaas — eventos com dedup, contexto e RPC de ids:')
+{
+  // Positiva: o dono lê o contexto da própria empresa e o preço vem do banco.
+  const ctx = await comoUsuario(donoB, async () =>
+    (await um('select public.cobranca_contexto($1, $2) as c', [empB, 'essencial'])).c)
+  confere(ctx.empresa.id === empB && ctx.plano.id === 'essencial' && Number(ctx.plano.preco_mensal) === 79.9
+    && ctx.assinatura.status === 'trial' && ctx.assinatura.asaas_customer_id === null && ctx.assinatura.asaas_subscription_id === null
+    && ctx.contato_email === 'bruno@mercado.test',
+    'cobrança: dono lê o contexto da própria empresa com o preço do plano vindo do banco', JSON.stringify(ctx))
+  const ctxPro = await comoUsuario(donoB, async () =>
+    (await um(`select public.cobranca_contexto($1, 'profissional') as c`, [empB])).c)
+  confere(Number(ctxPro.plano.preco_mensal) === 149.9,
+    'cobrança: preço do Profissional também vem do seed do banco', JSON.stringify(ctxPro.plano))
+
+  await comoUsuario(donoB, () => esperaErro('cobrança: plano privado é recusado', () =>
+    db.query(`select public.cobranca_contexto($1, 'teste')`, [empB]), 'Plano não disponível'))
+  await comoUsuario(caixa, () => esperaErro('cobrança: caixa não lê o contexto de cobrança', () =>
+    db.query('select public.cobranca_contexto($1, $2)', [empA, 'essencial']), 'Somente o dono gerencia a assinatura'))
+  await comoUsuario(donoA, () => esperaErro('cobrança: dono de outra empresa não lê o contexto', () =>
+    db.query('select public.cobranca_contexto($1, $2)', [empB, 'essencial']), 'Somente o dono gerencia a assinatura'))
+  await comoUsuario(null, () => esperaErro('cobrança: visitante não lê o contexto', () =>
+    db.query('select public.cobranca_contexto($1, $2)', [empB, 'essencial']), 'permission denied'))
+  // Empresa cortesia não gera cobrança (empA está em cortesia neste ponto).
+  await comoUsuario(donoA, () => esperaErro('cobrança: conta cortesia não gera cobrança', () =>
+    db.query('select public.cobranca_contexto($1, $2)', [empA, 'essencial']), 'Conta cortesia não tem cobrança'))
+
+  // Positiva: a RPC server-side grava os ids do Asaas sem ativar nem mudar o plano.
+  const antes = await um('select plano_id, status, trial_ate, pago_ate from public.assinaturas where empresa_id = $1', [empB])
+  await db.query(`select public.cobranca_salvar_ids_asaas($1, $2, $3)`, [empB, 'cus_golden_001', 'sub_golden_001'])
+  const depois = await um('select plano_id, status, trial_ate, pago_ate, asaas_customer_id, asaas_subscription_id from public.assinaturas where empresa_id = $1', [empB])
+  confere(depois.asaas_customer_id === 'cus_golden_001' && depois.asaas_subscription_id === 'sub_golden_001'
+    && depois.plano_id === antes.plano_id && depois.status === antes.status
+    && String(depois.trial_ate) === String(antes.trial_ate) && depois.pago_ate === antes.pago_ate,
+    'cobrança: RPC grava os ids Asaas e preserva plano, status e datas', JSON.stringify(depois))
+
+  await db.query(`select public.cobranca_salvar_ids_asaas($1, null, $2)`, [empB, 'sub_golden_002'])
+  const parcial = await um('select plano_id, status, pago_ate, asaas_customer_id, asaas_subscription_id from public.assinaturas where empresa_id = $1', [empB])
+  confere(parcial.asaas_customer_id === 'cus_golden_001' && parcial.asaas_subscription_id === 'sub_golden_002'
+    && parcial.status === 'trial' && parcial.pago_ate === antes.pago_ate,
+    'cobrança: atualização parcial preserva o outro id e não ativa a assinatura', JSON.stringify(parcial))
+  await esperaErro('cobrança: RPC de ids exige ao menos um identificador', () =>
+    db.query('select public.cobranca_salvar_ids_asaas($1, null, null)', [empB]), 'Informe ao menos um identificador')
+  await esperaErro('cobrança: RPC de ids recusa empresa sem assinatura', () =>
+    db.query('select public.cobranca_salvar_ids_asaas(gen_random_uuid(), $1, null)', ['cus_x']), 'Assinatura não encontrada')
+
+  // Negativa: usuário autenticado não chama a RPC server-side nem altera a própria assinatura.
+  await comoUsuario(donoB, () =>
+    esperaErro('cobrança: dono não chama a RPC server-side de ids', () =>
+      db.query(`select public.cobranca_salvar_ids_asaas($1, 'cus_falso', 'sub_falso')`, [empB]), 'permission denied'))
+  await comoUsuario(donoB, async () => {
+    confere((await um('select count(*)::int as n from public.assinaturas where empresa_id = $1', [empB])).n === 1,
+      'cobrança: dono continua lendo a própria assinatura (select permitido)')
+    await esperaErro('cobrança: dono não altera o status da própria assinatura', () =>
+      db.query(`update public.assinaturas set status = 'ativa', pago_ate = now() + interval '1 year' where empresa_id = $1`, [empB]), 'permission denied')
+    await esperaErro('cobrança: dono não altera o plano da própria assinatura', () =>
+      db.query(`update public.assinaturas set plano_id = 'rede' where empresa_id = $1`, [empB]), 'permission denied')
+    await esperaErro('cobrança: dono não troca os ids Asaas da própria assinatura', () =>
+      db.query(`update public.assinaturas set asaas_subscription_id = 'sub_invasor' where empresa_id = $1`, [empB]), 'permission denied')
+    await esperaErro('cobrança: dono não insere assinatura paralela', () =>
+      db.query(`insert into public.assinaturas (empresa_id, plano_id, status) values ($1, 'rede', 'ativa')`, [empB]), 'permission denied')
+    await esperaErro('cobrança: dono não apaga a assinatura', () =>
+      db.query('delete from public.assinaturas where empresa_id = $1', [empB]), 'permission denied')
+  })
+  const aposTentativas = await um('select plano_id, status, pago_ate, asaas_customer_id, asaas_subscription_id from public.assinaturas where empresa_id = $1', [empB])
+  confere(aposTentativas.plano_id === parcial.plano_id && aposTentativas.status === parcial.status
+    && aposTentativas.pago_ate === parcial.pago_ate && aposTentativas.asaas_customer_id === 'cus_golden_001'
+    && aposTentativas.asaas_subscription_id === 'sub_golden_002',
+    'cobrança: tentativas negadas não deixaram rastro na assinatura', JSON.stringify(aposTentativas))
+
+  // Negativa: a tabela de eventos é invisível e intocável para authenticated e anon.
+  await comoUsuario(donoB, async () => {
+    await esperaErro('eventos: dono não lê a tabela de eventos', () =>
+      db.query('select * from public.cobranca_eventos'), 'permission denied')
+    await esperaErro('eventos: dono não insere evento direto', () =>
+      db.query(`insert into public.cobranca_eventos (evento_id, tipo, empresa_id) values ('evt_invasor', 'X', $1)`, [empB]), 'permission denied')
+    await esperaErro('eventos: dono não altera evento', () =>
+      db.query(`update public.cobranca_eventos set resultado = 'x'`), 'permission denied')
+    await esperaErro('eventos: dono não apaga evento', () =>
+      db.query('delete from public.cobranca_eventos'), 'permission denied')
+    await esperaErro('eventos: dono não chama a RPC server-side de evento', () =>
+      db.query(`select public.cobranca_evento_registrar('evt_falso', 'X')`), 'permission denied')
+  })
+  await comoUsuario(null, () =>
+    esperaErro('eventos: visitante não lê a tabela de eventos', () =>
+      db.query('select * from public.cobranca_eventos'), 'permission denied'))
+
+  // Positiva: dedup pelo id do evento no servidor (repetição não duplica nem sobrescreve).
+  const payloadEvento = JSON.stringify({ id: 'evt_golden_001', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_golden_001', subscription: 'sub_golden_002' } })
+  const novo = (await um('select public.cobranca_evento_registrar($1, $2, $3, $4, $5, $6::jsonb) as novo',
+    ['evt_golden_001', 'PAYMENT_RECEIVED', empB, 'pay_golden_001', 'sub_golden_002', payloadEvento])).novo
+  confere(novo === true, 'eventos: RPC server-side registra um evento novo')
+  const repetido = (await um('select public.cobranca_evento_registrar($1, $2, $3, $4, $5, $6::jsonb) as novo',
+    ['evt_golden_001', 'PAYMENT_RECEIVED', empB, 'pay_golden_001', 'sub_golden_002', JSON.stringify({ id: 'evt_golden_001', event: 'PAYMENT_RECEIVED', duplicado: true })])).novo
+  confere(repetido === false, 'eventos: evento duplicado é ignorado pelo id (dedup)')
+  const eventos = (await db.query('select evento_id, tipo, empresa_id, asaas_pagamento_id, asaas_assinatura_id, payload, processado_em from public.cobranca_eventos')).rows
+  confere(eventos.length === 1 && eventos[0].evento_id === 'evt_golden_001' && eventos[0].empresa_id === empB
+    && eventos[0].tipo === 'PAYMENT_RECEIVED' && eventos[0].asaas_pagamento_id === 'pay_golden_001'
+    && eventos[0].asaas_assinatura_id === 'sub_golden_002' && eventos[0].payload.event === 'PAYMENT_RECEIVED'
+    && eventos[0].payload.duplicado === undefined && eventos[0].processado_em === null,
+    'eventos: só uma linha do mesmo evento fica gravada com o payload original', JSON.stringify(eventos))
+  await esperaErro('eventos: id do evento é obrigatório', () =>
+    db.query(`select public.cobranca_evento_registrar('  ', 'PAYMENT_RECEIVED')`), 'Informe o id do evento')
+  await esperaErro('eventos: tipo do evento é obrigatório', () =>
+    db.query(`select public.cobranca_evento_registrar('evt_x', ' ')`), 'Informe o tipo do evento')
+  await esperaErro('eventos: payload precisa ser objeto JSON', () =>
+    db.query(`select public.cobranca_evento_registrar('evt_x', 'PAYMENT_RECEIVED', null, null, null, '[]'::jsonb)`), 'Payload do evento inválido')
+}
+
+// ----------------------------------------------------------------------
+secao('Cobrança Asaas — A2: revalidação, prorrogação idempotente, estorno e cancelamento:')
+{
+  const ms = v => (v == null ? null : new Date(v).getTime())
+  const donoW = await criarUsuario('webhook.dono@galpao.test', 'Wagner Dono Webhook')
+  const empW = await comoUsuario(donoW, async () =>
+    (await um(`select public.criar_empresa('Assinatura Webhook', 'outro', 'Matriz Webhook') as id`)).id)
+  const inicialW = await um('select plano_id, status, trial_ate, pago_ate, asaas_customer_id, asaas_subscription_id from public.assinaturas where empresa_id = $1', [empW])
+  confere(inicialW.status === 'trial' && inicialW.pago_ate === null && inicialW.asaas_subscription_id === null,
+    'A2: empresa nova nasce em trial, sem pago_ate e sem ids Asaas', JSON.stringify(inicialW))
+  await db.query(`select public.cobranca_salvar_ids_asaas($1, $2, $3)`, [empW, 'cus_webhook_001', 'sub_webhook_001'])
+
+  // Padrão obrigatório: SECURITY DEFINER + search_path fixo + execute só para service_role/superusuário.
+  const funcoesA2 = ['cobranca_empresa_por_asaas', 'cobranca_evento_marcar', 'cobranca_pagamento_confirmar',
+    'cobranca_pagamento_estornar', 'cobranca_pagamento_cancelar', 'cobranca_assinatura_cancelar']
+  const definicao = (await db.query(
+    `select p.proname, p.prosecdef, p.proconfig,
+            has_function_privilege('authenticated', p.oid, 'execute') as auth_exec,
+            has_function_privilege('anon', p.oid, 'execute') as anon_exec
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = any($1::text[]) order by 1`, [funcoesA2])).rows
+  confere(definicao.length === funcoesA2.length
+    && definicao.every(f => f.prosecdef && (f.proconfig ?? []).some(c => String(c).startsWith('search_path='))),
+    'A2: as 6 RPCs novas são SECURITY DEFINER com search_path fixo', JSON.stringify(definicao))
+  confere(definicao.every(f => f.auth_exec === false && f.anon_exec === false),
+    'A2: nenhuma RPC nova é executável por authenticated ou anon (só service_role)', JSON.stringify(definicao))
+  const tabelaPag = (await um(`select relrowsecurity from pg_class where oid = 'public.cobranca_pagamentos'::regclass`))
+  confere(tabelaPag.relrowsecurity === true, 'A2: cobranca_pagamentos tem RLS ligada')
+
+  // Resolve a empresa pelos ids revalidados do Asaas (assinatura, cliente ou referência externa).
+  confere((await um('select public.cobranca_empresa_por_asaas($1, null, null) as e', ['sub_webhook_001'])).e === empW,
+    'A2: resolve empresa pelo id da assinatura Asaas')
+  confere((await um('select public.cobranca_empresa_por_asaas(null, $1, null) as e', ['cus_webhook_001'])).e === empW,
+    'A2: resolve empresa pelo id do cliente Asaas')
+  confere((await um('select public.cobranca_empresa_por_asaas(null, null, $1) as e', [empW])).e === empW,
+    'A2: resolve empresa pela referência externa (uuid da empresa)')
+  confere((await um(`select public.cobranca_empresa_por_asaas('sub_inexistente', 'cus_inexistente', 'nao-e-uuid') as e`)).e === null,
+    'A2: ids desconhecidos não resolvem empresa (devolve null)')
+
+  // 1) Primeiro pagamento confirmado: trial → ativa e pago_ate +1 mês.
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_001', 'PAYMENT_RECEIVED', null, 'pay_a2_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const conf1 = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_001', $1, 'pay_a2_001', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-16') as r`, [empW])).r
+  confere(conf1.resultado === 'prorrogado' && conf1.alterado === true && conf1.status_anterior === 'trial' && conf1.status === 'ativa'
+    && conf1.pago_ate_anterior === null && !!conf1.pago_ate,
+    'A2: primeiro pagamento confirmado prorroga pago_ate e faz trial→ativa', JSON.stringify(conf1))
+  const assin1 = await um('select status, pago_ate, trial_ate, plano_id from public.assinaturas where empresa_id = $1', [empW])
+  const pag1 = await um(`select status, empresa_id, asaas_assinatura_id, asaas_customer_id, valor::float8 as valor, pago_em::text as pago_em,
+    evento_confirmacao_id, pago_ate_anterior, pago_ate_base, pago_ate_novo, revertido_em from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_001'`)
+  const periodo1 = await um(`select pago_ate_novo = pago_ate_base + interval '1 month' as um_mes,
+    pago_ate_base >= now() - interval '1 minute' as base_agora, pago_ate_base <= now() + interval '1 minute' as base_ok
+    from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_001'`)
+  confere(assin1.status === 'ativa' && ms(assin1.pago_ate) === ms(conf1.pago_ate) && assin1.plano_id === inicialW.plano_id
+    && ms(assin1.trial_ate) === ms(inicialW.trial_ate),
+    'A2: assinatura fica ativa com o novo pago_ate, sem mudar plano nem trial_ate', JSON.stringify(assin1))
+  confere(pag1.status === 'aplicado' && pag1.empresa_id === empW && pag1.asaas_assinatura_id === 'sub_webhook_001'
+    && pag1.asaas_customer_id === 'cus_webhook_001' && pag1.valor === 79.9 && pag1.pago_em === '2026-12-16'
+    && pag1.evento_confirmacao_id === 'evt_a2_conf_001' && pag1.pago_ate_anterior === null && pag1.revertido_em === null
+    && ms(pag1.pago_ate_novo) === ms(conf1.pago_ate),
+    'A2: pagamento aplicado é registrado uma vez com período e evento de confirmação', JSON.stringify(pag1))
+  confere(periodo1.um_mes === true && periodo1.base_agora === true && periodo1.base_ok === true,
+    'A2: período concedido é de exatamente +1 mês a partir de agora (trial não encurta nem alonga)', JSON.stringify(periodo1))
+  const evConf1 = await um(`select empresa_id, resultado, processado_em from public.cobranca_eventos where evento_id = 'evt_a2_conf_001'`)
+  confere(evConf1.empresa_id === empW && evConf1.resultado === 'prorrogado' && evConf1.processado_em !== null,
+    'A2: evento de confirmação fica processado com resultado prorrogado e empresa vinculada', JSON.stringify(evConf1))
+
+  // 2) Idempotência pelo mesmo evento: chamar de novo não prorroga outra vez.
+  const conf1b = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_001', $1, 'pay_a2_001', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-16') as r`, [empW])).r
+  const assinDepoisRepeticao = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  const qtdPag1 = await um(`select count(*)::int as n from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_001'`)
+  const evConf1b = await um(`select resultado, processado_em from public.cobranca_eventos where evento_id = 'evt_a2_conf_001'`)
+  confere(conf1b.resultado === 'ja_aplicado' && conf1b.alterado === false
+    && ms(assinDepoisRepeticao.pago_ate) === ms(assin1.pago_ate) && assinDepoisRepeticao.status === 'ativa'
+    && qtdPag1.n === 1 && evConf1b.resultado === 'prorrogado',
+    'A2: repetir o mesmo evento devolve ja_aplicado e não prorroga nem sobrescreve o evento', JSON.stringify({ conf1b, evConf1b }))
+
+  // 3) Idempotência por pagamento: outro evento do Asaas para o mesmo pagamento não prorroga de novo.
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_002', 'PAYMENT_CONFIRMED', null, 'pay_a2_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const conf2 = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_002', $1, 'pay_a2_001', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-16') as r`, [empW])).r
+  const assin2 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  const evConf2 = await um(`select resultado, processado_em, empresa_id from public.cobranca_eventos where evento_id = 'evt_a2_conf_002'`)
+  confere(conf2.resultado === 'ja_aplicado' && conf2.alterado === false
+    && ms(assin2.pago_ate) === ms(assin1.pago_ate) && assin2.status === 'ativa'
+    && evConf2.resultado === 'ja_aplicado' && evConf2.processado_em !== null && evConf2.empresa_id === empW,
+    'A2: outro evento do mesmo pagamento (CONFIRMED após RECEIVED) não prorroga duas vezes', JSON.stringify({ conf2, evConf2 }))
+
+  // 4) Renovação: pagamento diferente prorroga novamente, empilhando +1 mês.
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_003', 'PAYMENT_RECEIVED', null, 'pay_a2_002', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const conf3 = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_003', $1, 'pay_a2_002', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-17') as r`, [empW])).r
+  const empilhou = await um(`select pago_ate_novo = pago_ate_anterior + interval '1 month' as ok, pago_ate_base = pago_ate_anterior as base_igual
+    from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_002'`)
+  confere(conf3.resultado === 'prorrogado' && conf3.alterado === true && conf3.status_anterior === 'ativa'
+    && ms(conf3.pago_ate_anterior) === ms(assin1.pago_ate) && empilhou.ok === true && empilhou.base_igual === true,
+    'A2: pagamento seguinte prorroga sobre o pago_ate vigente (+1 mês empilhado)', JSON.stringify({ conf3, empilhou }))
+
+  // 5) Estorno de renovação: reverte o período e mantém ativa porque ainda há mês pago.
+  await um(`select public.cobranca_evento_registrar('evt_a2_est_001', 'PAYMENT_REFUNDED', null, 'pay_a2_002', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const est1 = (await um(`select public.cobranca_pagamento_estornar('evt_a2_est_001', $1, 'pay_a2_002', 'sub_webhook_001', 'PAYMENT_REFUNDED') as r`, [empW])).r
+  const assinEst1 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  const pagEst1 = await um(`select status, evento_estorno_id, revertido_em, motivo from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_002'`)
+  const evEst1 = await um(`select resultado, processado_em from public.cobranca_eventos where evento_id = 'evt_a2_est_001'`)
+  confere(est1.resultado === 'estorno_aplicado' && est1.alterado === true && est1.status === 'ativa'
+    && ms(est1.pago_ate) === ms(assin1.pago_ate) && ms(assinEst1.pago_ate) === ms(assin1.pago_ate)
+    && assinEst1.status === 'ativa',
+    'A2: estorno de renovação devolve o pago_ate anterior e mantém ativa (ainda há mês pago)', JSON.stringify({ est1, assinEst1 }))
+  confere(pagEst1.status === 'estornado' && pagEst1.evento_estorno_id === 'evt_a2_est_001' && pagEst1.revertido_em !== null
+    && evEst1.resultado === 'estorno_aplicado' && evEst1.processado_em !== null,
+    'A2: pagamento estornado e evento ficam com estado claro', JSON.stringify({ pagEst1, evEst1 }))
+
+  // Estorno repetido do mesmo pagamento (outro evento) é idempotente.
+  await um(`select public.cobranca_evento_registrar('evt_a2_est_002', 'PAYMENT_CHARGEBACK_REQUESTED', null, 'pay_a2_002', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const est2 = (await um(`select public.cobranca_pagamento_estornar('evt_a2_est_002', $1, 'pay_a2_002', 'sub_webhook_001', 'CHARGEBACK_REQUESTED') as r`, [empW])).r
+  const assinEst2 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  confere(est2.resultado === 'estorno_ja_aplicado' && est2.alterado === false
+    && ms(assinEst2.pago_ate) === ms(assin1.pago_ate) && assinEst2.status === 'ativa',
+    'A2: segundo estorno do mesmo pagamento é idempotente (não reverte de novo)', JSON.stringify(est2))
+
+  // 6) Estorno do único pagamento restante: pago_ate volta a null e assinatura fica cancelada.
+  await um(`select public.cobranca_evento_registrar('evt_a2_est_003', 'PAYMENT_REFUNDED', null, 'pay_a2_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const est3 = (await um(`select public.cobranca_pagamento_estornar('evt_a2_est_003', $1, 'pay_a2_001', 'sub_webhook_001', 'PAYMENT_REFUNDED') as r`, [empW])).r
+  const assinEst3 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  const estadoEst3 = (await um('select app.estado_empresa($1) as e', [empW])).e
+  confere(est3.resultado === 'estorno_aplicado' && est3.alterado === true && est3.status_anterior === 'ativa'
+    && est3.status === 'cancelada' && est3.pago_ate === null
+    && assinEst3.status === 'cancelada' && assinEst3.pago_ate === null && estadoEst3 === 'cancelada',
+    'A2: estorno do pagamento que sustentava a assinatura a deixa cancelada, com pago_ate revertido e estado claro',
+    JSON.stringify({ est3, assinEst3, estadoEst3 }))
+
+  // Confirmação atrasada do pagamento já estornado nunca prorroga de novo.
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_tarde', 'PAYMENT_RECEIVED', null, 'pay_a2_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const confTarde = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_tarde', $1, 'pay_a2_001', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-16') as r`, [empW])).r
+  const assinTarde = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  confere(confTarde.resultado === 'pagamento_estornado' && confTarde.alterado === false
+    && assinTarde.status === 'cancelada' && assinTarde.pago_ate === null,
+    'A2: evento de confirmação que chega depois do estorno não prorroga o pagamento estornado', JSON.stringify(confTarde))
+
+  // 7) Estorno antes da confirmação (fora de ordem): registra e bloqueia prorrogação futura do mesmo pagamento.
+  await um(`select public.cobranca_evento_registrar('evt_a2_est_antes', 'PAYMENT_REFUNDED', null, 'pay_a2_futuro', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const estAntes = (await um(`select public.cobranca_pagamento_estornar('evt_a2_est_antes', $1, 'pay_a2_futuro', 'sub_webhook_001', 'PAYMENT_REFUNDED') as r`, [empW])).r
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_depois', 'PAYMENT_RECEIVED', null, 'pay_a2_futuro', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const confDepois = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_depois', $1, 'pay_a2_futuro', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-18') as r`, [empW])).r
+  confere(estAntes.resultado === 'estorno_registrado' && estAntes.alterado === false
+    && confDepois.resultado === 'pagamento_estornado' && confDepois.alterado === false
+    && (await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])).status === 'cancelada',
+    'A2: estorno que chega antes da confirmação fica registrado e impede prorrogação futura do mesmo pagamento',
+    JSON.stringify({ estAntes, confDepois }))
+
+  // 8) Pagamento novo reativa assinatura cancelada (base = agora, +1 mês).
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_reativa', 'PAYMENT_RECEIVED', null, 'pay_a2_003', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const confReativa = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_reativa', $1, 'pay_a2_003', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-19') as r`, [empW])).r
+  const estadoReativa = (await um('select app.estado_empresa($1) as e', [empW])).e
+  const periodoReativa = await um(`select pago_ate > greatest(trial_ate, now()) as maior, pago_ate_novo = pago_ate_base + interval '1 month' as um_mes
+    from public.assinaturas a join public.cobranca_pagamentos p on p.empresa_id = a.empresa_id
+    where a.empresa_id = $1 and p.asaas_pagamento_id = 'pay_a2_003'`, [empW])
+  confere(confReativa.resultado === 'prorrogado' && confReativa.status_anterior === 'cancelada' && confReativa.status === 'ativa'
+    && estadoReativa === 'ativa' && periodoReativa.maior === true && periodoReativa.um_mes === true,
+    'A2: pagamento novo reativa assinatura cancelada com período contado de agora em diante', JSON.stringify({ confReativa, periodoReativa }))
+
+  // 9) Cancelamento de cobrança não paga (PAYMENT_DELETED) não mexe na assinatura.
+  await um(`select public.cobranca_evento_registrar('evt_a2_del_001', 'PAYMENT_DELETED', null, 'pay_a2_del_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const del1 = (await um(`select public.cobranca_pagamento_cancelar('evt_a2_del_001', $1, 'pay_a2_del_001', 'sub_webhook_001') as r`, [empW])).r
+  const pagDel1 = await um(`select status, motivo from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_a2_del_001'`)
+  const assinDel1 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  confere(del1.resultado === 'cobranca_cancelada' && del1.alterado === false
+    && pagDel1.status === 'cancelado' && assinDel1.status === 'ativa' && ms(assinDel1.pago_ate) === ms(confReativa.pago_ate),
+    'A2: cobrança cancelada (não paga) fica registrada como cancelada sem alterar a assinatura', JSON.stringify({ del1, pagDel1, assinDel1 }))
+  await um(`select public.cobranca_evento_registrar('evt_a2_del_002', 'PAYMENT_DELETED', null, 'pay_a2_del_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const del2 = (await um(`select public.cobranca_pagamento_cancelar('evt_a2_del_002', $1, 'pay_a2_del_001', 'sub_webhook_001') as r`, [empW])).r
+  confere(del2.resultado === 'cancelamento_ja_registrado' && del2.alterado === false,
+    'A2: cancelamento repetido do mesmo pagamento é idempotente', JSON.stringify(del2))
+  await um(`select public.cobranca_evento_registrar('evt_a2_conf_del', 'PAYMENT_RECEIVED', null, 'pay_a2_del_001', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const confDel = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_conf_del', $1, 'pay_a2_del_001', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-20') as r`, [empW])).r
+  confere(confDel.resultado === 'pagamento_cancelado' && confDel.alterado === false,
+    'A2: pagamento cancelado não prorroga se chegar confirmação para ele', JSON.stringify(confDel))
+  await um(`select public.cobranca_evento_registrar('evt_a2_del_003', 'PAYMENT_DELETED', null, 'pay_a2_003', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const del3 = (await um(`select public.cobranca_pagamento_cancelar('evt_a2_del_003', $1, 'pay_a2_003', 'sub_webhook_001') as r`, [empW])).r
+  const assinDel3 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  confere(del3.resultado === 'cancelamento_ignorado_pagamento_aplicado' && del3.alterado === false
+    && assinDel3.status === 'ativa' && ms(assinDel3.pago_ate) === ms(confReativa.pago_ate),
+    'A2: cancelar cobrança já paga não reverte período (só estorno reverte)', JSON.stringify(del3))
+
+  // 10) Cancelamento da assinatura: estado claro "cancelada", idempotente e sem confundir empresas.
+  await um(`select public.cobranca_evento_registrar('evt_a2_sub_001', 'SUBSCRIPTION_DELETED', null, null, 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const sub1 = (await um(`select public.cobranca_assinatura_cancelar('evt_a2_sub_001', $1, 'sub_webhook_001', 'SUBSCRIPTION_DELETED') as r`, [empW])).r
+  const assinSub1 = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empW])
+  const estadoSub1 = (await um('select app.estado_empresa($1) as e', [empW])).e
+  const evSub1 = await um(`select resultado, processado_em, empresa_id from public.cobranca_eventos where evento_id = 'evt_a2_sub_001'`)
+  confere(sub1.resultado === 'assinatura_cancelada' && sub1.alterado === true && sub1.status_anterior === 'ativa' && sub1.status === 'cancelada'
+    && assinSub1.status === 'cancelada' && estadoSub1 === 'cancelada'
+    && evSub1.resultado === 'assinatura_cancelada' && evSub1.processado_em !== null && evSub1.empresa_id === empW,
+    'A2: cancelamento da assinatura deixa status cancelada e estado_empresa cancelada', JSON.stringify({ sub1, assinSub1, estadoSub1 }))
+  await um(`select public.cobranca_evento_registrar('evt_a2_sub_002', 'SUBSCRIPTION_INACTIVATED', null, null, 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const sub2 = (await um(`select public.cobranca_assinatura_cancelar('evt_a2_sub_002', $1, 'sub_webhook_001', 'SUBSCRIPTION_INACTIVATED') as r`, [empW])).r
+  confere(sub2.resultado === 'cancelamento_ja_aplicado' && sub2.alterado === false && sub2.status === 'cancelada',
+    'A2: cancelamento repetido da assinatura é idempotente', JSON.stringify(sub2))
+  await um(`select public.cobranca_evento_registrar('evt_a2_sub_troca', 'SUBSCRIPTION_DELETED', null, null, 'sub_outra', '{}'::jsonb) as novo`)
+  await esperaErro('A2: assinatura Asaas de outra empresa não cancela a assinatura', () =>
+    db.query(`select public.cobranca_assinatura_cancelar('evt_a2_sub_troca', $1, 'sub_outra', 'SUBSCRIPTION_DELETED')`, [empW]),
+  'Assinatura do Asaas não confere com a empresa')
+
+  // 11) Conta cortesia nunca é alterada por pagamento/estorno/cancelamento (empA está em cortesia).
+  await um(`select public.cobranca_evento_registrar('evt_a2_cortesia', 'PAYMENT_RECEIVED', null, 'pay_cortesia', null, '{}'::jsonb) as novo`)
+  const confCortesia = (await um(`select public.cobranca_pagamento_confirmar('evt_a2_cortesia', $1, 'pay_cortesia', null, null, 79.9, '2026-12-16') as r`, [empA])).r
+  const assinCortesia = await um('select status, pago_ate from public.assinaturas where empresa_id = $1', [empA])
+  confere(confCortesia.resultado === 'conta_cortesia' && confCortesia.alterado === false
+    && assinCortesia.status === 'cortesia' && assinCortesia.pago_ate === null,
+    'A2: conta cortesia é ignorada por pagamento confirmado (não vira ativa nem ganha pago_ate)', JSON.stringify(confCortesia))
+
+  // 12) Marcação de evento (ignorado / pendente de conciliação).
+  await um(`select public.cobranca_evento_registrar('evt_a2_pendente', 'PAYMENT_RECEIVED', null, 'pay_a2_pendente', 'sub_webhook_001', '{}'::jsonb) as novo`)
+  const marcouPend = (await um(`select public.cobranca_evento_marcar('evt_a2_pendente', 'pendente_conciliacao', $1, false) as ok`, [empW])).ok
+  const evPend = await um(`select empresa_id, resultado, processado_em from public.cobranca_eventos where evento_id = 'evt_a2_pendente'`)
+  confere(marcouPend === true && evPend.resultado === 'pendente_conciliacao' && evPend.empresa_id === empW && evPend.processado_em === null,
+    'A2: evento pendente de conciliação fica com resultado e processado_em nulo (fila para o A4)', JSON.stringify(evPend))
+  const marcouIgn = (await um(`select public.cobranca_evento_marcar('evt_a2_pendente', 'ignorado', null, true) as ok`)).ok
+  const evIgn = await um(`select empresa_id, resultado, processado_em from public.cobranca_eventos where evento_id = 'evt_a2_pendente'`)
+  confere(marcouIgn === true && evIgn.resultado === 'ignorado' && evIgn.empresa_id === empW && evIgn.processado_em !== null,
+    'A2: evento ignorado fica processado com resultado ignorado', JSON.stringify(evIgn))
+  confere((await um(`select public.cobranca_evento_marcar('evt_nao_existe', 'ignorado', null, true) as ok`)).ok === false,
+    'A2: marcar evento inexistente devolve false')
+  await esperaErro('A2: resultado do evento é obrigatório', () =>
+    db.query(`select public.cobranca_evento_marcar('evt_a2_pendente', '  ')`), 'Informe o resultado do evento')
+
+  // 13) Validações de entrada das RPCs server-side.
+  await esperaErro('A2: confirmar exige evento existente', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_nao_existe', $1, 'pay_x')`, [empW]), 'Evento não encontrado')
+  await esperaErro('A2: confirmar exige id do pagamento', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', $1, '  ')`, [empW]), 'Informe o id do pagamento no Asaas')
+  await esperaErro('A2: confirmar recusa valor negativo', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', $1, 'pay_x', null, null, -1, null)`, [empW]), 'Valor do pagamento inválido')
+  await esperaErro('A2: confirmar exige empresa com assinatura', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', gen_random_uuid(), 'pay_x')`), 'Assinatura não encontrada')
+  await esperaErro('A2: estornar exige evento existente', () =>
+    db.query(`select public.cobranca_pagamento_estornar('evt_nao_existe', $1, 'pay_x')`, [empW]), 'Evento não encontrado')
+  await esperaErro('A2: cancelar cobrança exige evento existente', () =>
+    db.query(`select public.cobranca_pagamento_cancelar('evt_nao_existe', $1, 'pay_x')`, [empW]), 'Evento não encontrado')
+  await esperaErro('A2: cancelar assinatura exige evento existente', () =>
+    db.query(`select public.cobranca_assinatura_cancelar('evt_nao_existe', $1)`, [empW]), 'Evento não encontrado')
+  await esperaErro('A2: confirmar com assinatura Asaas divergente é recusado', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', $1, 'pay_x', 'sub_outra')`, [empW]), 'Assinatura do Asaas não confere com a empresa')
+  await esperaErro('A2: pagamento já aplicado em outra empresa não é confirmado de novo', () =>
+    db.query(`select public.cobranca_pagamento_confirmar('evt_a2_conf_001', $1, 'pay_a2_001', null, null, 79.9, null)`, [empB]), 'Pagamento pertence a outra empresa')
+
+  // 14) Provas NEGATIVAS: nenhum usuário autenticado prorroga/estorna/cancela a própria assinatura
+  //     nem lê/escreve as tabelas internas de pagamentos/eventos.
+  const antesNegativas = await um('select status, pago_ate, plano_id from public.assinaturas where empresa_id = $1', [empW])
+  await comoUsuario(donoW, async () => {
+    await esperaErro('A2 negativa: dono não executa a RPC de confirmar pagamento', () =>
+      db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', $1, 'pay_invasor', 'sub_webhook_001', 'cus_webhook_001', 79.9, '2026-12-16')`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não executa a RPC de estornar pagamento', () =>
+      db.query(`select public.cobranca_pagamento_estornar('evt_a2_pendente', $1, 'pay_a2_pendente')`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não executa a RPC de cancelar cobrança', () =>
+      db.query(`select public.cobranca_pagamento_cancelar('evt_a2_pendente', $1, 'pay_a2_pendente')`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não executa a RPC de cancelar assinatura', () =>
+      db.query(`select public.cobranca_assinatura_cancelar('evt_a2_pendente', $1)`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não executa a RPC de marcar evento', () =>
+      db.query(`select public.cobranca_evento_marcar('evt_a2_pendente', 'prorrogado', $1, true)`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não executa a RPC de resolver empresa', () =>
+      db.query(`select public.cobranca_empresa_por_asaas('sub_webhook_001', null, null)`), 'permission denied')
+    await esperaErro('A2 negativa: dono não lê cobranca_pagamentos', () =>
+      db.query('select * from public.cobranca_pagamentos'), 'permission denied')
+    await esperaErro('A2 negativa: dono não insere pagamento direto', () =>
+      db.query(`insert into public.cobranca_pagamentos (asaas_pagamento_id, empresa_id, status) values ('pay_invasor', $1, 'cancelado')`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não altera pagamento', () =>
+      db.query(`update public.cobranca_pagamentos set status = 'estornado'`), 'permission denied')
+    await esperaErro('A2 negativa: dono não apaga pagamento', () =>
+      db.query('delete from public.cobranca_pagamentos'), 'permission denied')
+    await esperaErro('A2 negativa: dono não altera pago_ate da própria assinatura', () =>
+      db.query(`update public.assinaturas set pago_ate = now() + interval '10 years' where empresa_id = $1`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: dono não cancela a própria assinatura', () =>
+      db.query(`update public.assinaturas set status = 'cancelada' where empresa_id = $1`, [empW]), 'permission denied')
+  })
+  await comoUsuario(null, async () => {
+    await esperaErro('A2 negativa: visitante não lê cobranca_pagamentos', () =>
+      db.query('select * from public.cobranca_pagamentos'), 'permission denied')
+    await esperaErro('A2 negativa: visitante não chama RPC de confirmar pagamento', () =>
+      db.query(`select public.cobranca_pagamento_confirmar('evt_a2_pendente', $1, 'pay_invasor')`, [empW]), 'permission denied')
+    await esperaErro('A2 negativa: visitante não chama RPC de resolver empresa', () =>
+      db.query(`select public.cobranca_empresa_por_asaas('sub_webhook_001', null, null)`), 'permission denied')
+  })
+  const depoisNegativas = await um('select status, pago_ate, plano_id from public.assinaturas where empresa_id = $1', [empW])
+  confere(depoisNegativas.status === antesNegativas.status && ms(depoisNegativas.pago_ate) === ms(antesNegativas.pago_ate)
+    && depoisNegativas.plano_id === antesNegativas.plano_id
+    && (await um(`select count(*)::int as n from public.cobranca_pagamentos where asaas_pagamento_id = 'pay_invasor'`)).n === 0,
+    'A2 negativa: tentativas de usuário/visitante não alteraram assinatura nem criaram pagamento', JSON.stringify(depoisNegativas))
+}
+
+// ----------------------------------------------------------------------
+secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação versionada e snapshot:')
+{
+  // Fixtures por CRT usam SOMENTE dados de teste/placeholders marcados como
+  // dados do contador/matriz ("DADO-CONTADOR-*", CNPJ fictício de 14 dígitos).
+  // Nenhum valor de alíquota/CST/cClassTrib real é afirmado pelo ERP.
+  const det = x => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
+  const fDono = await criarUsuario('fiscal.dona@galpao.test', 'Fernanda Dona Fiscal')
+  const fGerente = await criarUsuario('fiscal.gerente@galpao.test', 'Geraldo Gerente Fiscal')
+  const fCaixa = await criarUsuario('fiscal.caixa@galpao.test', 'Cecília Caixa Fiscal')
+  const fEstoquista = await criarUsuario('fiscal.estoque@galpao.test', 'Elias Estoque Fiscal')
+  const fOutro = await criarUsuario('fiscal.outro@outro.test', 'Otávio Outra Empresa')
+
+  const empF = await comoUsuario(fDono, async () =>
+    (await um(`select public.criar_empresa('Comércio Fiscal Multi', 'outro', 'Loja Pendente') as id`)).id)
+  const empG = await comoUsuario(fOutro, async () =>
+    (await um(`select public.criar_empresa('Outra Empresa Fiscal', 'outro', 'Loja Alheia') as id`)).id)
+  const lojaPendente = await comoUsuario(fDono, async () => (await um('select id from public.lojas')).id)
+  const lojaOutra = await comoUsuario(fOutro, async () => (await um('select id from public.lojas')).id)
+
+  // Equipe da empresa F; estoquista fica restrito à primeira loja (RLS por loja).
+  const convidarF = (papel, email, lojaUnica = null) => comoUsuario(fDono, async () => (await um(
+    lojaUnica
+      ? 'select public.criar_convite($1, $2, $3, array[$4::uuid]) as t'
+      : 'select public.criar_convite($1, $2, $3) as t',
+    lojaUnica ? [empF, papel, email, lojaUnica] : [empF, papel, email],
+  )).t)
+  const tFG = await convidarF('gerente', 'fiscal.gerente@galpao.test')
+  const tFC = await convidarF('caixa', 'fiscal.caixa@galpao.test')
+  const tFE = await convidarF('estoquista', 'fiscal.estoque@galpao.test', lojaPendente)
+  for (const [quem, token] of [[fGerente, tFG], [fCaixa, tFC], [fEstoquista, tFE]]) {
+    await comoUsuario(quem, () => db.query('select public.aceitar_convite($1)', [token]))
+  }
+  // Plano cortesia só para o teste comportar várias lojas (cada uma com CRT próprio).
+  await db.query(`update public.assinaturas set plano_id = 'cortesia', status = 'cortesia' where empresa_id = $1`, [empF])
+
+  // ───────────────────────── 1) Cadastro fiscal por loja ─────────────────────────
+  const vistaInicial = await comoUsuario(fDono, async () =>
+    (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0])
+  confere(
+    vistaInicial
+      && vistaInicial.obrigacoes_ativas === false && vistaInicial.situacao === 'pendente'
+      && vistaInicial.cnpj === null && vistaInicial.inscricao_estadual === null
+      && vistaInicial.inscricao_municipal === null && vistaInicial.serie === null
+      && vistaInicial.certificado_ou_procuracao === null && vistaInicial.crt === null
+      && vistaInicial.regime_ibs_cbs === null && vistaInicial.ambiente === 'homologacao'
+      && vistaInicial.pendencias.length === 7,
+    'cadastro fiscal: loja nova nasce pendente e sem CRT/CNPJ/inscrições/série/certificado presumidos (ambiente homologação)',
+    det(vistaInicial),
+  )
+  confere(
+    vistaInicial.pendencias.some(p => p.includes('CNPJ'))
+      && vistaInicial.pendencias.some(p => p.includes('inscrição estadual'))
+      && vistaInicial.pendencias.some(p => p.includes('inscrição municipal'))
+      && vistaInicial.pendencias.some(p => p.includes('série fiscal'))
+      && vistaInicial.pendencias.some(p => p.includes('certificado A1 ou a procuração RFB'))
+      && vistaInicial.pendencias.some(p => p.includes('regime tributário (CRT)'))
+      && vistaInicial.pendencias.some(p => p.includes('regime de IBS/CBS')),
+    'cadastro fiscal: cada campo vazio aparece como pendência explícita em pt-BR',
+    det(vistaInicial.pendencias),
+  )
+
+  // Só o dono edita; os demais papéis e outra empresa não alteram nada.
+  for (const [quem, rotulo] of [[fGerente, 'gerente'], [fCaixa, 'caixa'], [fEstoquista, 'estoquista']]) {
+    await comoUsuario(quem, () => semEfeito(`cadastro fiscal: ${rotulo} não edita dados fiscais da loja`, () =>
+      db.query(`update public.lojas set cnpj = '00000000000001', crt = 1 where id = $1`, [lojaPendente])))
+  }
+  await comoUsuario(fOutro, () => semEfeito('cadastro fiscal: dono de outra empresa não edita a loja', () =>
+    db.query(`update public.lojas set cnpj = '00000000000001' where id = $1`, [lojaPendente])))
+  await comoUsuario(fDono, () => semEfeito('cadastro fiscal: dono não edita loja de outra empresa', () =>
+    db.query(`update public.lojas set cnpj = '00000000000001' where id = $1`, [lojaOutra])))
+  await comoUsuario(fCaixa, async () => {
+    const v = (await db.query('select loja_id from public.fiscal_cadastro_loja')).rows
+    confere(v.length === 1 && v[0].loja_id === lojaPendente, 'cadastro fiscal: caixa lê a visão só da própria empresa (RLS)')
+  })
+  await comoUsuario(fOutro, async () => {
+    const v = (await db.query('select loja_id from public.fiscal_cadastro_loja')).rows
+    confere(v.length === 1 && v[0].loja_id === lojaOutra, 'cadastro fiscal: outra empresa só enxerga a própria loja', det(v))
+  })
+
+  // Validações e defaults bloqueantes (só o dono consegue chegar ao gatilho).
+  await comoUsuario(fDono, async () => {
+    await esperaErro('cadastro fiscal: CNPJ fora dos 14 dígitos é recusado', () =>
+      db.query(`update public.lojas set cnpj = '123' where id = $1`, [lojaPendente]), 'CNPJ da loja inválido')
+    await esperaErro('cadastro fiscal: série fora de 1 a 999 é recusada', () =>
+      db.query(`update public.lojas set serie_fiscal = 0 where id = $1`, [lojaPendente]), 'Série fiscal inválida')
+    await esperaErro('cadastro fiscal: indicador de certificado/procuração inválido é recusado', () =>
+      db.query(`update public.lojas set certificado_ou_procuracao = 'senha_solta' where id = $1`, [lojaPendente]), 'Indicador de certificado ou procuração inválido')
+    await esperaErro('cadastro fiscal: regime de IBS/CBS fora do domínio é recusado', () =>
+      db.query(`update public.lojas set regime_ibs_cbs = 'inventado' where id = $1`, [lojaPendente]), 'Regime de IBS/CBS inválido')
+    await esperaErro('cadastro fiscal: CRT fora de 1..4 é recusado', () =>
+      db.query(`update public.lojas set crt = 9 where id = $1`, [lojaPendente]), 'Regime tributário (CRT) inválido')
+
+    // Preenche só parte: normaliza CNPJ com máscara, apara textos e troca vazio por null.
+    await db.query(`update public.lojas set cnpj = '00.000.000/0001-01', ie = ' ISENTO ', im = '' where id = $1`, [lojaPendente])
+    const parcial = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0]
+    confere(
+      parcial.cnpj === '00000000000101' && parcial.inscricao_estadual === 'ISENTO' && parcial.inscricao_municipal === null
+      && parcial.obrigacoes_ativas === false && parcial.situacao === 'pendente' && parcial.pendencias.length === 5,
+      'cadastro fiscal: preenchimento parcial normaliza CNPJ/IE e mantém obrigações desligadas com as 5 pendências restantes',
+      det(parcial),
+    )
+    await esperaErro('cadastro fiscal: produção bloqueada enquanto houver pendência', () =>
+      db.query(`update public.lojas set ambiente_fiscal = 'producao' where id = $1`, [lojaPendente]), 'Ambiente de produção bloqueado')
+  })
+
+  // Primeira fixture (CRT 1 Simples) completa a loja principal.
+  const fixtures = [
+    { chave: 'crt1_simples', nome: 'Loja Pendente', ie: 'FIXTURE-IE-CRT1', im: 'ISENTO', serie: 11, cert: 'certificado_a1', crt: 1, regime: 'simples_das', rotulo: 'CRT 1 (Simples Nacional)', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-SIMPLES' },
+    { chave: 'crt2_sublimite', nome: 'Loja CRT2 Excesso Sublimite', ie: 'FIXTURE-IE-CRT2', im: 'FIXTURE-IM-CRT2', serie: 22, cert: 'procuracao_rfb', crt: 2, regime: 'simples_das', rotulo: 'CRT 2 (Simples com excesso de sublimite)', matriz: 'DADO-CONTADOR-MATRIZ-CRT2-SUBLIMITE' },
+    { chave: 'crt3_presumido', nome: 'Loja CRT3 Presumido', ie: 'FIXTURE-IE-CRT3P', im: 'FIXTURE-IM-CRT3P', serie: 33, cert: 'certificado_a1', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Presumido)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-PRESUMIDO' },
+    { chave: 'crt3_real', nome: 'Loja CRT3 Real', ie: 'FIXTURE-IE-CRT3R', im: 'FIXTURE-IM-CRT3R', serie: 34, cert: 'procuracao_rfb', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Real)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-REAL' },
+    { chave: 'crt4_mei', nome: 'Loja CRT4 MEI', ie: 'FIXTURE-IE-CRT4', im: 'FIXTURE-IM-CRT4', serie: 44, cert: 'procuracao_rfb', crt: 4, regime: 'simples_das', rotulo: 'CRT 4 (MEI)', matriz: 'DADO-CONTADOR-MATRIZ-CRT4-MEI' },
+    { chave: 'crt1_regular_opcao', nome: 'Loja CRT1 Opcao Regime Regular IBS CBS', ie: 'FIXTURE-IE-CRT1R', im: 'FIXTURE-IM-CRT1R', serie: 55, cert: 'certificado_a1', crt: 1, regime: 'regular_opcao', rotulo: 'Simples com opcao pelo regime regular de IBS/CBS', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-REGIME-REGULAR' },
+  ]
+  fixtures.forEach((f, i) => { f.cnpj = i === 0 ? '00000000000101' : String(2000 + i * 11).padStart(14, '0') })
+  const lojasCrt = { crt1_simples: lojaPendente }
+
+  await comoUsuario(fDono, async () => {
+    await db.query(`update public.lojas set ie = $2, im = $3, serie_fiscal = $4, certificado_ou_procuracao = $5,
+      crt = $6, regime_ibs_cbs = $7 where id = $1`,
+      [lojaPendente, fixtures[0].ie, fixtures[0].im, fixtures[0].serie, fixtures[0].cert, fixtures[0].crt, fixtures[0].regime])
+    const completa = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0]
+    confere(completa.obrigacoes_ativas === true && completa.situacao === 'completo' && completa.pendencias.length === 0,
+      'cadastro fiscal: com todos os dados do contador a loja CRT 1 fica completa (obrigações ativas)', det(completa))
+    await db.query(`update public.lojas set ambiente_fiscal = 'producao' where id = $1`, [lojaPendente])
+    confere((await db.query('select ambiente from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0].ambiente === 'producao',
+      'cadastro fiscal: ambiente produção é permitido quando o cadastro está completo')
+    await db.query(`update public.lojas set ambiente_fiscal = 'homologacao' where id = $1`, [lojaPendente])
+
+    for (const f of fixtures.slice(1)) {
+      const nova = await um(`insert into public.lojas
+        (empresa_id, nome, cnpj, ie, im, serie_fiscal, certificado_ou_procuracao, crt, regime_ibs_cbs)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+        [empF, f.nome, f.cnpj, f.ie, f.im, f.serie, f.cert, f.crt, f.regime])
+      lojasCrt[f.chave] = nova.id
+      const v = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [nova.id])).rows[0]
+      confere(
+        v.obrigacoes_ativas === true && v.situacao === 'completo' && v.pendencias.length === 0
+        && v.cnpj === f.cnpj && v.inscricao_estadual === f.ie && v.inscricao_municipal === f.im
+        && v.serie === f.serie && v.certificado_ou_procuracao === f.cert
+        && v.crt === f.crt && v.regime_ibs_cbs === f.regime && v.ambiente === 'homologacao',
+        `cadastro fiscal ${f.rotulo}: dados próprios completos (sem herdar valores de outra loja)`, det(v))
+    }
+  })
+  const vistasCrt = await comoUsuario(fDono, async () => (await db.query('select * from public.fiscal_cadastro_loja')).rows)
+  confere(
+    vistasCrt.length === fixtures.length
+      && new Set(vistasCrt.map(v => v.cnpj)).size === fixtures.length
+      && new Set(vistasCrt.map(v => v.serie)).size === fixtures.length
+      && new Set(vistasCrt.map(v => `${v.crt}:${v.regime_ibs_cbs}:${v.certificado_ou_procuracao}`)).size === fixtures.length,
+    'cadastro fiscal: 6 lojas com CRT/regime/certificado/série/CNPJ próprios e distintos (1 Simples, 2 sublimite, 3 Presumido, 3 Real, 4 MEI, Simples regime regular)',
+    det(vistasCrt.map(v => ({ loja: v.loja_nome, crt: v.crt, regime: v.regime_ibs_cbs, serie: v.serie, cert: v.certificado_ou_procuracao }))),
+  )
+
+  // ───────────────────────── 2) Classificação fiscal versionada ─────────────────────────
+  const classPendente = await comoUsuario(fDono, async () => um(
+    `insert into public.fiscal_classificacao (empresa_id, codigo) values ($1, 'FIXTURE-PENDENTE') returning id, versao, situacao`, [empF]))
+  confere(Number(classPendente.versao) === 1 && classPendente.situacao === 'pendente',
+    'classificação: nasce pendente na versão 1 (default bloqueante, sem dados fiscais presumidos)', det(classPendente))
+  await comoUsuario(fDono, () => esperaErro('classificação: ativa sem os dados do contador/matriz é recusada pelo banco', () =>
+    db.query(`insert into public.fiscal_classificacao (empresa_id, codigo, situacao, crt, regime_ibs_cbs)
+      values ($1, 'FIXTURE-INCOMPLETA', 'ativa', 1, 'simples_das')`, [empF]), 'fiscal_classificacao_ativa_completa_check'))
+
+  const classificacoes = {}
+  for (const f of fixtures) {
+    const suffix = f.chave.toUpperCase()
+    classificacoes[f.chave] = await comoUsuario(fDono, async () => um(
+      `insert into public.fiscal_classificacao
+        (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+         cst_ibs_cbs, cclass_trib, vigente_de, vigente_ate, fonte)
+       values ($1, $2, 'ativa', $3, $4, $5, $6, $7, 0, $8, $9, current_date - 1, null, $10)
+       returning id, codigo, versao, situacao, crt, regime_ibs_cbs`,
+      [empF, `FIXTURE-CLASS-${suffix}`, f.crt, f.regime,
+        `DADO-CONTADOR-NCM-${suffix}`, `DADO-CONTADOR-CFOP-${suffix}`, `DADO-CONTADOR-CST-CSOSN-${suffix}`,
+        `DADO-CONTADOR-CST-IBS-CBS-${suffix}`, `DADO-CONTADOR-CCLASSTRIB-${suffix}`,
+        `DADO-CONTADOR-FONTE-MATRIZ-${suffix}`]))
+  }
+  confere(
+    Object.values(classificacoes).every(c => c.id && Number(c.versao) === 1 && c.situacao === 'ativa' && c.codigo.startsWith('FIXTURE-CLASS-')),
+    'classificação: versões ativas por CRT criadas com placeholders marcados como dados do contador/matriz (sem CST/cClassTrib inventados)',
+    det(Object.values(classificacoes)),
+  )
+  const classOutra = await comoUsuario(fOutro, async () => um(
+    `insert into public.fiscal_classificacao
+      (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+       cst_ibs_cbs, cclass_trib, vigente_de, fonte)
+     values ($1, 'FIXTURE-OUTRA-EMPRESA', 'ativa', 1, 'simples_das',
+       'DADO-CONTADOR-NCM-OUTRA', 'DADO-CONTADOR-CFOP-OUTRA', 'DADO-CONTADOR-CST-OUTRA', 0,
+       'DADO-CONTADOR-CST-IBS-CBS-OUTRA', 'DADO-CONTADOR-CCLASSTRIB-OUTRA', current_date - 1, 'DADO-CONTADOR-FONTE-OUTRA')
+     returning id`, [empG]))
+  const classVencida = await comoUsuario(fDono, async () => um(
+    `insert into public.fiscal_classificacao
+      (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+       cst_ibs_cbs, cclass_trib, vigente_de, vigente_ate, fonte)
+     values ($1, 'FIXTURE-VENCIDA', 'ativa', 1, 'simples_das',
+       'DADO-CONTADOR-NCM-VENCIDA', 'DADO-CONTADOR-CFOP-VENCIDA', 'DADO-CONTADOR-CST-VENCIDA', 0,
+       'DADO-CONTADOR-CST-IBS-CBS-VENCIDA', 'DADO-CONTADOR-CCLASSTRIB-VENCIDA',
+       current_date - 10, current_date - 1, 'DADO-CONTADOR-FONTE-VENCIDA')
+     returning id`, [empF]))
+  const classFutura = await comoUsuario(fDono, async () => um(
+    `insert into public.fiscal_classificacao
+      (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+       cst_ibs_cbs, cclass_trib, vigente_de, vigente_ate, fonte)
+     values ($1, 'FIXTURE-FUTURA', 'ativa', 1, 'simples_das',
+       'DADO-CONTADOR-NCM-FUTURA', 'DADO-CONTADOR-CFOP-FUTURA', 'DADO-CONTADOR-CST-FUTURA', 0,
+       'DADO-CONTADOR-CST-IBS-CBS-FUTURA', 'DADO-CONTADOR-CCLASSTRIB-FUTURA',
+       current_date + 10, null, 'DADO-CONTADOR-FONTE-FUTURA')
+     returning id`, [empF]))
+
+  // Permissões e RLS da classificação: só dono grava; versão é imutável.
+  await comoUsuario(fGerente, () => esperaErro('classificação: gerente não cria classificação (só dono)', () =>
+    db.query(`insert into public.fiscal_classificacao (empresa_id, codigo) values ($1, 'FIXTURE-GERENTE')`, [empF]), 'row-level security'))
+  await comoUsuario(fCaixa, () => esperaErro('classificação: caixa não cria classificação', () =>
+    db.query(`insert into public.fiscal_classificacao (empresa_id, codigo) values ($1, 'FIXTURE-CAIXA')`, [empF]), 'row-level security'))
+  await comoUsuario(fDono, () => esperaErro('classificação: dono não cria classificação para outra empresa', () =>
+    db.query(`insert into public.fiscal_classificacao (empresa_id, codigo) values ($1, 'FIXTURE-INVASAO')`, [empG]), 'row-level security'))
+  await comoUsuario(fOutro, async () => {
+    const n = (await um('select count(*)::int as n from public.fiscal_classificacao')).n
+    confere(n === 1, 'classificação: outra empresa só vê a própria classificação (RLS multiempresa)', String(n))
+  })
+  await comoUsuario(fDono, async () => {
+    await esperaErro('classificação: dono não altera versão já gravada', () =>
+      db.query(`update public.fiscal_classificacao set fonte = 'inventada' where id = $1`, [classificacoes.crt1_simples.id]), 'permission denied')
+    await esperaErro('classificação: dono não apaga versão já gravada', () =>
+      db.query('delete from public.fiscal_classificacao where id = $1', [classificacoes.crt1_simples.id]), 'permission denied')
+    await esperaErro('classificação: versão repetida é recusada', () =>
+      db.query(`insert into public.fiscal_classificacao
+        (empresa_id, codigo, versao, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+         cst_ibs_cbs, cclass_trib, vigente_de, fonte)
+       values ($1, $2, 1, 'ativa', 1, 'simples_das', 'DADO-CONTADOR-NCM-X', 'DADO-CONTADOR-CFOP-X',
+         'DADO-CONTADOR-CST-X', 0, 'DADO-CONTADOR-CST-IBS-CBS-X', 'DADO-CONTADOR-CCLASSTRIB-X',
+         current_date, 'DADO-CONTADOR-FONTE-X')`, [empF, classificacoes.crt1_simples.codigo]), 'deve ser maior que a última versão')
+    await esperaErro('classificação: vigência não pode começar antes da versão anterior', () =>
+      db.query(`insert into public.fiscal_classificacao
+        (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+         cst_ibs_cbs, cclass_trib, vigente_de, fonte)
+       values ($1, $2, 'ativa', 1, 'simples_das', 'DADO-CONTADOR-NCM-X', 'DADO-CONTADOR-CFOP-X',
+         'DADO-CONTADOR-CST-X', 0, 'DADO-CONTADOR-CST-IBS-CBS-X', 'DADO-CONTADOR-CCLASSTRIB-X',
+         current_date - 5, 'DADO-CONTADOR-FONTE-X')`, [empF, classificacoes.crt1_simples.codigo]), 'não pode começar antes')
+  })
+  await esperaErro('classificação: histórico imutável mesmo para o administrador do banco', () =>
+    db.query(`update public.fiscal_classificacao set fonte = 'x' where id = $1`, [classificacoes.crt1_simples.id]), 'versionada')
+  await esperaErro('classificação: exclusão bloqueada pelo gatilho de histórico', () =>
+    db.query('delete from public.fiscal_classificacao where id = $1', [classificacoes.crt1_simples.id]), 'versionada')
+
+  // Produtos: salvar_produto (edição/cadastro) aceita só classificação válida.
+  const produtos = {}
+  for (const f of fixtures) {
+    const c = classificacoes[f.chave]
+    produtos[f.chave] = await comoUsuario(fDono, async () => (await um(
+      'select public.salvar_produto($1, null, $2, $3::jsonb) as id',
+      [empF, det({ nome: `Produto ${f.rotulo}`, unidade: 'un', preco_venda: 10, controla_estoque: false, classificacao_fiscal_id: c.id }), '[]'],
+    )).id)
+  }
+  const produtosComClass = (await db.query(
+    `select id, classificacao_fiscal_id from public.produtos where empresa_id = $1 and id = any($2::uuid[])`,
+    [empF, Object.values(produtos)],
+  )).rows
+  confere(
+    Object.values(produtos).every(Boolean) && produtosComClass.length === fixtures.length
+      && produtosComClass.every(p => Object.values(classificacoes).some(c => c.id === p.classificacao_fiscal_id)),
+    'classificação: salvar_produto grava a classificação versionada em cada fixture por CRT',
+    det(produtosComClass),
+  )
+  const idNovo = () => crypto.randomUUID()
+  await comoUsuario(fDono, async () => {
+    const salvar = dados => db.query('select public.salvar_produto($1, null, $2, $3::jsonb)', [empF, det(dados), '[]'])
+    await esperaErro('produto: classificação pendente é rejeitada', () =>
+      salvar({ nome: 'Inválido Pendente', unidade: 'un', classificacao_fiscal_id: classPendente.id }), 'Classificação fiscal pendente')
+    await esperaErro('produto: classificação vencida é rejeitada', () =>
+      salvar({ nome: 'Inválido Vencido', unidade: 'un', classificacao_fiscal_id: classVencida.id }), 'Classificação fiscal vencida')
+    await esperaErro('produto: classificação ainda não vigente é rejeitada', () =>
+      salvar({ nome: 'Inválido Futuro', unidade: 'un', classificacao_fiscal_id: classFutura.id }), 'ainda não vigente')
+    await esperaErro('produto: classificação de outra empresa é rejeitada', () =>
+      salvar({ nome: 'Inválido Outra Empresa', unidade: 'un', classificacao_fiscal_id: classOutra.id }), 'não encontrada nesta empresa')
+    await esperaErro('produto: classificação inexistente é rejeitada', () =>
+      salvar({ nome: 'Inválido Inexistente', unidade: 'un', classificacao_fiscal_id: idNovo() }), 'não encontrada nesta empresa')
+    await esperaErro('produto: identificador de classificação malformado é rejeitado', () =>
+      salvar({ nome: 'Inválido Formato', unidade: 'un', classificacao_fiscal_id: 'nao-e-uuid' }), 'identificador fora do formato esperado')
+    await esperaErro('produto: alíquota livre de IBS/CBS não é aceita', () =>
+      salvar({ nome: 'Inválido Alíquota', unidade: 'un', ibs_aliquota: 5 }), 'Alíquota livre de IBS/CBS não é aceita')
+    await esperaErro('produto: alíquota livre de CBS não é aceita', () =>
+      salvar({ nome: 'Inválido Alíquota CBS', unidade: 'un', cbs_aliquota: '2.5' }), 'Alíquota livre de IBS/CBS não é aceita')
+    await esperaErro('produto: insert direto com classificação vencida também é barrado', () =>
+      db.query(`insert into public.produtos (empresa_id, nome, unidade, classificacao_fiscal_id) values ($1, 'Direto Vencido', 'un', $2)`,
+        [empF, classVencida.id]), 'Classificação fiscal vencida')
+
+    // Edição positiva: renomeia mantendo a classificação válida; sem a chave, preserva a classificação.
+    await db.query(`select public.salvar_produto($1, $2, $3::jsonb, '[]'::jsonb)`,
+      [empF, produtos.crt1_simples, det({ nome: 'Produto CRT 1 renomeado', unidade: 'un', preco_venda: 12 })])
+    const preservado = (await um('select nome, classificacao_fiscal_id from public.produtos where id = $1', [produtos.crt1_simples]))
+    confere(preservado.nome === 'Produto CRT 1 renomeado' && preservado.classificacao_fiscal_id === classificacoes.crt1_simples.id,
+      'produto: editar sem reenviar a classificação preserva a versão válida', det(preservado))
+
+    // Limpar classificação (null) é permitido: obrigações ficam desligadas, sem presumir nada.
+    const descartavel = (await um('select public.salvar_produto($1, null, $2::jsonb, $3::jsonb) as id',
+      [empF, det({ nome: 'Produto Descartável', unidade: 'un', classificacao_fiscal_id: classificacoes.crt2_sublimite.id }), '[]'])).id
+    await db.query(`select public.salvar_produto($1, $2, $3::jsonb, '[]'::jsonb)`,
+      [empF, descartavel, det({ nome: 'Produto Descartável', unidade: 'un', classificacao_fiscal_id: null })])
+    confere((await um('select classificacao_fiscal_id from public.produtos where id = $1', [descartavel])).classificacao_fiscal_id === null,
+      'produto: remover a classificação deixa o vínculo nulo (pendência explícita, nunca valor presumido)')
+  })
+
+  // Colunas livres de IBS/CBS foram removidas do modelo.
+  const colunasProduto = (await db.query(`select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'produtos'
+      and column_name in ('ibs_aliquota', 'cbs_aliquota', 'classificacao_fiscal_id') order by 1`)).rows.map(r => r.column_name)
+  confere(colunasProduto.length === 1 && colunasProduto[0] === 'classificacao_fiscal_id',
+    'produtos: ibs_aliquota/cbs_aliquota removidas; resta apenas classificacao_fiscal_id', colunasProduto.join(','))
+
+  // Importação de catálogo: aceita classificação válida por código/id e rejeita inválida/vencida.
+  await comoUsuario(fDono, async () => {
+    const r = (await um('select public.importar_catalogo($1, $2, $3::jsonb) as r', [empF, lojasCrt.crt1_simples, det([
+      { linha: 2, nome: 'Importado Classificação Código', codigo_interno: 'IMP-CLASS-COD', unidade: 'un', preco_venda: 5, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_codigo: classificacoes.crt3_presumido.codigo, codigos: [] },
+      { linha: 3, nome: 'Importado Classificação Id', codigo_interno: 'IMP-CLASS-ID', unidade: 'un', preco_venda: 6, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_id: classificacoes.crt3_real.id, codigos: [] },
+      { linha: 4, nome: 'Importado Classificação Vencida', codigo_interno: 'IMP-CLASS-VENCIDA', unidade: 'un', preco_venda: 7, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_codigo: 'FIXTURE-VENCIDA', codigos: [] },
+      { linha: 5, nome: 'Importado Classificação Pendente', codigo_interno: 'IMP-CLASS-PENDENTE', unidade: 'un', preco_venda: 8, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_codigo: 'FIXTURE-PENDENTE', codigos: [] },
+      { linha: 6, nome: 'Importado Classificação Inexistente', codigo_interno: 'IMP-CLASS-NENHUMA', unidade: 'un', preco_venda: 9, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_codigo: 'NAO-EXISTE', codigos: [] },
+      { linha: 7, nome: 'Importado Alíquota Livre', codigo_interno: 'IMP-CLASS-LIVRE', unidade: 'un', preco_venda: 9, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', ibs_aliquota: '5', codigos: [] },
+      { linha: 8, nome: 'Importado Classificação de Outra Empresa', codigo_interno: 'IMP-CLASS-OUTRA', unidade: 'un', preco_venda: 9, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_id: classOutra.id, codigos: [] },
+      { linha: 9, nome: 'Importado Classificação Futura', codigo_interno: 'IMP-CLASS-FUTURA', unidade: 'un', preco_venda: 9, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_id: classFutura.id, codigos: [] },
+    ])])).r
+    const erros = Object.fromEntries(r.erros.map(e => [e.linha, e.mensagem]))
+    confere(r.criados === 2 && r.erros.length === 6,
+      'importação: só as linhas com classificação válida são criadas; as inválidas voltam como erro por linha', det(r))
+    confere(
+      /vencida/i.test(erros[4] ?? '') && /pendente/i.test(erros[5] ?? '') && /não encontrada/i.test(erros[6] ?? '')
+      && /Alíquota livre de IBS\/CBS/i.test(erros[7] ?? '') && /não encontrada nesta empresa/i.test(erros[8] ?? '')
+      && /ainda não vigente/i.test(erros[9] ?? ''),
+      'importação: classificação vencida, pendente, inexistente, futura, de outra empresa e alíquota livre são rejeitadas com motivo em pt-BR',
+      det(erros),
+    )
+    const importados = (await db.query(`select codigo_interno, classificacao_fiscal_id from public.produtos
+      where empresa_id = $1 and codigo_interno in ('IMP-CLASS-COD', 'IMP-CLASS-ID') order by codigo_interno`, [empF])).rows
+    confere(
+      importados.length === 2
+        && importados[0].classificacao_fiscal_id === classificacoes.crt3_presumido.id
+        && importados[1].classificacao_fiscal_id === classificacoes.crt3_real.id,
+      'importação: linhas válidas guardam a versão da classificação (por código vigente e por id)', det(importados),
+    )
+    const rejeitados = (await um(`select count(*)::int as n from public.produtos where empresa_id = $1
+      and codigo_interno in ('IMP-CLASS-VENCIDA', 'IMP-CLASS-PENDENTE', 'IMP-CLASS-NENHUMA', 'IMP-CLASS-LIVRE', 'IMP-CLASS-OUTRA', 'IMP-CLASS-FUTURA')`, [empF])).n
+    confere(rejeitados === 0, 'importação: linha rejeitada não deixa produto parcial no catálogo', String(rejeitados))
+  })
+
+  // ───────────────────────── 3) Snapshot fiscal por venda/OS ─────────────────────────
+  const vender = async (lojaId, produtoId, descricao, aparelho) => {
+    const caixa = await comoUsuario(fDono, async () => um(
+      `insert into public.caixas (empresa_id, loja_id, nome) values ($1, $2, $3) returning id`, [empF, lojaId, `Caixa ${aparelho}`]))
+    await comoUsuario(fCaixa, () => db.query('select public.pdv_assumir_caixa($1, $2)', [caixa.id, aparelho]))
+    const sessao = crypto.randomUUID()
+    const vendaId = crypto.randomUUID()
+    const total = 10
+    const eventos = [
+      { id: crypto.randomUUID(), tipo: 'abrir_sessao', dados: { caixa_id: caixa.id, sessao_id: sessao, aberta_em: new Date().toISOString(), valor_abertura: 0 } },
+      { id: crypto.randomUUID(), tipo: 'venda', dados: {
+        caixa_id: caixa.id, sessao_id: sessao, venda_id: vendaId, numero: 1, ocorrido_em: new Date().toISOString(),
+        subtotal: total, desconto: 0, total, troco: 0,
+        itens: [{ id: crypto.randomUUID(), ordem: 0, produto_id: produtoId, descricao, unidade: 'un', preco_tabela: total, preco_unitario: total, desconto: 0, quantidade: 1, total }],
+        pagamentos: [{ id: crypto.randomUUID(), forma: '01', valor: total }],
+      } },
+    ]
+    const r = await comoUsuario(fCaixa, async () => (await um('select public.pdv_sincronizar(1, $1, $2) as r', [aparelho, det(eventos)])).r)
+    return { vendaId, resultado: r }
+  }
+
+  const snapshotsVendas = {}
+  const vendasCrt = {}
+  for (const f of fixtures) {
+    const v = await vender(lojasCrt[f.chave], produtos[f.chave], `Produto ${f.rotulo}`, `ap-fiscal-${f.chave}`)
+    vendasCrt[f.chave] = v.vendaId
+    const aplicado = v.resultado.resultados.every(x => x.status === 'aplicado')
+    confere(aplicado, `snapshot ${f.rotulo}: venda da fixture sincronizada pelo PDV`, det(v.resultado.resultados))
+    const criados = Number(await comoUsuario(fDono, async () =>
+      (await um('select public.fiscal_snapshot_registrar($1, $2, $3, $4) as n', [empF, 'venda', v.vendaId, f.matriz])).n))
+    snapshotsVendas[f.chave] = criados
+    const linhas = (await db.query(
+      `select * from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, v.vendaId])).rows
+    const doc = linhas.find(l => l.nivel === 'documento')
+    const item = linhas.find(l => l.nivel === 'item')
+    const c = classificacoes[f.chave]
+    const suffix = f.chave.toUpperCase()
+    confere(
+      criados === 2 && linhas.length === 2 && doc && item
+        && doc.obrigacoes_ativas === true && doc.pendencias.length === 0
+        && Number(doc.crt) === f.crt && doc.regime_ibs_cbs === f.regime && doc.ambiente === 'homologacao'
+        && doc.regra_versao === f.matriz && doc.conteudo.cadastro.cnpj === f.cnpj
+        && Number(doc.conteudo.cadastro.serie) === f.serie && doc.conteudo.cadastro.certificado_ou_procuracao === f.cert
+        && item.obrigacoes_ativas === true && item.pendencias.length === 0
+        && item.classificacao_id === c.id && item.classificacao_codigo === c.codigo && Number(item.classificacao_versao) === 1
+        && item.regra_versao === `${c.codigo}@v1`
+        && item.conteudo.classificacao.ncm === `DADO-CONTADOR-NCM-${suffix}`
+        && item.conteudo.classificacao.cst_ibs_cbs === `DADO-CONTADOR-CST-IBS-CBS-${suffix}`
+        && item.conteudo.classificacao.cclass_trib === `DADO-CONTADOR-CCLASSTRIB-${suffix}`
+        && item.conteudo.classificacao.fonte === `DADO-CONTADOR-FONTE-MATRIZ-${suffix}`
+        && item.conteudo.classificacao_valida === true
+        && item.loja_id === lojasCrt[f.chave] && item.descricao === `Produto ${f.rotulo}`
+        && Number(item.quantidade) === 1 && Number(item.valor_total) === 10,
+      `snapshot ${f.rotulo}: documento + item congelam cadastro, CRT/regime e versão da classificação (obrigações ativas, sem pendências)`,
+      det({ criados, doc, item }),
+    )
+  }
+
+  // OS positiva (CRT 3 Real): documento + item de estoque, registrada pelo gerente.
+  const osReal = await comoUsuario(fDono, async () => um(
+    `insert into public.ordens_servico (empresa_id, loja_id, cliente_nome, cliente_documento)
+     values ($1, $2, 'Cliente Fixture CRT3 Real', 'DADO-TESTE-DOC') returning id, numero`, [empF, lojasCrt.crt3_real]))
+  await comoUsuario(fDono, () => db.query('select public.os_definir_itens($1, $2)', [osReal.id,
+    det([{ origem: 'estoque', produto_id: produtos.crt3_real, descricao: 'Item OS CRT3 Real', quantidade: 2, preco_unitario: 15 }])]))
+  const criadosOs = Number(await comoUsuario(fGerente, async () =>
+    (await um('select public.fiscal_snapshot_registrar($1, $2, $3, $4) as n',
+      [empF, 'os', osReal.id, fixtures.find(f => f.chave === 'crt3_real').matriz])).n))
+  const linhasOs = (await db.query(
+    `select * from public.fiscal_snapshot where empresa_id = $1 and os_id = $2 order by nivel`, [empF, osReal.id])).rows
+  const docOs = linhasOs.find(l => l.nivel === 'documento')
+  const itemOs = linhasOs.find(l => l.nivel === 'item')
+  const cReal = classificacoes.crt3_real
+  confere(
+    criadosOs === 2 && linhasOs.length === 2 && docOs && itemOs
+      && docOs.origem === 'os' && docOs.venda_id === null && itemOs.item_os_id !== null && itemOs.item_venda_id === null
+      && docOs.obrigacoes_ativas === true && docOs.pendencias.length === 0
+      && Number(docOs.crt) === 3 && docOs.regime_ibs_cbs === 'regime_normal'
+      && docOs.regra_versao === fixtures.find(f => f.chave === 'crt3_real').matriz
+      && itemOs.obrigacoes_ativas === true && itemOs.classificacao_id === cReal.id
+      && itemOs.regra_versao === `${cReal.codigo}@v1` && itemOs.descricao === 'Item OS CRT3 Real'
+      && Number(itemOs.quantidade) === 2 && Number(itemOs.valor_total) === 30
+      && itemOs.conteudo.classificacao.cst_ibs_cbs === 'DADO-CONTADOR-CST-IBS-CBS-CRT3_REAL'
+      && docOs.conteudo.itens === 1,
+    'snapshot OS (CRT 3 Real): documento + item de estoque congelados com versão da classificação e obrigações ativas', det({ docOs, itemOs }),
+  )
+
+  // Snapshots com pendência explícita: nunca presumem cadastro nem classificação.
+  const lojaSemCadastro = await comoUsuario(fDono, async () => (await um(
+    `insert into public.lojas (empresa_id, nome) values ($1, 'Loja Nova Sem Cadastro Fiscal') returning id`, [empF])).id)
+  const prodSemClass = await comoUsuario(fDono, async () => (await um(
+    'select public.salvar_produto($1, null, $2::jsonb, $3::jsonb) as id',
+    [empF, det({ nome: 'Produto Sem Classificacao', unidade: 'un', preco_venda: 10, controla_estoque: false }), '[]'])).id)
+
+  const vSemCadastro = await vender(lojaSemCadastro, produtos.crt1_simples, 'Produto em loja sem cadastro', 'ap-fiscal-sem-cadastro')
+  const nSemCadastro = Number(await comoUsuario(fDono, async () =>
+    (await um('select public.fiscal_snapshot_registrar($1, $2, $3) as n', [empF, 'venda', vSemCadastro.vendaId])).n))
+  const snapSemCadastro = (await db.query(
+    `select * from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, vSemCadastro.vendaId])).rows
+  const docSemCadastro = snapSemCadastro.find(s => s.nivel === 'documento')
+  const itemSemCadastro = snapSemCadastro.find(s => s.nivel === 'item')
+  confere(
+    nSemCadastro === 2 && snapSemCadastro.length === 2
+      && snapSemCadastro.every(s => s.obrigacoes_ativas === false && s.crt === null)
+      && docSemCadastro.regra_versao === 'pendente'
+      && docSemCadastro.pendencias.some(p => p.includes('CNPJ'))
+      && itemSemCadastro.pendencias.some(p => p.includes('regime tributário (CRT)'))
+      && snapSemCadastro.every(s => s.conteudo.cadastro.obrigacoes_ativas === false),
+    'snapshot em loja sem cadastro: obrigações desligadas, CRT nulo, documento com regra pendente e pendências explícitas (defaults bloqueantes)',
+    det(snapSemCadastro),
+  )
+
+  const vSemClass = await vender(lojasCrt.crt1_simples, prodSemClass, 'Produto sem classificação', 'ap-fiscal-sem-class')
+  const nSemClass = Number(await comoUsuario(fDono, async () =>
+    (await um('select public.fiscal_snapshot_registrar($1, $2, $3) as n', [empF, 'venda', vSemClass.vendaId])).n))
+  const snapSemClass = (await db.query(
+    `select * from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, vSemClass.vendaId])).rows
+  const itemSemClass = snapSemClass.find(s => s.nivel === 'item')
+  const docSemClass = snapSemClass.find(s => s.nivel === 'documento')
+  confere(
+    nSemClass === 2 && docSemClass.obrigacoes_ativas === false && docSemClass.regra_versao === 'pendente'
+      && itemSemClass.obrigacoes_ativas === false && itemSemClass.classificacao_id === null
+      && itemSemClass.regra_versao === 'pendente' && itemSemClass.conteudo.classificacao === null
+      && itemSemClass.conteudo.classificacao_valida === false
+      && itemSemClass.pendencias.some(p => p.includes('Produto sem classificação fiscal aprovada pelo contador/matriz'))
+      && docSemClass.pendencias.some(p => p.includes('Produto sem classificação fiscal aprovada pelo contador/matriz')),
+    'snapshot de produto sem classificação: registra pendência explícita e mantém obrigações desligadas (nada inventado)',
+    det({ docSemClass, itemSemClass }),
+  )
+
+  const vMismatch = await vender(lojasCrt.crt3_presumido, produtos.crt1_simples, 'Produto CRT1 em loja CRT3', 'ap-fiscal-mismatch')
+  await comoUsuario(fDono, async () =>
+    db.query('select public.fiscal_snapshot_registrar($1, $2, $3)', [empF, 'venda', vMismatch.vendaId]))
+  const snapMismatch = (await db.query(
+    `select * from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, vMismatch.vendaId])).rows
+  const itemMismatch = snapMismatch.find(s => s.nivel === 'item')
+  confere(
+    snapMismatch.length === 2 && snapMismatch.every(s => s.obrigacoes_ativas === false && s.regra_versao === 'pendente')
+      && itemMismatch.classificacao_id === classificacoes.crt1_simples.id
+      && itemMismatch.conteudo.classificacao.crt === 1 && itemMismatch.conteudo.classificacao_valida === false
+      && itemMismatch.pendencias.some(p => p.includes('CRT da loja'))
+      && itemMismatch.pendencias.some(p => p.includes('regime de IBS/CBS da loja')),
+    'snapshot com classificação de outro regime: congela o que estava vinculado, mas marca CRT/regime divergentes como pendência',
+    det(itemMismatch),
+  )
+
+  // OS com item avulso (sem produto) e OS sem itens: pendência explícita.
+  const osAvulsa = await comoUsuario(fDono, async () => um(
+    `insert into public.ordens_servico (empresa_id, loja_id, cliente_nome) values ($1, $2, 'Cliente Avulso') returning id`, [empF, lojasCrt.crt1_simples]))
+  await comoUsuario(fDono, () => db.query('select public.os_definir_itens($1, $2)', [osAvulsa.id,
+    det([{ origem: 'avulsa', descricao: 'Mão de obra avulsa', quantidade: 1, preco_unitario: 50 }])]))
+  await comoUsuario(fDono, async () =>
+    db.query('select public.fiscal_snapshot_registrar($1, $2, $3)', [empF, 'os', osAvulsa.id]))
+  const itemAvulso = (await um(
+    `select nivel, produto_id, classificacao_id, obrigacoes_ativas, pendencias, regra_versao, item_os_id
+       from public.fiscal_snapshot where empresa_id = $1 and os_id = $2 and nivel = 'item'`, [empF, osAvulsa.id]))
+  confere(
+    itemAvulso && itemAvulso.produto_id === null && itemAvulso.classificacao_id === null
+      && itemAvulso.obrigacoes_ativas === false && itemAvulso.regra_versao === 'pendente' && itemAvulso.item_os_id !== null
+      && itemAvulso.pendencias.some(p => p.includes('Produto sem classificação fiscal aprovada pelo contador/matriz')),
+    'snapshot OS com item avulso: sem produto/classificação vira pendência explícita (obrigações desligadas)', det(itemAvulso),
+  )
+  const osVazia = await comoUsuario(fDono, async () => um(
+    `insert into public.ordens_servico (empresa_id, loja_id, cliente_nome) values ($1, $2, 'Cliente Sem Itens') returning id`, [empF, lojasCrt.crt3_presumido]))
+  const nOsVazia = Number(await comoUsuario(fDono, async () =>
+    (await um('select public.fiscal_snapshot_registrar($1, $2, $3) as n', [empF, 'os', osVazia.id])).n))
+  const snapOsVazia = (await db.query(
+    'select nivel, obrigacoes_ativas, pendencias, regra_versao from public.fiscal_snapshot where empresa_id = $1 and os_id = $2', [empF, osVazia.id])).rows
+  confere(
+    nOsVazia === 1 && snapOsVazia.length === 1 && snapOsVazia[0].nivel === 'documento'
+      && snapOsVazia[0].obrigacoes_ativas === false && snapOsVazia[0].regra_versao === 'pendente'
+      && snapOsVazia[0].pendencias.includes('Sem itens para o snapshot fiscal.'),
+    'snapshot OS sem itens: só documento, pendência "Sem itens" e obrigações desligadas', det(snapOsVazia),
+  )
+
+  // Idempotência: repetir não duplica nem sobrescreve a versão congelada.
+  const repetido = Number(await comoUsuario(fDono, async () =>
+    (await um('select public.fiscal_snapshot_registrar($1, $2, $3, $4) as n',
+      [empF, 'venda', vendasCrt.crt1_simples, 'DADO-TESTE-NAO-SOBRESCREVE'])).n))
+  const linhasCrt1 = (await db.query(
+    `select nivel, regra_versao, classificacao_id from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`,
+    [empF, vendasCrt.crt1_simples])).rows
+  confere(
+    repetido === 0 && linhasCrt1.length === 2
+      && linhasCrt1.find(l => l.nivel === 'documento').regra_versao === fixtures[0].matriz
+      && linhasCrt1.find(l => l.nivel === 'item').regra_versao === `${classificacoes.crt1_simples.codigo}@v1`,
+    'snapshot idempotente: repetir devolve 0, não duplica e não sobrescreve a versão da regra já congelada', det(linhasCrt1),
+  )
+
+  // Permissões e RLS do snapshot.
+  await comoUsuario(fDono, async () => {
+    await esperaErro('snapshot: origem inválida é recusada', () =>
+      db.query(`select public.fiscal_snapshot_registrar($1, 'inventada', $2)`, [empF, vendasCrt.crt1_simples]), 'Origem inválida')
+    await esperaErro('snapshot: venda inexistente é recusada', () =>
+      db.query(`select public.fiscal_snapshot_registrar($1, 'venda', $2)`, [empF, idNovo()]), 'Venda não encontrada')
+    await esperaErro('snapshot: dono não altera histórico direto', () =>
+      db.query(`update public.fiscal_snapshot set regra_versao = 'x' where empresa_id = $1`, [empF]), 'permission denied')
+    await esperaErro('snapshot: dono não apaga histórico direto', () =>
+      db.query('delete from public.fiscal_snapshot where empresa_id = $1', [empF]), 'permission denied')
+    await esperaErro('snapshot: dono não insere histórico direto', () =>
+      db.query(`insert into public.fiscal_snapshot (empresa_id, origem, nivel, venda_id, loja_id, regra_versao)
+        values ($1, 'venda', 'documento', $2, $3, 'x')`, [empF, vendasCrt.crt1_simples, lojasCrt.crt1_simples]), 'permission denied')
+  })
+  await comoUsuario(fCaixa, () => esperaErro('snapshot: caixa não registra snapshot', () =>
+    db.query(`select public.fiscal_snapshot_registrar($1, 'venda', $2)`, [empF, vendasCrt.crt1_simples]), 'Somente dono ou gerente'))
+  await comoUsuario(fEstoquista, () => esperaErro('snapshot: estoquista não registra snapshot', () =>
+    db.query(`select public.fiscal_snapshot_registrar($1, 'venda', $2)`, [empF, vendasCrt.crt1_simples]), 'Somente dono ou gerente'))
+  await comoUsuario(fOutro, () => esperaErro('snapshot: dono de outra empresa não registra snapshot alheio', () =>
+    db.query(`select public.fiscal_snapshot_registrar($1, 'venda', $2)`, [empF, vendasCrt.crt1_simples]), 'Somente dono ou gerente'))
+  await comoUsuario(fEstoquista, async () => {
+    const visiveis = (await db.query('select loja_id from public.fiscal_snapshot')).rows
+    confere(visiveis.length > 0 && visiveis.every(v => v.loja_id === lojaPendente),
+      'snapshot: membro restrito à loja 1 só vê snapshots da loja 1 (RLS por loja)', det(visiveis))
+  })
+  await comoUsuario(fOutro, async () => {
+    const n = (await um('select count(*)::int as n from public.fiscal_snapshot')).n
+    confere(n === 0, 'snapshot: outra empresa não vê nenhum snapshot (RLS multiempresa)', String(n))
+  })
+  await esperaErro('snapshot: histórico imutável mesmo para o administrador do banco', () =>
+    db.query(`update public.fiscal_snapshot set regra_versao = 'x' where empresa_id = $1`, [empF]), 'histórico imutável')
+  await esperaErro('snapshot: exclusão bloqueada pelo gatilho de histórico', () =>
+    db.query('delete from public.fiscal_snapshot where empresa_id = $1', [empF]), 'histórico imutável')
+  await esperaErro('snapshot: TRUNCATE bloqueado', () =>
+    db.query('truncate table public.fiscal_snapshot'), 'não pode ser apagado')
+  await comoUsuario(null, async () => {
+    await esperaErro('fiscal: visitante não lê o cadastro fiscal', () => db.query('select * from public.fiscal_cadastro_loja'), 'permission denied')
+    await esperaErro('fiscal: visitante não lê classificações', () => db.query('select * from public.fiscal_classificacao'), 'permission denied')
+    await esperaErro('fiscal: visitante não lê snapshots', () => db.query('select * from public.fiscal_snapshot'), 'permission denied')
+    await esperaErro('fiscal: visitante não registra snapshot', () =>
+      db.query(`select public.fiscal_snapshot_registrar($1, 'venda', $2)`, [empF, vendasCrt.crt1_simples]), 'permission denied')
+  })
+
+  // ───────────── Versão 2 da classificação: histórico antigo não muda ─────────────
+  const classCrt1V2 = await comoUsuario(fDono, async () => um(
+    `insert into public.fiscal_classificacao
+      (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+       cst_ibs_cbs, cclass_trib, vigente_de, vigente_ate, fonte)
+     values ($1, $2, 'ativa', 1, 'simples_das', 'DADO-CONTADOR-NCM-CRT1-V2', 'DADO-CONTADOR-CFOP-CRT1-V2',
+       'DADO-CONTADOR-CST-CSOSN-CRT1-V2', 0, 'DADO-CONTADOR-CST-IBS-CBS-CRT1-V2',
+       'DADO-CONTADOR-CCLASSTRIB-CRT1-V2', current_date, null, 'DADO-CONTADOR-FONTE-MATRIZ-CRT1-V2')
+     returning id, codigo, versao, situacao`, [empF, classificacoes.crt1_simples.codigo]))
+  confere(
+    Number(classCrt1V2.versao) === 2 && classCrt1V2.situacao === 'ativa' && classCrt1V2.codigo === classificacoes.crt1_simples.codigo,
+    'classificação: nova versão do mesmo código é numerada automaticamente (v2)', det(classCrt1V2),
+  )
+  await comoUsuario(fDono, async () => {
+    await esperaErro('produto: edição com classificação substituída pela v2 é rejeitada', () =>
+      db.query(`select public.salvar_produto($1, $2, $3::jsonb, '[]'::jsonb)`, [empF, produtos.crt1_simples,
+        det({ nome: 'Produto CRT 1 v1', unidade: 'un', classificacao_fiscal_id: classificacoes.crt1_simples.id })]), 'substituída pela versão 2')
+    await db.query(`select public.salvar_produto($1, $2, $3::jsonb, '[]'::jsonb)`, [empF, produtos.crt1_simples,
+      det({ nome: 'Produto CRT 1 v2', unidade: 'un', preco_venda: 10, classificacao_fiscal_id: classCrt1V2.id })])
+    const atual = (await um('select classificacao_fiscal_id from public.produtos where id = $1', [produtos.crt1_simples]))
+    confere(atual.classificacao_fiscal_id === classCrt1V2.id, 'produto: edição aceita a versão vigente (v2) da classificação')
+
+    const linhasV1 = det([
+      { linha: 2, nome: 'Importado v1 substituída', codigo_interno: 'IMP-CLASS-V1', unidade: 'un', preco_venda: 5, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_id: classificacoes.crt1_simples.id, codigos: [] },
+    ])
+    const rV1 = (await um('select public.importar_catalogo($1, $2, $3::jsonb) as r', [empF, lojasCrt.crt1_simples, linhasV1])).r
+    confere(rV1.criados === 0 && rV1.erros.length === 1 && /substituída pela versão 2/.test(rV1.erros[0].mensagem),
+      'importação: id da versão substituída (v1) é rejeitado como erro de linha', det(rV1))
+    const linhasCodigo = det([
+      { linha: 2, nome: 'Importado código resolve v2', codigo_interno: 'IMP-CLASS-COD-V2', unidade: 'un', preco_venda: 5, controla_estoque: false, quantidade: 0, rastreio: 'nenhum', classificacao_fiscal_codigo: classificacoes.crt1_simples.codigo, codigos: [] },
+    ])
+    const rCodigo = (await um('select public.importar_catalogo($1, $2, $3::jsonb) as r', [empF, lojasCrt.crt1_simples, linhasCodigo])).r
+    const importadoV2 = (await um(`select classificacao_fiscal_id from public.produtos where empresa_id = $1 and codigo_interno = 'IMP-CLASS-COD-V2'`, [empF]))
+    confere(rCodigo.criados === 1 && rCodigo.erros.length === 0 && importadoV2?.classificacao_fiscal_id === classCrt1V2.id,
+      'importação: código da classificação resolve a versão vigente (v2), enquanto o id vencido/substituído é rejeitado', det(rCodigo))
+    confere((await um(`select count(*)::int as n from public.produtos where empresa_id = $1 and codigo_interno = 'IMP-CLASS-V1'`, [empF])).n === 0,
+      'importação: linha com versão substituída não cria produto')
+
+    // Muda o cadastro da loja depois do snapshot: o histórico não é reescrito.
+    await db.query(`update public.lojas set serie_fiscal = 12 where id = $1`, [lojasCrt.crt1_simples])
+  })
+  const snapAntigo = (await db.query(
+    `select nivel, classificacao_id, classificacao_versao, regra_versao, conteudo
+       from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, vendasCrt.crt1_simples])).rows
+  const itemAntigo = snapAntigo.find(l => l.nivel === 'item')
+  const docAntigo = snapAntigo.find(l => l.nivel === 'documento')
+  confere(
+    snapAntigo.length === 2
+      && itemAntigo.classificacao_id === classificacoes.crt1_simples.id && Number(itemAntigo.classificacao_versao) === 1
+      && itemAntigo.regra_versao === `${classificacoes.crt1_simples.codigo}@v1`
+      && itemAntigo.conteudo.classificacao.ncm === 'DADO-CONTADOR-NCM-CRT1_SIMPLES'
+      && itemAntigo.conteudo.classificacao.fonte === 'DADO-CONTADOR-FONTE-MATRIZ-CRT1_SIMPLES'
+      && docAntigo.regra_versao === fixtures[0].matriz
+      && Number(docAntigo.conteudo.cadastro.serie) === 11
+      && docAntigo.conteudo.cadastro.cnpj === fixtures[0].cnpj,
+    'snapshot v1 permanece intacto depois da classificação v2 e da edição do cadastro da loja (histórico imutável)', det({ itemAntigo, docAntigo }),
+  )
+
+  // Nova venda após a v2: snapshot novo usa v2 e deriva a versão do documento.
+  const vPosV2 = await vender(lojasCrt.crt1_simples, produtos.crt1_simples, 'Produto CRT 1 v2', 'ap-fiscal-v2')
+  await comoUsuario(fDono, async () =>
+    db.query('select public.fiscal_snapshot_registrar($1, $2, $3)', [empF, 'venda', vPosV2.vendaId]))
+  const snapV2 = (await db.query(
+    `select nivel, classificacao_id, classificacao_versao, regra_versao, obrigacoes_ativas, conteudo
+       from public.fiscal_snapshot where empresa_id = $1 and venda_id = $2 order by nivel`, [empF, vPosV2.vendaId])).rows
+  const itemV2 = snapV2.find(l => l.nivel === 'item')
+  const docV2 = snapV2.find(l => l.nivel === 'documento')
+  confere(
+    snapV2.length === 2 && snapV2.every(l => l.obrigacoes_ativas === true)
+      && itemV2.classificacao_id === classCrt1V2.id && Number(itemV2.classificacao_versao) === 2
+      && itemV2.regra_versao === `${classCrt1V2.codigo}@v2`
+      && itemV2.conteudo.classificacao.ncm === 'DADO-CONTADOR-NCM-CRT1-V2'
+      && Number(docV2.conteudo.cadastro.serie) === 12
+      && docV2.regra_versao === `classificacoes:${classCrt1V2.codigo}@v2`,
+    'snapshot novo após a v2: usa a classificação vigente (v2), cadastro atual da loja e deriva a versão do documento', det({ itemV2, docV2 }),
+  )
+
+  // Conferência estática dos padrões obrigatórios (SECURITY DEFINER + search_path fixo).
+  const funcoesFiscais = (await db.query(
+    `select p.proname, p.prosecdef, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public', 'app') and p.proname in (
+        'fiscal_cadastro_pendencias', 'lojas_fiscal_validar', 'fiscal_classificacao_pendencias',
+        'fiscal_classificacao_validar', 'fiscal_classificacao_antes', 'fiscal_classificacao_proteger',
+        'produtos_validar_classificacao', 'fiscal_snapshot_proteger', 'fiscal_snapshot_registrar'
+      )`)).rows
+  confere(
+    funcoesFiscais.length === 9
+      && funcoesFiscais.every(f => f.prosecdef && (f.proconfig ?? []).some(c => String(c).startsWith('search_path='))),
+    'padrões: as 9 funções novas do modelo fiscal são SECURITY DEFINER com search_path fixo', det(funcoesFiscais),
+  )
+  const opcoesView = (await um(`select reloptions from pg_class where relname = 'fiscal_cadastro_loja'`)).reloptions
+  confere((opcoesView ?? []).includes('security_invoker=true'),
+    'padrões: view fiscal_cadastro_loja usa security_invoker (respeita a RLS de lojas)', det(opcoesView))
+  const rlsFiscal = (await db.query(`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname in ('fiscal_classificacao', 'fiscal_snapshot') order by 1`)).rows
+  confere(rlsFiscal.length === 2 && rlsFiscal.every(t => t.relrowsecurity),
+    'padrões: fiscal_classificacao e fiscal_snapshot nascem com RLS ligado', det(rlsFiscal))
+
+  // Chamada server-side (service_role, sem usuário logado) para a integração P3/P4.
+  const osServidor = await comoUsuario(fDono, async () => um(
+    `insert into public.ordens_servico (empresa_id, loja_id, cliente_nome) values ($1, $2, 'Cliente Servidor') returning id`,
+    [empF, lojasCrt.crt1_simples]))
+  await db.exec(`reset role`)
+  await db.query(`select set_config('request.jwt.claim.role', 'service_role', false),
+    set_config('request.jwt.claim.sub', '', false),
+    set_config('request.jwt.claims', '{"role":"service_role"}', false)`)
+  const nServidor = Number((await um('select public.fiscal_snapshot_registrar($1, $2, $3) as n', [empF, 'os', osServidor.id])).n)
+  await db.query(`select set_config('request.jwt.claim.role', '', false),
+    set_config('request.jwt.claim.sub', '', false),
+    set_config('request.jwt.claims', '', false)`)
+  confere(nServidor === 1, 'snapshot: chamada server-side (service_role, sem usuário logado) registra o snapshot para o emissor', String(nServidor))
+
+  // Expurgo da plataforma continua funcionando com o histórico fiscal (gatilhos respeitam app.expurgo).
+  const antesExpurgo = await um(`select (select count(*)::int from public.fiscal_snapshot where empresa_id = $1) as snaps,
+    (select count(*)::int from public.fiscal_classificacao where empresa_id = $1) as classes`, [empF])
+  await db.query('select app.expurgar_empresa($1)', [empF])
+  const restosFiscais = await um(`select (select count(*)::int from public.fiscal_snapshot where empresa_id = $1)
+    + (select count(*)::int from public.fiscal_classificacao where empresa_id = $1)
+    + (select count(*)::int from public.lojas where empresa_id = $1) as n`, [empF])
+  confere(Number(antesExpurgo.snaps) > 0 && Number(antesExpurgo.classes) > 0 && Number(restosFiscais.n) === 0,
+    'expurgo da plataforma remove também classificações e snapshots fiscais da empresa (sem bloquear no histórico)', det(restosFiscais))
+}
+
+// ----------------------------------------------------------------------
+secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidade:')
+{
+  const dbAntigo = new PGlite()
+  const NOSSAS = ['20261216140000_fiscal_cadastro_loja.sql', '20261216150000_fiscal_classificacao.sql', '20261216160000_fiscal_snapshot.sql']
+  try {
+    await dbAntigo.exec(AMBIENTE_SUPABASE)
+    for (const m of migracoes.filter(m => !NOSSAS.includes(m))) {
+      await dbAntigo.exec(readFileSync(new URL(m, PASTA), 'utf8'))
+    }
+    passou('upgrade: schema anterior aplicado do zero (todas as migrações antes do P2)')
+
+    const uAntigo = (await dbAntigo.query(
+      `insert into auth.users (email, raw_user_meta_data) values ('fiscal.legado@galpao.test', '{"nome":"Lúcia Legado"}') returning id`)).rows[0].id
+    emails.set(uAntigo, 'fiscal.legado@galpao.test')
+    const empLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query(`select public.criar_empresa('Empresa Legada', 'galpao') as id`)).rows[0].id)
+    const lojaLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select id from public.lojas')).rows[0].id)
+    const prodLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select public.salvar_produto($1, null, $2, $3::jsonb) as id',
+        [empLegado, JSON.stringify({ nome: 'Produto Legado', unidade: 'un', preco_venda: 9.9, ibs_aliquota: 0.5, cbs_aliquota: 1.2 }), '[]'])).rows[0].id)
+    const osLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query(`insert into public.ordens_servico (empresa_id, loja_id, cliente_nome) values ($1, $2, 'Cliente Legado') returning id`, [empLegado, lojaLegado])).rows[0].id)
+    await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      dbAntigo.query('select public.os_definir_itens($1, $2)', [osLegado,
+        JSON.stringify([{ origem: 'estoque', produto_id: prodLegado, descricao: 'Item Legado', quantidade: 1, preco_unitario: 9.9 }])]))
+    const antesColunas = (await dbAntigo.query(`select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'produtos' and column_name in ('ibs_aliquota', 'cbs_aliquota') order by 1`)).rows.map(r => r.column_name)
+    confere(antesColunas.join(',') === 'cbs_aliquota,ibs_aliquota',
+      'upgrade: schema anterior tinha os números livres ibs_aliquota/cbs_aliquota preenchidos no produto legado', antesColunas.join(','))
+
+    for (const m of NOSSAS) {
+      await dbAntigo.exec(readFileSync(new URL(m, PASTA), 'utf8'))
+      passou(`upgrade: ${m} aplicada sobre o schema anterior com dados`)
+    }
+    const prodDepois = (await dbAntigo.query(
+      `select id, nome, preco_venda::float as preco, classificacao_fiscal_id,
+         (select count(*)::int from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'produtos'
+            and c.column_name in ('ibs_aliquota', 'cbs_aliquota')) as colunas_livres
+       from public.produtos where id = $1`, [prodLegado])).rows[0]
+    confere(
+      prodDepois && prodDepois.nome === 'Produto Legado' && prodDepois.preco === 9.9
+        && prodDepois.classificacao_fiscal_id === null && prodDepois.colunas_livres === 0,
+      'upgrade: produto legado preservado; classificação fica nula (pendente) e alíquotas livres saem do modelo', JSON.stringify(prodDepois),
+    )
+    const vistaLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select * from public.fiscal_cadastro_loja')).rows[0])
+    confere(
+      vistaLegado && vistaLegado.situacao === 'pendente' && vistaLegado.obrigacoes_ativas === false
+        && vistaLegado.pendencias.length === 7 && vistaLegado.crt === null && vistaLegado.cnpj === null
+        && vistaLegado.ambiente === 'homologacao',
+      'upgrade: loja legada aparece pendente na visão nova (sem CRT/CNPJ presumidos)', JSON.stringify(vistaLegado),
+    )
+    const nSnapLegado = Number(await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select public.fiscal_snapshot_registrar($1, $2, $3) as n', [empLegado, 'os', osLegado])).rows[0].n))
+    const snapLegado = (await dbAntigo.query(
+      `select nivel, regra_versao, obrigacoes_ativas, pendencias from public.fiscal_snapshot where empresa_id = $1 and os_id = $2 order by nivel`,
+      [empLegado, osLegado])).rows
+    const docLegado = snapLegado.find(s => s.nivel === 'documento')
+    const itemLegado = snapLegado.find(s => s.nivel === 'item')
+    confere(
+      nSnapLegado === 2 && snapLegado.length === 2
+        && docLegado.obrigacoes_ativas === false && docLegado.regra_versao === 'pendente'
+        && itemLegado.obrigacoes_ativas === false && itemLegado.regra_versao === 'pendente'
+        && itemLegado.pendencias.some(p => p.includes('Produto sem classificação fiscal aprovada pelo contador/matriz'))
+        && docLegado.pendencias.some(p => p.includes('CNPJ')),
+      'upgrade: OS legada gera snapshot com pendências explícitas e obrigações desligadas (nada presumido)', JSON.stringify(snapLegado),
+    )
+    const classLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query(
+        `insert into public.fiscal_classificacao
+          (empresa_id, codigo, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem,
+           cst_ibs_cbs, cclass_trib, vigente_de, fonte)
+         values ($1, 'FIXTURE-LEGADO', 'ativa', 1, 'simples_das',
+           'DADO-CONTADOR-NCM-LEGADO', 'DADO-CONTADOR-CFOP-LEGADO', 'DADO-CONTADOR-CST-LEGADO', 0,
+           'DADO-CONTADOR-CST-IBS-CBS-LEGADO', 'DADO-CONTADOR-CCLASSTRIB-LEGADO',
+           current_date - 1, 'DADO-CONTADOR-FONTE-LEGADO')
+         returning id`, [empLegado])).rows[0].id)
+    await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      dbAntigo.query('select public.salvar_produto($1, $2, $3::jsonb, $4::jsonb)',
+        [empLegado, prodLegado, JSON.stringify({ nome: 'Produto Legado', unidade: 'un', preco_venda: 9.9, classificacao_fiscal_id: classLegado }), '[]']))
+    const prodClassificado = (await dbAntigo.query('select classificacao_fiscal_id from public.produtos where id = $1', [prodLegado])).rows[0]
+    confere(prodClassificado.classificacao_fiscal_id === classLegado,
+      'upgrade: produto legado aceita classificação nova válida pela edição (sem precisar de alíquota livre)')
+
+    // Reversibilidade: desfaz os objetos das três migrations e restaura o modelo anterior.
+    const REVERSAO = `
+      drop function if exists public.fiscal_snapshot_registrar(uuid, text, uuid, text);
+      drop trigger if exists fiscal_snapshot_sem_truncate on public.fiscal_snapshot;
+      drop trigger if exists fiscal_snapshot_imutavel on public.fiscal_snapshot;
+      drop function if exists app.fiscal_snapshot_proteger();
+      drop table if exists public.fiscal_snapshot;
+      drop trigger if exists produtos_validar_classificacao on public.produtos;
+      drop function if exists app.produtos_validar_classificacao();
+      drop function if exists app.fiscal_classificacao_validar(uuid, uuid);
+      drop function if exists app.fiscal_classificacao_pendencias(uuid, uuid, smallint, text);
+      drop trigger if exists fiscal_classificacao_sem_truncate on public.fiscal_classificacao;
+      drop trigger if exists fiscal_classificacao_imutavel on public.fiscal_classificacao;
+      drop trigger if exists fiscal_classificacao_antes on public.fiscal_classificacao;
+      drop function if exists app.fiscal_classificacao_proteger();
+      drop function if exists app.fiscal_classificacao_antes();
+      alter table public.produtos drop constraint if exists produtos_classificacao_fiscal_fk;
+      drop index if exists public.produtos_classificacao_fiscal_idx;
+      alter table public.produtos drop column if exists classificacao_fiscal_id;
+      alter table public.produtos
+        add column ibs_aliquota numeric(6, 2) check (ibs_aliquota is null or (ibs_aliquota >= 0 and ibs_aliquota <= 100)),
+        add column cbs_aliquota numeric(6, 2) check (cbs_aliquota is null or (cbs_aliquota >= 0 and cbs_aliquota <= 100));
+      grant update (estoque_minimo, ibs_aliquota, cbs_aliquota) on public.produtos to authenticated;
+      drop table if exists public.fiscal_classificacao;
+      drop trigger if exists lojas_fiscal_validar on public.lojas;
+      drop function if exists app.lojas_fiscal_validar();
+      drop view if exists public.fiscal_cadastro_loja;
+      drop function if exists app.fiscal_cadastro_pendencias(text, text, text, smallint, text, smallint, text, text);
+      alter table public.lojas
+        drop constraint if exists lojas_serie_fiscal_check,
+        drop constraint if exists lojas_certificado_ou_procuracao_check,
+        drop constraint if exists lojas_regime_ibs_cbs_check,
+        drop column if exists regime_ibs_cbs,
+        drop column if exists certificado_ou_procuracao,
+        drop column if exists serie_fiscal,
+        drop column if exists im;
+    `
+    await dbAntigo.exec(REVERSAO)
+    await dbAntigo.exec(readFileSync(new URL('20261027090000_importacao_catalogo.sql', PASTA), 'utf8'))
+    await dbAntigo.exec(readFileSync(new URL('20261115080000_garantia_produto.sql', PASTA), 'utf8'))
+    const aposReverter = (await dbAntigo.query(
+      `select to_regclass('public.fiscal_snapshot') is null as snap_ok,
+              to_regclass('public.fiscal_classificacao') is null as class_ok,
+              to_regclass('public.fiscal_cadastro_loja') is null as view_ok,
+              (select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'produtos'
+                 and column_name in ('ibs_aliquota', 'cbs_aliquota')) as colunas_antigas`)).rows[0]
+    confere(
+      aposReverter.snap_ok && aposReverter.class_ok && aposReverter.view_ok && aposReverter.colunas_antigas === 2,
+      'reversibilidade: rollback remove as estruturas novas e devolve ibs_aliquota/cbs_aliquota ao modelo anterior', JSON.stringify(aposReverter),
+    )
+    const prodRevertido = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select public.salvar_produto($1, null, $2, $3::jsonb) as id',
+        [empLegado, JSON.stringify({ nome: 'Produto Pós-Rollback', unidade: 'un', preco_venda: 3, ibs_aliquota: 0.5 }), '[]'])).rows[0].id)
+    confere(!!prodRevertido && (await dbAntigo.query('select count(*)::int as n from public.produtos where id = $1', [prodRevertido])).rows[0].n === 1,
+      'reversibilidade: modelo anterior de salvar_produto volta a funcionar após o rollback')
+  } finally {
+    await dbAntigo.close()
+  }
+}
 
 // ----------------------------------------------------------------------
 secao('Expurgo de empresa cancelada (somente plataforma):')

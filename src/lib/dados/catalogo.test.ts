@@ -161,6 +161,26 @@ describe('catálogo - produtos, categorias e lotes', () => {
     expect(chamadas.find(c => c.tabela === 'produtos')?.valores).toEqual({ estoque_minimo: 5.432 })
   })
 
+  it('envia a classificação fiscal versionada normalizada e não envia alíquotas livres', async () => {
+    rpcHandler = (nome, params) => {
+      expect(nome).toBe('salvar_produto')
+      const dados = params.p_dados as Record<string, unknown>
+      expect(dados.classificacao_fiscal_id).toBe('c1')
+      expect('ibs_aliquota' in dados).toBe(false)
+      expect('cbs_aliquota' in dados).toBe(false)
+      return { data: 'p1', error: null }
+    }
+    fromHandler = chamada => chamada.tabela === 'produtos'
+      ? { data: { id: 'p1' }, error: null }
+      : { data: null, error: null }
+
+    await expect(catalogo.salvarProduto('e1', {
+      nome: 'Produto C',
+      codigo_interno: 'C1',
+      classificacao_fiscal_id: ' c1 ',
+    } as never, [])).resolves.toBe('p1')
+  })
+
   it('recusa nome vazio e rpc com erro real', async () => {
     await expect(catalogo.salvarProduto('e1', { nome: '   ' } as never, [])).rejects.toThrow('Informe o nome do produto.')
     rpcHandler = () => ({ data: null, error: { message: 'Falha do banco' } })
