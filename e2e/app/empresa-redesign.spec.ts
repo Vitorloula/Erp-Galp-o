@@ -48,6 +48,11 @@ test.describe('Redesign da tela Empresa (T-060)', () => {
     await page.getByRole('button', { name: /Criar empresa/ }).click()
     await expect(toast(page, 'Empresa Empresa Resumo criada. Bom trabalho!')).toBeVisible()
 
+    // Deixa o app assentar o contexto da empresa nova antes de desativar a loja:
+    // em CI lento, o SQL chegava enquanto o app ainda resolvia o acesso e a tela
+    // caía no aviso "sem loja ativa" (mesma espera do spec de equipe-empresa).
+    await expect(page.getByText('Produtos com saldo')).toBeVisible()
+
     const [nova] = await servidor.sql<{ id: string }>(
       `select id from public.empresas where nome = 'Empresa Resumo' and criado_por = $1 order by criado_em desc limit 1`,
       [conta.usuarioId],
