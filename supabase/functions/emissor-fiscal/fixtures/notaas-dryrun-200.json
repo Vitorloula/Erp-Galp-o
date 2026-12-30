@@ -1,0 +1,10 @@
+{
+  "dryRun": true,
+  "readyToEmit": true,
+  "certificateConfigured": false,
+  "cscConfigured": true,
+  "warnings": [
+    "Certificado A1 não configurado — dryRun não emite nota."
+  ],
+  "message": "Dry-run concluído sem emissão."
+}

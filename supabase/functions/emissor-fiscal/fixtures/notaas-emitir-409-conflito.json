@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "IDEMPOTENCY_CONFLICT",
+    "message": "Idempotency-Key já utilizada com payload diferente."
+  }
+}

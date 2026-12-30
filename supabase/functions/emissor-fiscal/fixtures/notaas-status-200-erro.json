@@ -1,0 +1,7 @@
+{
+  "invoiceId": "inv_fixture_0002",
+  "status": "error",
+  "errorMessage": "Rejeição 539: Duplicidade de NF-e",
+  "cStat": 539,
+  "xMotivo": "Rejeição 539: Duplicidade de NF-e"
+}

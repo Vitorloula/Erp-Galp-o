@@ -124,10 +124,105 @@ arquivo/senha de certificado, nenhum valor fiscal real, `worker/` e `.env`
 intocados. A11y da spec conferida no código e no e2e (390px sem rolagem
 horizontal, foco no campo após erro).
 
+Validação do **T-048 P3/P4 (emissor server-side + NotaaS + webhook)** em 17/12
+(working tree, sem commit/push, bateria de
+`memoria/plano-testes-emissao-homologacao.md` reexecutada do zero): lint 0;
+`npm test` **901/901** em 68 arquivos; `test:sql` **740/740** (+142); build e
+`tsc -p e2e` verdes; `deno check` ok nas 2 functions; Playwright
+`vendas-fila`+`pdv`+`servicos`+`equipe-empresa`+`navegacao` (2 projetos,
+`--workers=1`) = **77 passou / 0 falhou / 1 pulado legítimo**. **3.1** golden
+files (202/replay/409/422/dryRun/cancelamento/status/nao_configurado + timeout
+em 2 níveis + canários de não-vazamento da chave); **3.2** negativas por papel
+do cofre `fiscal_credenciais`/`fiscal_emissao`/`fiscal_eventos` (11 RPCs
+`SECURITY DEFINER` com `search_path` fixo; CHECK recusa token org);
+**3.3** lógica coberta por golden files + SQL (UI da fila segue no T-056,
+decisão D7 pré-registrada); **A-3 fechado** (`salvar_nfce` fora do cliente).
+**3.4 (homologação real): bloqueada externamente** — a chave
+`NOTAAS_ORG_API_KEY_DEV` é de projeto CPF (Produtor Rural) e a NFC-e exige
+emitente CNPJ PJ (HTTP 422 da própria NotaaS); zero notas, custo R$ 0.
+Loja fixture **TESTE QA** preservada (CNPJ fixture 19131243000197, homologação);
+produção bloqueada em 3 camadas (`FISCAL_ATIVO=false`, emissor 422 fora de
+homologação, gatilho `CADASTRO_FISCAL_PENDENTE`). Zero flakes. Laudo:
+`memoria/laudo-qa-p3-p4-t048.md`.
+
 Gates da rodada anterior (T-053) seguem valendo: `navegacao.spec` 27+1 pulado,
 `pdv.spec` 12/12; lint/vitest 162/162 e `test:sql` 378/378 inalterados (nenhuma
 linha de produto editada pelo QA; única mudança de produto do ciclo: D4 a11y do
 Programador em `Painel.tsx`, validada nos specs do Painel).
+
+Implementação do **T-048 P3+P4 (emissor fiscal server-side + integração NotaaS + webhook)** em
+16/12 (working tree, sem commit/push, gates do Programador; QA reexecuta a bateria e o gate
+mecânico decide): lint 0; `npm test` **901/901** em 68 arquivos (+60 testes; 48 nas functions
+novas + ajustes A-3 em `emissao.test.ts`/`vendas.test.ts`); `test:sql` **740/740** (+142
+verificações, incluindo provas negativas do cofre/por papel e upgrade/rollback de P3/P4 sobre
+schema anterior); build verde; `tsc -p e2e` 0; `deno check` das 2 functions ok; Playwright
+`--workers=1` (2 projetos) `vendas-fila` + `pdv` + `servicos` + `equipe-empresa` + `navegacao`
+= **77 passou / 0 falhou / 1 pulado legítimo** (4,3 min). Migration
+`20261216180000_fiscal_emissor_credenciais.sql` aplicada no dev `erp_jd`
+(`vaihnxmwuouztvdojnyv`) via `db push --remote --yes`: `fiscal_credenciais` (finalidade
+loja/fixture_homologacao, API key nunca token org), `fiscal_emissao` (Idempotency-Key, hash,
+invoiceId, estados) e `fiscal_eventos` (dedup), RLS sem grants diretos, 11 RPCs SECURITY DEFINER
+`search_path=''`; `salvar_nfce` removida (A-3) e `salvarNFCe` saiu do cliente. Edge Functions
+deployadas: `emissor-fiscal` (JWT exigido; 401 sem JWT; NFC-e via `/api/v1/nfe/emitir`,
+`dry_run` normal e `dry_run_fixture`, Idempotency-Key, consulta de status antes de retry,
+timeout sem reenvio, sem chave → `nao_configurado`) e `webhook-notaas` (`--no-verify-jwt`; sem
+segredo → 200 `nao_configurado`; HMAC `X-Notaas-Signature` sobre corpo bruto em tempo
+constante antes do banco; dedup por `X-Notaas-Delivery`/`deliveryId`; `nfce.issued/error/cancelled`
+via `fiscal_resultado_registrar`). Loja de teste **TESTE QA** (empresa `3e15e82b...`, loja
+`3974882b...`) preenchida no dev com dados de homologação autorizados (seq 703): CNPJ fixture
+válido `19131243000197`, IE/IM `ISENTO`, série 1, certificado_a1 (só indicador), CRT 1,
+`simples_das`, ambiente `homologacao` (substituíveis pelos dados reais na UI). **DryRun real
+NFC-e bloqueado por configuração externa:** o segredo `NOTAAS_ORG_API_KEY_DEV` contém uma API
+key de projeto (`ntaas_...`, não token de organização `ntaas_org_...`) cujo projeto está como
+Produtor Rural CPF sem `inscricao_estadual`; `POST /api/v1/nfe/emitir` com `dryRun` responde 422
+`Campos obrigatórios ausentes ou inválidos: inscricao_estadual (obrigatória para Produtor Rural
+CPF — 2 a 14 dígitos). Atualize em Configurações → Dados da Empresa.` (NFC-e modelo 65 exige
+emitente CNPJ PJ). Nenhum invoiceId, tentativa/credencial gravada no cofre, custo ou nota. Um
+diagnóstico pontual em `/api/v1/emitir` (NFS-e) com fixture retornou HTTP 200 `dry_run:true`,
+`ready_to_emit:false`, `certificate_configured:false`, warning de certificado ausente, sem
+invoiceId (`dryRun` não enfileira) e sem custo; a rota de NFS-e não ficou no código desta fatia.
+Pendências do dono/DevOps: trocar `NOTAAS_ORG_API_KEY_DEV` por token de organização com
+escopos de projetos/API keys (ou API key de projeto CNPJ PJ já configurado), configurar
+`NOTAAS_WEBHOOK_SECRET_DEV` + URL/eventos no Dashboard NotaaS, dados reais/classificações/matriz.
+Sem segredo lido/exibido; `FISCAL_ATIVO=false`; `worker/` intocado; nenhum `.env`; issues
+#11/#12 comentadas; sem commit/push.
+
+Implementação do **T-060 (redesign da tela `/empresa`: 4 grupos por âncora + resumo com 3 chips)** em
+29/12 (working tree, sem commit/push, gates do Programador; QA reexecuta do zero): lint 0;
+`npm test` **909/909** em 69 arquivos (+8 em `src/lib/empresa-resumo.test.ts`); `test:sql`
+**740/740**; build e `tsc -p e2e` verdes; Playwright `--workers=1` (2 projetos):
+`empresa-redesign.spec.ts` novo (5 cenários, **10/10**) + `fiscal-cadastro` + `equipe-empresa` +
+`navegacao` + `modais` + `lgpd` = **77 passou / 0 falhou / 1 pulado legítimo** (4,7 min);
+`acesso/equipe-papeis` = **8/8** (56,3 s). Escopo: `EmpresaConfig.tsx` com 4 grupos por âncora
+(`#grupo-empresa` → `#grupo-lojas` com `#cadastro-fiscal`/`#fiscal` → `#grupo-operacao` →
+`#grupo-conta`), nav `Segmentado` rolável com `IntersectionObserver`, `aria-current`, foco na
+região e sticky só no desktop; resumo no topo com 3 chips-botão (lojas, fiscal, caixas; `—` até
+resolver; sem plano/assinatura); helper puro `src/lib/empresa-resumo.ts` + teste; fetches de
+cadastros e caixas içados para `EmpresaConfig` (mesmas queries, 1x cada); `Segmentado` ganhou
+`aria-current` em `src/components/ui.tsx`. Preservados: 30 ids antigos (só 8 ids de grupo novos),
+textos, pendências 1:1 da view, permissões, bloqueios e `FISCAL_ATIVO=false`; `worker/` e `.env`
+intocados. `fiscal-cadastro.spec.ts`, `equipe-empresa.spec.ts` e `equipe-empresa.test.tsx`
+passaram **sem edição**. Observação do e2e: `criar_empresa` sempre cria "Loja principal" + "Caixa 01";
+o cenário "Nenhuma loja → 1 loja ativa" desativa a única loja via SQL entre o boot e a ida para
+`/empresa` (sem reload) e depois cria "Filial A" pelo fluxo existente.
+
+Validação independente do **QA (T-060, 29/12)** — gates reexecutados do zero em janela
+única, `--workers=1`, 2 projetos, **zero flakes**: lint 0; `npm test` **909/909** (69 arquivos,
+26,7 s); `test:sql` **740/740**; build e `tsc -p e2e` verdes; Playwright (mesma bateria do
+Programador) = **77 passou / 0 falhou / 1 pulado legítimo** (3,3 min), `empresa-redesign`
+**10/10** na primeira tentativa; `equipe-papeis` **8/8**. Escopo **7/7 conforme** a spec:
+grupos/cartões intactos (script provou que toda linha de texto removida do diff existe
+idêntica no arquivo — movidas, não reescritas); âncoras `#cadastro-fiscal`/`#fiscal` nos
+mesmos elementos com link direto posicionando (e2e); resumo com textos exatos e `—`;
+**critério de aceite com `git diff` vazio** em `fiscal-cadastro.spec.ts`,
+`equipe-empresa.spec.ts`, `navegacao`, `modais`, `lgpd`, `equipe-papeis` e
+`equipe-empresa.test.tsx` (todos verdes sem uma linha editada; T-060 tocou só 5 arquivos);
+30 ids antigos + pendências 1:1 da view + permissões/bloqueios; a11y completa e 390px sem
+rolagem horizontal; `FISCAL_ATIVO=false`, `worker/`, `.env` e custo intactos. Observação do
+e2e validada: o SQL desativa a loja **antes** de `/empresa` montar, então `Nenhuma loja` é
+estado real de banco; a reação sem reload é o comportamento aprovado na P2-UI. **Gate
+mecânico: aprovado** (gates verdes + escopo 7/7). Laudo:
+`memoria/laudo-qa-t060-redesign-empresa.md`.
 
 Rodada da flag (spec temporário do QA, executado e removido): `/whatsapp`, `/whatsapp/conectar`
 e `/whatsapp/uso` redirecionam para o painel nos dois viewports; menu sem "Atendimento

@@ -299,7 +299,7 @@ await comoUsuario(donoB, async () => {
   }
   // Tabelas sem leitura por authenticated (só service role / SECURITY DEFINER):
   // as admin_*, a fila de eventos e os pagamentos da cobrança (provas negativas abaixo).
-  const plataforma = ['admin_auditoria', 'admin_incidentes', 'admin_incidente_acoes', 'admin_inspecoes', 'admin_incidente_analises', 'cobranca_eventos', 'cobranca_pagamentos']
+  const plataforma = ['admin_auditoria', 'admin_incidentes', 'admin_incidente_acoes', 'admin_inspecoes', 'admin_incidente_analises', 'cobranca_eventos', 'cobranca_pagamentos', 'fiscal_credenciais', 'fiscal_emissao', 'fiscal_eventos']
   await comoUsuario(donoA, async () => {
     for (const { nome, tipo } of objetos) {
       if (plataforma.includes(nome)) continue
@@ -793,35 +793,33 @@ secao('PDV — caixa que vende sem internet:')
   // Fila de gestão da NFC-e (BF-N4): escrita só por função, papel checado no banco.
   secao('Fila NFC-e — erro, resolução e isolamento:')
   await comoUsuario(operadora, async () => {
-    // Venda cancelada não recebe estado fiscal e não volta para a fila de emissão.
+    // A-3: salvar_nfce (gravação de resultado pelo cliente) foi removida; o
+    // resultado fiscal só entra pelo servidor (fiscal_resultado_registrar).
+    confere((await um(`select to_regprocedure('public.salvar_nfce(uuid,text,text,text,text)') is null as removida`)).removida === true,
+      'NFC-e: RPC cliente salvar_nfce removida (achado A-3)')
     const antes = await um('select status, nfce_status, nfce_chave from public.vendas where id = $1', [boa.dados.venda_id])
     confere(antes.status === 'cancelada' && antes.nfce_status === 'pendente',
       'NFC-e: venda cancelada segue cancelada e com nota pendente', JSON.stringify(antes))
-    await esperaErro('NFC-e: venda cancelada não recebe emissão', () =>
-      db.query(`select public.salvar_nfce($1, 'emitida', 'CHAVE-FALSA', 'https://qr.falso', null)`, [boa.dados.venda_id]), 'Esta venda está cancelada')
+    await esperaErro('NFC-e: cliente não grava resultado fiscal na venda cancelada', () =>
+      db.query(`select public.salvar_nfce($1, 'emitida', 'CHAVE-FALSA', 'https://qr.falso', null)`, [boa.dados.venda_id]), 'does not exist')
     const depois = await um('select status, nfce_status, nfce_chave from public.vendas where id = $1', [boa.dados.venda_id])
     confere(depois.status === 'cancelada' && depois.nfce_status === 'pendente' && depois.nfce_chave === null,
       'NFC-e: a tentativa não altera a venda cancelada', JSON.stringify(depois))
     confere((await um(`select count(*)::int as n from public.vendas where id = $1 and status = 'concluida' and nfce_status = 'pendente'`, [boa.dados.venda_id])).n === 0,
       'NFC-e: venda cancelada não volta para a fila de emissão')
-    await db.query(`select public.salvar_nfce($1, 'cancelada', null, null, null)`, [boa.dados.venda_id])
-    confere((await um('select nfce_status from public.vendas where id = $1', [boa.dados.venda_id])).nfce_status === 'cancelada',
-      'NFC-e: registrar o cancelamento da nota continua permitido')
 
-    await db.query(`select public.salvar_nfce($1, 'erro', null, null, 'Rejeição 539: duplicidade')`, [v1.dados.venda_id])
-    const v = await um('select nfce_status, nfce_erro from public.vendas where id = $1', [v1.dados.venda_id])
-    confere(v.nfce_status === 'erro' && v.nfce_erro === 'Rejeição 539: duplicidade',
-      'NFC-e: caixa persiste o motivo do erro na venda', JSON.stringify(v))
     await esperaErro('NFC-e: caixa não resolve a fila', () =>
       db.query(`select public.marcar_nfce_resolvida($1, 'Resolvido pelo caixa')`, [v1.dados.venda_id]), 'Somente dono ou gerente')
+    await esperaErro('NFC-e: caixa não grava resultado fiscal pelo servidor', () =>
+      db.query(`select public.fiscal_resultado_registrar(null, 'inv_nao_existe', 'emitida', 'CHAVE', 'PROT', 'QR')`), 'permission denied')
+    await esperaErro('NFC-e: caixa não inicia tentativa de emissão server-side', () =>
+      db.query(`select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'chave-teste-001', 'hash', '{}'::jsonb, 'homologacao')`, [empP, loja, v1.dados.venda_id]), 'permission denied')
     await esperaErro('NFC-e: UPDATE direto na venda é negado', () =>
       db.query(`update public.vendas set nfce_status = 'resolvida', nfce_resolucao = 'pelo caixa' where id = $1`, [v1.dados.venda_id]), 'permission denied')
   })
   await comoUsuario(dono, async () => {
-    const e = await um('select nfce_erro from public.vendas where id = $1', [v1.dados.venda_id])
-    confere(e.nfce_erro === 'Rejeição 539: duplicidade', 'NFC-e: o dono vê o motivo do erro na fila')
-    await esperaErro('NFC-e: status desconhecido é recusado', () =>
-      db.query(`select public.salvar_nfce($1, 'bogus', null, null, null)`, [v1.dados.venda_id]), 'Status da NFC-e inválido')
+    await esperaErro('NFC-e: dono também não grava resultado fiscal direto', () =>
+      db.query(`select public.fiscal_resultado_registrar(null, 'inv_nao_existe', 'emitida', 'CHAVE', 'PROT', 'QR')`), 'permission denied')
     await esperaErro('NFC-e: resolvida exige motivo', () =>
       db.query(`select public.marcar_nfce_resolvida($1, 'ab')`, [v1.dados.venda_id]), 'Informe o motivo da resolução')
     await db.query(`select public.marcar_nfce_resolvida($1, 'Erro fiscal conferido')`, [v1.dados.venda_id])
@@ -829,7 +827,7 @@ secao('PDV — caixa que vende sem internet:')
     confere(v.nfce_status === 'resolvida' && v.nfce_resolucao === 'Erro fiscal conferido' && v.nfce_erro === null,
       'NFC-e: dono resolve com motivo, limpa o erro e sai da fila', JSON.stringify(v))
     await esperaErro('NFC-e: nota resolvida não volta para a emissão', () =>
-      db.query(`select public.salvar_nfce($1, 'erro', null, null, 'outra falha')`, [v1.dados.venda_id]), 'já foi resolvida')
+      db.query(`select public.decidir_nfce($1, 'emitir')`, [v1.dados.venda_id]), 'já foi registrada sem nota')
   })
   await comoUsuario(intruso, async () => {
     await esperaErro('NFC-e: outra empresa não resolve a fila', () =>
@@ -2116,6 +2114,325 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
     set_config('request.jwt.claims', '', false)`)
   confere(nServidor === 1, 'snapshot: chamada server-side (service_role, sem usuário logado) registra o snapshot para o emissor', String(nServidor))
 
+  // ───────────────────────── 4) Emissor server-side P3/P4: cofre, tentativas e webhook ─────────────────────────
+  const comoServidor = async fn => {
+    await db.exec('reset role')
+    await db.query(`select set_config('request.jwt.claim.role', 'service_role', false),
+      set_config('request.jwt.claim.sub', '', false),
+      set_config('request.jwt.claims', '{"role":"service_role"}', false)`)
+    try { return await fn() } finally {
+      await db.query(`select set_config('request.jwt.claim.role', '', false),
+        set_config('request.jwt.claim.sub', '', false),
+        set_config('request.jwt.claims', '', false)`)
+    }
+  }
+  const registrarEvento = async (id, tipo, invoice, payload = {}) => (await comoServidor(() => um(
+    'select public.fiscal_evento_registrar($1, $2, $3, $4::jsonb) as r', [id, tipo, invoice, JSON.stringify(payload)]))).r
+  const registrarResultado = async args => (await comoServidor(() => um(
+    'select public.fiscal_resultado_registrar($1, $2, $3, $4, $5, $6, $7) as r', args))).r
+  const CHAVE_SQL_1 = '35261219131243000197650010000000011000000010'
+  const CHAVE_SQL_2 = '35261219131243000197650010000000011000000011'
+  const KEY_SQL_1 = 'erp:venda:teste-sql-001'
+  const KEY_SQL_2 = 'erp:venda:teste-sql-002'
+  const KEY_SQL_3 = 'erp:venda:teste-sql-003'
+  const KEY_SQL_4 = 'erp:venda:teste-sql-004'
+  const PAYLOAD_SQL = { modelo: 65, serie: 11 }
+  const lojaBase = lojasCrt.crt1_simples
+  const vendaBase = vendasCrt.crt1_simples
+  const loja2 = lojasCrt.crt2_sublimite
+  const loja3 = lojasCrt.crt3_presumido
+  const loja4 = lojasCrt.crt3_real
+
+  // Negativas do cofre e das RPCs server-side por papel (dono/gerente/caixa/estoquista/outra empresa/visitante).
+  const papéisEmissor = [['dono', fDono], ['gerente', fGerente], ['caixa', fCaixa], ['estoquista', fEstoquista], ['outra empresa', fOutro]]
+  for (const [papel, uid] of papéisEmissor) {
+    await comoUsuario(uid, async () => {
+      for (const tabela of ['fiscal_credenciais', 'fiscal_emissao', 'fiscal_eventos']) {
+        await esperaErro(`emissor: ${papel} não lê ${tabela}`, () => db.query(`select * from public.${tabela}`), 'permission denied')
+      }
+      await esperaErro(`emissor: ${papel} não insere em fiscal_credenciais`, () => db.query(
+        `insert into public.fiscal_credenciais (empresa_id, loja_id, api_key) values ($1, $2, 'ntaas_direto_nao_pode_0001')`,
+        [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não altera fiscal_credenciais`, () => db.query('update public.fiscal_credenciais set ativo = false'), 'permission denied')
+      await esperaErro(`emissor: ${papel} não apaga fiscal_credenciais`, () => db.query('delete from public.fiscal_credenciais'), 'permission denied')
+      await esperaErro(`emissor: ${papel} não insere evento direto`, () => db.query(
+        `insert into public.fiscal_eventos (evento_id, tipo, payload) values ('evt_direto', 'nfce.issued', '{}'::jsonb)`), 'permission denied')
+      await esperaErro(`emissor: ${papel} não altera evento direto`, () => db.query(`update public.fiscal_eventos set resultado = 'x'`), 'permission denied')
+      await esperaErro(`emissor: ${papel} não insere tentativa direto`, () => db.query(
+        `insert into public.fiscal_emissao (empresa_id, loja_id, origem, origem_id, idempotency_key, payload_hash, payload)
+         values ($1, $2, 'venda', $3, 'chave-direta-001', 'hash', '{}'::jsonb)`, [empF, lojaBase, vendaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não executa salvamento de credencial`, () => db.query(
+        `select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'loja', 'proj_x', 'ntaas_chave_projeto_teste_0001')`, [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não obtém credencial`, () => db.query(
+        `select public.fiscal_credencial_obter($1, $2, 'homologacao', 'loja')`, [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não remove credencial`, () => db.query(
+        `select public.fiscal_credencial_remover($1, $2, 'homologacao', 'loja')`, [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não inicia tentativa`, () => db.query(
+        `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'chave-teste-001', 'hash', '{}'::jsonb, 'homologacao')`, [empF, lojaBase, vendaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não guarda invoice`, () => db.query(
+        `select public.fiscal_emissao_guardar_invoice($1, $2, 'chave-teste-001', 'inv_x')`, [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não marca tentativa`, () => db.query(
+        `select public.fiscal_emissao_marcar($1, $2, 'chave-teste-001', 'erro', 'motivo')`, [empF, lojaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não lê snapshot de emissão`, () => db.query(
+        `select public.fiscal_emissao_snapshot($1, 'venda', $2)`, [empF, vendaBase]), 'permission denied')
+      await esperaErro(`emissor: ${papel} não registra evento`, () => db.query(
+        `select public.fiscal_evento_registrar('evt_neg', 'nfce.issued', 'inv_neg', '{}'::jsonb)`), 'permission denied')
+      await esperaErro(`emissor: ${papel} não registra resultado fiscal`, () => db.query(
+        `select public.fiscal_resultado_registrar(null, 'inv_neg', 'emitida', $1, 'prot', 'qr')`, [CHAVE_SQL_1]), 'permission denied')
+    })
+  }
+  await comoUsuario(null, async () => {
+    await esperaErro('emissor: visitante não lê fiscal_credenciais', () => db.query('select * from public.fiscal_credenciais'), 'permission denied')
+    await esperaErro('emissor: visitante não lê fiscal_emissao', () => db.query('select * from public.fiscal_emissao'), 'permission denied')
+    await esperaErro('emissor: visitante não lê fiscal_eventos', () => db.query('select * from public.fiscal_eventos'), 'permission denied')
+    await esperaErro('emissor: visitante não chama RPC de resultado', () => db.query(
+      `select public.fiscal_resultado_registrar(null, 'inv_neg', 'emitida', $1, 'prot', 'qr')`, [CHAVE_SQL_1]), 'permission denied')
+    await esperaErro('emissor: visitante não consulta contexto de loja', () => db.query(
+      'select public.fiscal_emissao_contexto_loja($1)', [lojaBase]), 'permission denied')
+  })
+  const privEmissor = await um(`select
+    has_table_privilege('authenticated', 'public.fiscal_credenciais', 'select') as cred,
+    has_table_privilege('authenticated', 'public.fiscal_emissao', 'select') as emi,
+    has_table_privilege('authenticated', 'public.fiscal_eventos', 'select') as eve,
+    has_function_privilege('authenticated', 'public.fiscal_resultado_registrar(text,text,text,text,text,text,text)', 'execute') as res,
+    has_function_privilege('authenticated', 'public.fiscal_credencial_obter(uuid,uuid,text,text)', 'execute') as obt,
+    has_function_privilege('anon', 'public.fiscal_emissao_iniciar(uuid,uuid,text,uuid,text,text,jsonb,text)', 'execute') as ini`)
+  confere(!privEmissor.cred && !privEmissor.emi && !privEmissor.eve && !privEmissor.res && !privEmissor.obt && !privEmissor.ini,
+    'emissor: authenticated/anon não têm grant direto nas tabelas nem nas RPCs server-side', JSON.stringify(privEmissor))
+
+  // Contexto autorizado (JWT do usuário) e padrões SECURITY DEFINER.
+  await comoUsuario(fDono, async () => {
+    const c = (await um(`select public.fiscal_emissao_contexto('venda', $1) as c`, [vendaBase])).c
+    confere(c.empresa_id === empF && c.loja_id === lojaBase && c.origem === 'venda'
+      && c.cadastro.situacao === 'completo' && c.cadastro.obrigacoes_ativas === true && c.ja_emitida === false,
+      'emissão: dono consulta contexto da venda com cadastro fiscal completo', det(c))
+    const cl = (await um('select public.fiscal_emissao_contexto_loja($1) as c', [lojaBase])).c
+    confere(cl.empresa_id === empF && cl.loja_id === lojaBase && cl.cadastro_pendente === false,
+      'emissão: dono consulta contexto da loja para dryRun', det(cl))
+    await esperaErro('emissão: origem inválida é recusada no contexto', () =>
+      db.query(`select public.fiscal_emissao_contexto('inventada', $1)`, [vendaBase]), 'Origem inválida')
+  })
+  await comoUsuario(fGerente, async () => {
+    const c = (await um(`select public.fiscal_emissao_contexto('venda', $1) as c`, [vendaBase])).c
+    confere(c.empresa_id === empF, 'emissão: gerente consulta contexto da própria loja')
+  })
+  await comoUsuario(fCaixa, () => esperaErro('emissão: caixa não consulta contexto de emissão', () =>
+    db.query(`select public.fiscal_emissao_contexto('venda', $1)`, [vendaBase]), 'Sem permissão para emitir'))
+  await comoUsuario(fEstoquista, () => esperaErro('emissão: estoquista não consulta contexto de emissão', () =>
+    db.query(`select public.fiscal_emissao_contexto_loja($1)`, [lojaBase]), 'Sem permissão para acessar'))
+  await comoUsuario(fOutro, () => esperaErro('emissão: outra empresa não consulta contexto alheio', () =>
+    db.query(`select public.fiscal_emissao_contexto('venda', $1)`, [vendaBase]), 'Sem permissão para emitir'))
+  const ctxServidor = (await comoServidor(() => um(`select public.fiscal_emissao_contexto('venda', $1) as c`, [vendaBase]))).c
+  confere(ctxServidor.empresa_id === empF && ctxServidor.cadastro.situacao === 'completo',
+    'emissão: service_role consulta contexto sem usuário logado')
+
+  // Cofre: validações, separação loja x fixture, obtenção e remoção.
+  await comoServidor(async () => {
+    await esperaErro('cofre: token de organização não é aceito como chave de projeto', () => db.query(
+      `select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'loja', 'proj_x', 'ntaas_org_nao_pode_0001')`, [empF, lojaBase]),
+      'nunca o token da organização')
+    await esperaErro('cofre: prefixo inválido é recusado', () => db.query(
+      `select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'loja', 'proj_x', 'chave_sem_prefixo_0001')`, [empF, lojaBase]),
+      'Credencial NotaaS inválida')
+    await esperaErro('cofre: loja de outra empresa é recusada', () => db.query(
+      `select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'loja', 'proj_x', 'ntaas_chave_projeto_teste_0001')`, [empF, lojaOutra]),
+      'Loja não encontrada')
+    await esperaErro('cofre: finalidade inválida é recusada', () => db.query(
+      `select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'outra', 'proj_x', 'ntaas_chave_projeto_teste_0001')`, [empF, lojaBase]),
+      'Finalidade da credencial fiscal inválida')
+
+    await db.query(`select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'loja', 'proj_fixture_001', 'ntaas_chave_projeto_teste_0001')`, [empF, lojaBase])
+    await db.query(`select public.fiscal_credencial_salvar($1, $2, 'homologacao', 'fixture_homologacao', 'proj_fixture_001', 'ntaas_chave_fixture_teste_0001')`, [empF, lojaBase])
+    const credLoja = (await um(`select public.fiscal_credencial_obter($1, $2, 'homologacao', 'loja') as c`, [empF, lojaBase])).c
+    const credFix = (await um(`select public.fiscal_credencial_obter($1, $2, 'homologacao', 'fixture_homologacao') as c`, [empF, lojaBase])).c
+    confere(credLoja.projeto_externo_id === 'proj_fixture_001' && credLoja.api_key === 'ntaas_chave_projeto_teste_0001'
+      && credFix.api_key === 'ntaas_chave_fixture_teste_0001' && credFix.finalidade === 'fixture_homologacao',
+      'cofre: credencial da loja e credencial de fixture ficam separadas por finalidade', det({ credLoja, credFix }))
+    const removeu = (await um(`select public.fiscal_credencial_remover($1, $2, 'homologacao', 'fixture_homologacao') as ok`, [empF, lojaBase])).ok
+    const semFixture = (await um(`select public.fiscal_credencial_obter($1, $2, 'homologacao', 'fixture_homologacao') as c`, [empF, lojaBase])).c
+    const lojaAinda = (await um(`select public.fiscal_credencial_obter($1, $2, 'homologacao', 'loja') as c`, [empF, lojaBase])).c
+    confere(removeu === true && semFixture === null && lojaAinda?.api_key === 'ntaas_chave_projeto_teste_0001',
+      'cofre: remover fixture não afeta a credencial da loja', det({ removeu, semFixture, lojaAinda }))
+  })
+
+  // Snapshot de emissão: cadastro/item com unidade/pagamentos congelados.
+  const snapEmissao = (await comoServidor(() => um(`select public.fiscal_emissao_snapshot($1, 'venda', $2) as s`, [empF, vendaBase]))).s
+  confere(snapEmissao && snapEmissao.obrigacoes_ativas === true && snapEmissao.pendencias.length === 0
+    && snapEmissao.itens.length === 1 && snapEmissao.itens[0].unidade === 'un'
+    && snapEmissao.pagamentos.length === 1 && snapEmissao.pagamentos[0].forma === '01'
+    && snapEmissao.cadastro.cnpj === fixtures[0].cnpj,
+    'emissor: snapshot de emissão traz cadastro, item com unidade e pagamento congelados', det(snapEmissao))
+  const snapAusente = (await comoServidor(() => um(`select public.fiscal_emissao_snapshot($1, 'venda', $2) as s`, [empF, '99999999-9999-4999-8999-999999999999']))).s
+  confere(snapAusente === null, 'emissor: snapshot de documento inexistente devolve null')
+
+  // Tentativas: iniciar/idempotência/conflito/guardar invoice/marcar.
+  await comoServidor(async () => {
+    await esperaErro('emissão: Idempotency-Key curta é recusada no banco', () => db.query(
+      `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'curta', 'hash', '{}'::jsonb, 'homologacao')`, [empF, lojaBase, vendaBase]),
+      'Idempotency-Key inválida')
+    await esperaErro('emissão: origem inválida é recusada no iniciar', () => db.query(
+      `select public.fiscal_emissao_iniciar($1, $2, 'inventada', $3, 'chave-valida-001', 'hash', '{}'::jsonb, 'homologacao')`, [empF, lojaBase, vendaBase]),
+      'Origem inválida')
+    await esperaErro('emissão: hash vazio é recusado', () => db.query(
+      `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'chave-valida-001', ' ', '{}'::jsonb, 'homologacao')`, [empF, lojaBase, vendaBase]),
+      'Informe o hash do payload')
+    await esperaErro('emissão: payload não-objeto é recusado', () => db.query(
+      `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'chave-valida-001', 'hash', '[]'::jsonb, 'homologacao')`, [empF, lojaBase, vendaBase]),
+      'Payload da emissão inválido')
+  })
+  const iniciada = (await comoServidor(() => um(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-1', $5::jsonb, 'homologacao') as r`,
+    [empF, lojaBase, vendaBase, KEY_SQL_1, JSON.stringify(PAYLOAD_SQL)]))).r
+  const iniciadaRepeat = (await comoServidor(() => um(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-1', $5::jsonb, 'homologacao') as r`,
+    [empF, lojaBase, vendaBase, KEY_SQL_1, JSON.stringify(PAYLOAD_SQL)]))).r
+  const iniciadaConflito = (await comoServidor(() => um(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-diferente', $5::jsonb, 'homologacao') as r`,
+    [empF, lojaBase, vendaBase, KEY_SQL_1, JSON.stringify(PAYLOAD_SQL)]))).r
+  confere(iniciada.acao === 'nova' && iniciada.situacao === 'enviando' && !!iniciada.id
+    && iniciadaRepeat.acao === 'existente' && iniciadaRepeat.invoice_id === null
+    && iniciadaConflito.acao === 'conflito' && /Idempotency-Key/.test(iniciadaConflito.mensagem),
+    'emissão: iniciar é idempotente pela chave e acusa conflito quando o payload muda', det({ iniciada, iniciadaRepeat, iniciadaConflito }))
+
+  const guardou = (await comoServidor(() => um(
+    `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_001') as r`, [empF, lojaBase, KEY_SQL_1]))).r
+  const guardouDeNovo = (await comoServidor(() => um(
+    `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_001') as r`, [empF, lojaBase, KEY_SQL_1]))).r
+  confere(guardou.situacao === 'pendente' && guardou.invoice_id === 'inv_sql_001'
+    && guardouDeNovo.invoice_id === 'inv_sql_001', 'emissão: guardar invoiceId é idempotente para o mesmo invoiceId', det({ guardou, guardouDeNovo }))
+  await comoServidor(async () => {
+    await esperaErro('emissão: tentativa não troca de invoiceId', () => db.query(
+      `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_outro')`, [empF, lojaBase, KEY_SQL_1]),
+      'já está vinculada a outra nota')
+    await esperaErro('emissão: tentativa com invoiceId não é marcada por fora', () => db.query(
+      `select public.fiscal_emissao_marcar($1, $2, $3, 'erro', 'motivo')`, [empF, lojaBase, KEY_SQL_1]),
+      'já tem invoiceId')
+  })
+
+  // Segunda tentativa: invoiceId repetido é bloqueado; marcação de erro síncrono atualiza a venda.
+  await comoServidor(() => db.query(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-2', $5::jsonb, 'homologacao')`,
+    [empF, loja2, vendasCrt.crt2_sublimite, KEY_SQL_2, JSON.stringify(PAYLOAD_SQL)]))
+  await comoServidor(() => esperaErro('emissão: invoiceId não pode ser vinculado a duas tentativas', () => db.query(
+    `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_001')`, [empF, loja2, KEY_SQL_2]),
+    'já vinculado a outra emissão'))
+  const marcadaErro = (await comoServidor(() => um(
+    `select public.fiscal_emissao_marcar($1, $2, $3, 'erro', 'Rejeição 539: Duplicidade de NF-e') as r`, [empF, loja2, KEY_SQL_2]))).r
+  const vendaErro = await um('select nfce_status, nfce_erro, nfce_chave, nfce_qrcode from public.vendas where id = $1', [vendasCrt.crt2_sublimite])
+  confere(marcadaErro.situacao === 'erro' && vendaErro.nfce_status === 'erro' && vendaErro.nfce_erro === 'Rejeição 539: Duplicidade de NF-e'
+    && vendaErro.nfce_chave === null && vendaErro.nfce_qrcode === null,
+    'emissão: rejeição síncrona antes do invoiceId marca a venda como erro com motivo', det({ marcadaErro, vendaErro }))
+  await comoServidor(() => esperaErro('emissão: marcar erro exige motivo', () => db.query(
+    `select public.fiscal_emissao_marcar($1, $2, $3, 'erro', '  ')`, [empF, loja2, KEY_SQL_2]), 'Informe o motivo do erro'))
+
+  // Eventos/resultado: dedup, emissão, duplicidade idempotente, erro, cancelamento e invoice desconhecido.
+  const eventoNovo = await registrarEvento('evt_sql_emit_1', 'nfce.issued', 'inv_sql_001', { event: 'nfce.issued' })
+  const eventoAntesDeProcessar = await registrarEvento('evt_sql_emit_1', 'nfce.issued', 'inv_sql_001', { event: 'nfce.issued' })
+  confere(eventoNovo.novo === true && eventoNovo.processado === false
+    && eventoAntesDeProcessar.novo === false && eventoAntesDeProcessar.processado === false,
+    'eventos: dedup registra uma vez e informa que ainda não processou', det({ eventoNovo, eventoAntesDeProcessar }))
+  const emitida = await registrarResultado(['evt_sql_emit_1', 'inv_sql_001', 'emitida', CHAVE_SQL_1, 'prot-sql-001', 'https://qr.teste/1', null])
+  const vendaEmitida = await um('select nfce_status, nfce_chave, nfce_qrcode, nfce_erro from public.vendas where id = $1', [vendaBase])
+  const tentativaEmitida = await um(`select situacao, chave_acesso, protocolo, qrcode, mensagem, resolvido_em is not null as resolvido from public.fiscal_emissao where empresa_id = $1 and idempotency_key = $2`, [empF, KEY_SQL_1])
+  const eventoEmitido = await um(`select resultado, empresa_id, processado_em is not null as processado from public.fiscal_eventos where evento_id = 'evt_sql_emit_1'`)
+  confere(emitida.resultado === 'emitida' && vendaEmitida.nfce_status === 'emitida' && vendaEmitida.nfce_chave === CHAVE_SQL_1
+    && vendaEmitida.nfce_qrcode === 'https://qr.teste/1' && vendaEmitida.nfce_erro === null
+    && tentativaEmitida.situacao === 'emitida' && tentativaEmitida.chave_acesso === CHAVE_SQL_1 && tentativaEmitida.protocolo === 'prot-sql-001'
+    && tentativaEmitida.resolvido === true && eventoEmitido.resultado === 'emitida' && eventoEmitido.empresa_id === empF && eventoEmitido.processado === true,
+    'resultado: emissão grava chave/QR/protocolo na venda, na tentativa e no evento (via RPC server-side)', det({ emitida, vendaEmitida, tentativaEmitida, eventoEmitido }))
+  const eventoRepetido = await registrarEvento('evt_sql_emit_1', 'nfce.issued', 'inv_sql_001', { event: 'nfce.issued' })
+  const resultadoEventoRepetido = await registrarResultado(['evt_sql_emit_1', 'inv_sql_001', 'emitida', CHAVE_SQL_1, 'prot-sql-001', 'https://qr.teste/1', null])
+  const resultadoDuplicado = await registrarResultado([null, 'inv_sql_001', 'emitida', CHAVE_SQL_1, 'prot-sql-001', 'https://qr.teste/1', null])
+  const resultadoConflitoChave = await registrarResultado([null, 'inv_sql_001', 'emitida', CHAVE_SQL_2, 'prot-sql-001', 'https://qr.teste/1', null])
+  const resultadoErroPosEmitida = await registrarResultado([null, 'inv_sql_001', 'erro', null, null, null, 'Rejeição tardia'])
+  const vendaDepoisRepeticao = await um('select nfce_status, nfce_chave, nfce_qrcode, nfce_erro from public.vendas where id = $1', [vendaBase])
+  confere(eventoRepetido.novo === false && eventoRepetido.processado === true
+    && resultadoEventoRepetido.resultado === 'evento_ja_processado' && resultadoDuplicado.resultado === 'ja_aplicado'
+    && resultadoConflitoChave.resultado === 'ignorado_estado' && resultadoErroPosEmitida.resultado === 'ignorado_estado'
+    && vendaDepoisRepeticao.nfce_status === 'emitida' && vendaDepoisRepeticao.nfce_chave === CHAVE_SQL_1 && vendaDepoisRepeticao.nfce_qrcode === 'https://qr.teste/1',
+    'resultado: evento repetido não duplica; mesma chave é idempotente; erro/chave divergente nunca sobrescrevem nota autorizada', det({ eventoRepetido, resultadoEventoRepetido, resultadoDuplicado, resultadoConflitoChave, resultadoErroPosEmitida, vendaDepoisRepeticao }))
+  const iniciarDepoisEmitida = (await comoServidor(() => um(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'erp:venda:teste-sql-001-b', 'hash', '{}'::jsonb, 'homologacao') as r`, [empF, lojaBase, vendaBase]))).r
+  confere(iniciarDepoisEmitida.acao === 'ja_emitida', 'emissão: venda já emitida não inicia nova tentativa', det(iniciarDepoisEmitida))
+
+  // Erro via webhook (evento nfce.error) numa terceira venda.
+  await comoServidor(() => db.query(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-3', $5::jsonb, 'homologacao')`,
+    [empF, loja3, vendasCrt.crt3_presumido, KEY_SQL_3, JSON.stringify(PAYLOAD_SQL)]))
+  await comoServidor(() => db.query(
+    `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_002')`, [empF, loja3, KEY_SQL_3]))
+  await registrarEvento('evt_sql_err_1', 'nfce.error', 'inv_sql_002', { event: 'nfce.error' })
+  const resultadoErro = await registrarResultado(['evt_sql_err_1', 'inv_sql_002', 'erro', null, null, null, 'Rejeição 539: Duplicidade de NF-e'])
+  const venda3Erro = await um('select nfce_status, nfce_erro, nfce_chave from public.vendas where id = $1', [vendasCrt.crt3_presumido])
+  const eventoErro = await um(`select resultado, processado_em is not null as processado from public.fiscal_eventos where evento_id = 'evt_sql_err_1'`)
+  const erroRepetido = await registrarResultado([null, 'inv_sql_002', 'erro', null, null, null, 'Rejeição 539: Duplicidade de NF-e'])
+  confere(resultadoErro.resultado === 'erro' && venda3Erro.nfce_status === 'erro' && venda3Erro.nfce_erro === 'Rejeição 539: Duplicidade de NF-e'
+    && venda3Erro.nfce_chave === null && eventoErro.resultado === 'erro' && eventoErro.processado === true && erroRepetido.resultado === 'ja_aplicado',
+    'resultado: rejeição via webhook marca erro/motivo na venda e é idempotente', det({ resultadoErro, venda3Erro, eventoErro, erroRepetido }))
+
+  // Cancelamento via webhook numa quarta venda já emitida.
+  await comoServidor(() => db.query(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, $4, 'hash-sql-4', $5::jsonb, 'homologacao')`,
+    [empF, loja4, vendasCrt.crt3_real, KEY_SQL_4, JSON.stringify(PAYLOAD_SQL)]))
+  await comoServidor(() => db.query(
+    `select public.fiscal_emissao_guardar_invoice($1, $2, $3, 'inv_sql_003')`, [empF, loja4, KEY_SQL_4]))
+  await registrarEvento('evt_sql_emit_4', 'nfce.issued', 'inv_sql_003', { event: 'nfce.issued' })
+  const emitida4 = await registrarResultado(['evt_sql_emit_4', 'inv_sql_003', 'emitida', CHAVE_SQL_2, 'prot-sql-004', 'https://qr.teste/4', null])
+  await registrarEvento('evt_sql_cancel_4', 'nfce.cancelled', 'inv_sql_003', { event: 'nfce.cancelled' })
+  const cancelada4 = await registrarResultado(['evt_sql_cancel_4', 'inv_sql_003', 'cancelada', CHAVE_SQL_2, 'cancel-prot-4', null, 'Cancelamento de teste em homologacao'])
+  const venda4Cancelada = await um('select nfce_status, nfce_chave, nfce_erro from public.vendas where id = $1', [vendasCrt.crt3_real])
+  const tentativa4 = await um(`select situacao, protocolo, mensagem from public.fiscal_emissao where empresa_id = $1 and idempotency_key = $2`, [empF, KEY_SQL_4])
+  const canceladaRepetida = await registrarResultado([null, 'inv_sql_003', 'cancelada', CHAVE_SQL_2, 'cancel-prot-4', null, 'Cancelamento de teste em homologacao'])
+  const iniciarDepoisCancelada = (await comoServidor(() => um(
+    `select public.fiscal_emissao_iniciar($1, $2, 'venda', $3, 'erp:venda:teste-sql-004-b', 'hash', '{}'::jsonb, 'homologacao') as r`, [empF, loja4, vendasCrt.crt3_real]))).r
+  confere(emitida4.resultado === 'emitida' && cancelada4.resultado === 'cancelada'
+    && venda4Cancelada.nfce_status === 'cancelada' && venda4Cancelada.nfce_chave === CHAVE_SQL_2 && venda4Cancelada.nfce_erro === null
+    && tentativa4.situacao === 'cancelada' && tentativa4.protocolo === 'cancel-prot-4' && tentativa4.mensagem === 'Cancelamento de teste em homologacao'
+    && canceladaRepetida.resultado === 'ja_aplicado'
+    && (iniciarDepoisCancelada.acao === 'ja_emitida' || iniciarDepoisCancelada.acao === 'documento_cancelado'),
+    'resultado: cancelamento via webhook preserva chave, grava protocolo/motivo e é idempotente', det({ emitida4, cancelada4, venda4Cancelada, tentativa4, canceladaRepetida, iniciarDepoisCancelada }))
+
+  // Invoice desconhecido e validações de payload/evento.
+  const evento404 = await registrarEvento('evt_sql_404', 'nfce.issued', 'inv_sql_nao_existe', { event: 'nfce.issued' })
+  const resultado404 = await registrarResultado(['evt_sql_404', 'inv_sql_nao_existe', 'emitida', CHAVE_SQL_1, 'prot', 'https://qr.teste/1', null])
+  const evento404Depois = await um(`select resultado, processado_em is not null as processado, empresa_id from public.fiscal_eventos where evento_id = 'evt_sql_404'`)
+  confere(evento404.novo === true && resultado404.resultado === 'invoice_nao_encontrada'
+    && evento404Depois.resultado === 'invoice_nao_encontrada' && evento404Depois.processado === true && evento404Depois.empresa_id === null,
+    'resultado: invoice desconhecido é ignorado e o evento fica marcado sem empresa', det({ evento404, resultado404, evento404Depois }))
+  await comoServidor(async () => {
+    await esperaErro('resultado: status inválido é recusado', () => db.query(
+      `select public.fiscal_resultado_registrar(null, 'inv_sql_001', 'bogus')`), 'Status do resultado fiscal inválido')
+    await esperaErro('resultado: invoiceId vazio é recusado', () => db.query(
+      `select public.fiscal_resultado_registrar(null, ' ', 'emitida')`), 'Informe o invoiceId')
+    await esperaErro('resultado: evento inexistente é recusado', () => db.query(
+      `select public.fiscal_resultado_registrar('evt_inexistente', 'inv_sql_001', 'emitida', $1, 'prot', 'qr')`, [CHAVE_SQL_1]), 'Evento não encontrado')
+    await esperaErro('resultado: chave de acesso inválida é recusada', () => db.query(
+      `select public.fiscal_resultado_registrar(null, 'inv_sql_001', 'emitida', '123', 'prot', 'qr')`), 'sem chave de acesso válida')
+    await esperaErro('resultado: evento sem chave é recusado', () => db.query(
+      `select public.fiscal_evento_registrar('  ', 'nfce.issued')`), 'Informe o id do evento')
+    await esperaErro('resultado: evento sem tipo é recusado', () => db.query(
+      `select public.fiscal_evento_registrar('evt_x', ' ')`), 'Informe o tipo do evento')
+    await esperaErro('resultado: payload de evento não-objeto é recusado', () => db.query(
+      `select public.fiscal_evento_registrar('evt_x', 'nfce.issued', 'inv', '[]'::jsonb)`), 'Payload do evento inválido')
+  })
+
+  // Padrões SECURITY DEFINER com search_path fixo nas funções novas do emissor.
+  const funcoesEmissor = (await db.query(
+    `select p.proname, p.prosecdef, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname in (
+        'fiscal_credencial_salvar', 'fiscal_credencial_obter', 'fiscal_credencial_remover',
+        'fiscal_emissao_contexto', 'fiscal_emissao_contexto_loja', 'fiscal_emissao_snapshot',
+        'fiscal_emissao_iniciar', 'fiscal_emissao_guardar_invoice', 'fiscal_emissao_marcar',
+        'fiscal_evento_registrar', 'fiscal_resultado_registrar'
+      )`)).rows
+  confere(funcoesEmissor.length === 11
+    && funcoesEmissor.every(f => f.prosecdef && (f.proconfig ?? []).some(c => String(c).startsWith('search_path='))),
+    'emissor: as 11 funções novas são SECURITY DEFINER com search_path fixo', det(funcoesEmissor))
+  const rlsEmissor = (await db.query(`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname in ('fiscal_credenciais', 'fiscal_emissao', 'fiscal_eventos') order by 1`)).rows
+  confere(rlsEmissor.length === 3 && rlsEmissor.every(t => t.relrowsecurity),
+    'emissor: as 3 tabelas novas nascem com RLS ligado', det(rlsEmissor))
+
   // Expurgo da plataforma continua funcionando com o histórico fiscal (gatilhos respeitam app.expurgo).
   const antesExpurgo = await um(`select (select count(*)::int from public.fiscal_snapshot where empresa_id = $1) as snaps,
     (select count(*)::int from public.fiscal_classificacao where empresa_id = $1) as classes`, [empF])
@@ -2132,9 +2449,10 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
 {
   const dbAntigo = new PGlite()
   const NOSSAS = ['20261216140000_fiscal_cadastro_loja.sql', '20261216150000_fiscal_classificacao.sql', '20261216160000_fiscal_snapshot.sql']
+  const NOSSA_EMISSAO = '20261216180000_fiscal_emissor_credenciais.sql'
   try {
     await dbAntigo.exec(AMBIENTE_SUPABASE)
-    for (const m of migracoes.filter(m => !NOSSAS.includes(m))) {
+    for (const m of migracoes.filter(m => !NOSSAS.includes(m) && m !== NOSSA_EMISSAO)) {
       await dbAntigo.exec(readFileSync(new URL(m, PASTA), 'utf8'))
     }
     passou('upgrade: schema anterior aplicado do zero (todas as migrações antes do P2)')
@@ -2213,8 +2531,38 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
     confere(prodClassificado.classificacao_fiscal_id === classLegado,
       'upgrade: produto legado aceita classificação nova válida pela edição (sem precisar de alíquota livre)')
 
-    // Reversibilidade: desfaz os objetos das três migrations e restaura o modelo anterior.
+    // P3/P4 sobre o schema anterior (com dados): aplica a migration do emissor e confere que nada legado foi alterado.
+    const lojasAntesEmissao = (await dbAntigo.query('select count(*)::int as n from public.lojas')).rows[0].n
+    const vendasAntesEmissao = (await dbAntigo.query('select count(*)::int as n from public.vendas')).rows[0].n
+    await dbAntigo.exec(readFileSync(new URL(NOSSA_EMISSAO, PASTA), 'utf8'))
+    passou(`upgrade: ${NOSSA_EMISSAO} aplicada sobre o schema anterior com dados (P2 incluso)`)
+    const emissorLegado = (await dbAntigo.query(
+      `select to_regclass('public.fiscal_credenciais') is not null as cred,
+              to_regclass('public.fiscal_emissao') is not null as emi,
+              to_regclass('public.fiscal_eventos') is not null as eve,
+              to_regprocedure('public.salvar_nfce(uuid,text,text,text,text)') is null as salvar_removida,
+              (select count(*)::int from public.lojas) as lojas,
+              (select count(*)::int from public.vendas) as vendas`)).rows[0]
+    confere(emissorLegado.cred && emissorLegado.emi && emissorLegado.eve && emissorLegado.salvar_removida
+      && emissorLegado.lojas === lojasAntesEmissao && emissorLegado.vendas === vendasAntesEmissao,
+      'upgrade: P3/P4 cria cofre/tentativas/eventos e remove salvar_nfce sem alterar lojas ou vendas legadas', JSON.stringify(emissorLegado))
+
+    // Reversibilidade: desfaz os objetos das três migrations do P2 + a migration do emissor e restaura o modelo anterior.
     const REVERSAO = `
+      drop function if exists public.fiscal_resultado_registrar(text, text, text, text, text, text, text);
+      drop function if exists public.fiscal_evento_registrar(text, text, text, jsonb);
+      drop function if exists public.fiscal_emissao_marcar(uuid, uuid, text, text, text);
+      drop function if exists public.fiscal_emissao_guardar_invoice(uuid, uuid, text, text);
+      drop function if exists public.fiscal_emissao_iniciar(uuid, uuid, text, uuid, text, text, jsonb, text);
+      drop function if exists public.fiscal_emissao_snapshot(uuid, text, uuid);
+      drop function if exists public.fiscal_emissao_contexto_loja(uuid);
+      drop function if exists public.fiscal_emissao_contexto(text, uuid);
+      drop function if exists public.fiscal_credencial_remover(uuid, uuid, text, text);
+      drop function if exists public.fiscal_credencial_obter(uuid, uuid, text, text);
+      drop function if exists public.fiscal_credencial_salvar(uuid, uuid, text, text, text, text);
+      drop table if exists public.fiscal_eventos;
+      drop table if exists public.fiscal_emissao;
+      drop table if exists public.fiscal_credenciais;
       drop function if exists public.fiscal_snapshot_registrar(uuid, text, uuid, text);
       drop trigger if exists fiscal_snapshot_sem_truncate on public.fiscal_snapshot;
       drop trigger if exists fiscal_snapshot_imutavel on public.fiscal_snapshot;
@@ -2257,11 +2605,15 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
       `select to_regclass('public.fiscal_snapshot') is null as snap_ok,
               to_regclass('public.fiscal_classificacao') is null as class_ok,
               to_regclass('public.fiscal_cadastro_loja') is null as view_ok,
+              to_regclass('public.fiscal_credenciais') is null as cred_ok,
+              to_regclass('public.fiscal_emissao') is null as emi_ok,
+              to_regclass('public.fiscal_eventos') is null as eve_ok,
               (select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'produtos'
                  and column_name in ('ibs_aliquota', 'cbs_aliquota')) as colunas_antigas`)).rows[0]
     confere(
-      aposReverter.snap_ok && aposReverter.class_ok && aposReverter.view_ok && aposReverter.colunas_antigas === 2,
-      'reversibilidade: rollback remove as estruturas novas e devolve ibs_aliquota/cbs_aliquota ao modelo anterior', JSON.stringify(aposReverter),
+      aposReverter.snap_ok && aposReverter.class_ok && aposReverter.view_ok && aposReverter.cred_ok && aposReverter.emi_ok
+        && aposReverter.eve_ok && aposReverter.colunas_antigas === 2,
+      'reversibilidade: rollback remove as estruturas novas (P2 e P3/P4) e devolve ibs_aliquota/cbs_aliquota ao modelo anterior', JSON.stringify(aposReverter),
     )
     const prodRevertido = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
       (await dbAntigo.query('select public.salvar_produto($1, null, $2, $3::jsonb) as id',

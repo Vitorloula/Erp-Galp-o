@@ -1,0 +1,15 @@
+{
+  "event": "nfce.issued",
+  "deliveryId": "delivery-fixture-001",
+  "timestamp": "2026-12-17T01:00:00.000Z",
+  "data": {
+    "invoiceId": "inv_fixture_0001",
+    "chaveAcesso": "35261219131243000197650010000000011000000010",
+    "nProt": "135260000000001",
+    "cStat": 100,
+    "xMotivo": "Autorizado o uso da NF-e",
+    "dhRecbto": "2026-12-17T01:00:00-03:00",
+    "qrCode": "https://www.nfce.fazenda.sp.gov.br/qrcode?p=fixture",
+    "urlChave": "https://www.nfce.fazenda.sp.gov.br/consulta"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "status": "pendente",
+  "invoice_id": "inv_fixture_0001",
+  "idempotent_replay": false
+}

@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   listarCaixas: vi.fn(),
   listarVendasPendentes: vi.fn(),
   itensFiscaisDaVenda: vi.fn(),
-  salvarNFCe: vi.fn(),
   buscarVendaParaCancelamento: vi.fn(),
   criarEmissorNFCe: vi.fn(),
   emitirVenda: vi.fn(),
@@ -20,7 +19,6 @@ vi.mock('./dados/vendas', () => ({
   listarCaixas: mocks.listarCaixas,
   listarVendasPendentes: mocks.listarVendasPendentes,
   itensFiscaisDaVenda: mocks.itensFiscaisDaVenda,
-  salvarNFCe: mocks.salvarNFCe,
   buscarVendaParaCancelamento: mocks.buscarVendaParaCancelamento,
 }))
 vi.mock('./nfce', () => ({
@@ -38,17 +36,16 @@ const venda: VendaPendenteNFCe = {
   cliente_cpf: null,
 }
 
-describe('emissão e cancelamento da NFC-e', () => {
+describe('emissão e cancelamento da NFC-e (sem gravação fiscal no cliente — A-3)', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.numeroVenda.mockReturnValue('02-000007')
     mocks.itensFiscaisDaVenda.mockResolvedValue([])
-    mocks.salvarNFCe.mockResolvedValue(undefined)
     mocks.montarDadosNFCe.mockImplementation((dados: unknown) => dados)
     mocks.criarEmissorNFCe.mockReturnValue({ configurado: false })
   })
 
-  it('grava chave e QR code quando uma venda é emitida, ignorando itens sem produto', async () => {
+  it('devolve o resultado da emissão sem gravar chave/QR no banco pelo cliente', async () => {
     const produto = { codigo_interno: 'P1', nome: 'Produto 1' }
     mocks.itensFiscaisDaVenda.mockResolvedValue([
       { produto, quantidade: 2, valor: 10 },
@@ -69,23 +66,24 @@ describe('emissão e cancelamento da NFC-e', () => {
       cpf: null,
       itens: [{ produto, quantidade: 2, valor: 10 }],
     })
-    expect(mocks.salvarNFCe).toHaveBeenCalledWith(venda.id, {
-      status: 'emitida',
-      chave: 'chave-1',
-      qrcode: 'qr-1',
-    })
+    // A-3: não existe mais chamada de gravação fiscal no cliente (mocks não têm salvarNFCe).
+    expect(mocks).not.toHaveProperty('salvarNFCe')
   })
 
-  it('persiste o motivo de erro e mantém a venda pendente se o emissor estiver desligado', async () => {
+  it('devolve erro e nao_configurado sem intermediar gravação no banco', async () => {
     mocks.emitirVenda.mockResolvedValueOnce({ vendaId: venda.id, status: 'erro', mensagem: 'Falha do emissor' })
     mocks.emitirVenda.mockResolvedValueOnce({ vendaId: venda.id, status: 'nao_configurado' })
     const emissor = { configurado: false } as unknown as EmissorNFCe
 
-    await emitirUmaVenda(venda, 1, emissor)
-    await emitirUmaVenda(venda, 1, emissor)
-
-    expect(mocks.salvarNFCe).toHaveBeenCalledTimes(1)
-    expect(mocks.salvarNFCe).toHaveBeenCalledWith(venda.id, { status: 'erro', mensagem: 'Falha do emissor' })
+    await expect(emitirUmaVenda(venda, 1, emissor)).resolves.toEqual({
+      vendaId: venda.id,
+      status: 'erro',
+      mensagem: 'Falha do emissor',
+    })
+    await expect(emitirUmaVenda(venda, 1, emissor)).resolves.toEqual({
+      vendaId: venda.id,
+      status: 'nao_configurado',
+    })
   })
 
   it('processa a fila na ordem recebida e usa 1 como número do caixa desconhecido', async () => {
@@ -119,10 +117,9 @@ describe('emissão e cancelamento da NFC-e', () => {
     await cancelarNFCeDaVenda('venda-1', 'motivo', emissor)
 
     expect(cancelar).not.toHaveBeenCalled()
-    expect(mocks.salvarNFCe).not.toHaveBeenCalled()
   })
 
-  it('grava somente o cancelamento confirmado pelo emissor', async () => {
+  it('solicita o cancelamento ao emissor sem gravar estado fiscal pelo cliente', async () => {
     const cancelar = vi.fn().mockResolvedValue({ status: 'cancelada' })
     const emissor = {
       configurado: true,
@@ -141,7 +138,5 @@ describe('emissão e cancelamento da NFC-e', () => {
 
     expect(cancelar).toHaveBeenNthCalledWith(1, 'chave-1', 'motivo')
     expect(cancelar).toHaveBeenNthCalledWith(2, 'chave-2', 'motivo')
-    expect(mocks.salvarNFCe).toHaveBeenCalledTimes(1)
-    expect(mocks.salvarNFCe).toHaveBeenCalledWith('venda-2', { status: 'cancelada' })
   })
 })

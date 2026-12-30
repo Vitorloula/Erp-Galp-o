@@ -1,0 +1,6 @@
+{
+  "queued": true,
+  "invoiceId": "inv_fixture_0001",
+  "status": "queued",
+  "pollUrl": "/api/v1/nfe/invoices/inv_fixture_0001/status"
+}

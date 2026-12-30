@@ -1,7 +1,7 @@
 import type { Env } from './env'
 import type { MetaWebhookPayload } from './meta/types'
 import { verificarAssinatura } from './meta/verify'
-import { buscarCanal } from './supabase'
+import { buscarCanal, mensagemJaProcessada } from './supabase'
 import { processarMensagem } from './agent/runtime'
 
 export interface FilaMensagem { phoneNumberId: string; de: string; nomePerfil: string | null; texto: string; providerId: string; timestamp: string }
@@ -10,6 +10,7 @@ export async function consumirFila(batch: MessageBatch<FilaMensagem>, env: Env):
   for (const msg of batch.messages) {
     try {
       const m = msg.body
+      if (await mensagemJaProcessada(env, m.providerId)) { msg.ack(); continue }
       const canal = await buscarCanal(env, m.phoneNumberId)
       if (!canal) { msg.ack(); continue }
       await processarMensagem({ env, canal, telefone: m.de, nomePerfil: m.nomePerfil, texto: m.texto, providerId: m.providerId })

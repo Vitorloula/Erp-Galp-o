@@ -3,6 +3,7 @@ export interface Env {
   FILA: Queue
   SUPABASE_URL: string
   SUPABASE_SERVICE_ROLE_KEY: string
+  META_ACCESS_TOKEN?: string
   META_APP_SECRET: string
   META_VERIFY_TOKEN: string
   META_GRAPH_VERSION: string

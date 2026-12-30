@@ -32,3 +32,7 @@ worker/.wrangler/
 worker/.dev.vars
 .dev.vars
 .env
+
+# Artefatos de teste e saída do Graphify: nunca versionar.
+coverage/
+graphify-out/

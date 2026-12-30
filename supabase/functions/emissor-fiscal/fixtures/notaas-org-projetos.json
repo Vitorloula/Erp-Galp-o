@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": "proj_existente_001",
+      "name": "Loja Existente",
+      "cnpj": "12345678000195",
+      "active": true
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 100,
+    "total": 1
+  }
+}

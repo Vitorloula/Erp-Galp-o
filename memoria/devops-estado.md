@@ -288,6 +288,52 @@ isolado: `--repeat-each=3` deu 2 failed / 1 passed. Consequência no CI: com `re
 15:18:32, sobrepondo 50 s da minha rodada 1 (15:16–15:32). A rodada 2 (15:44–16:03) ficou limpa, e a
 falha do `servidor-local` se reproduz isolada, então a sobreposição não explica o problema.
 
+**Correção do QA aplicada e verificada (12/12).** O QA corrigiu a causa raiz: sufixo único por execução
+no banco do servidor local (`playwright.config.ts:33`) e e-mails únicos por tentativa no spec
+(`compartilhado.spec.ts:35` e `:50`; o `patio@teste.local` fixo era a segunda metade do defeito).
+Verificação independente do DevOps: mesmo spec isolado com `--repeat-each=3` e os flags do P1 →
+**3 passed em 1,0 min**, contra 2 failed / 1 passed em 8,3 min antes.
+
+**Rodada 3 (janela reservada, portas 5180/5182 livres, sem execução concorrente), com os flags do P1:**
+**236 passaram / 0 falhou / 3 pulados em 12,7 min**, **zero flaky e zero retry**. É a melhor leitura
+verde do P1: mais rápida que a baseline do QA (11,1 min) e sem nenhuma falha. O teste que travava
+90 s agora leva 15 s. Continua acima da meta de ≤10 min **nesta máquina**; no runner do GitHub os 239
+testes devem ficar perto de 6 a 8 min, por extrapolação (nenhum workflow foi disparado).
+
+**Ponto que continua aberto, fora do P1:** `%TEMP%` tem **127** diretórios `galpao-e2e-banco-*`
+ocupando **2,2 GB**. A correção elimina a colisão, mas cada execução cria um diretório novo e nenhum é
+apagado. Sugestão ao QA: limpar esses diretórios no `globalSetup` (`e2e/preparar.ts`) ou reaproveitar um
+único caminho limpo por execução.
+
+**Prova em CI real (12/12), depois que o dono commitou e pushou o P1.** O P1 foi commitado em
+`60f30b9` (com trailer `Co-authored-by: OpenBot`) na branch `feature/t055-cobertura-e-ci`, com o **PR #8**
+aberto para a `saas`. Runs medidos pelo GraphQL do GitHub (a API REST de `actions/*` responde 404 com o
+token desta máquina):
+
+| Run | Commit | `qualidade` | `e2e` | Resultado |
+|---|---|---|---|---|
+| #98 | `60f30b9` | 55 s | **10 min 13 s** | FAILURE |
+| #99 | `c5f8516` | 50 s | **7 min 39 s** | SUCCESS |
+| #100 | `d31b822` | 36 s | **9 min 12 s** | SUCCESS |
+
+**As duas metas fecham no CI real:** verde ≤10 min (7 min 39 s e 9 min 12 s) e vermelho ≤15 min
+(10 min 13 s, contra 90,1 min do run #97 sem as guardas). Na tela do job `e2e` do run #98 (vermelho),
+o step "Relatório dos testes de ponta a ponta" aparece como **verde** (`check-circle-fill`) enquanto o
+step do Playwright falhou: é a prova de que o `if: always()` publica o relatório no run vermelho, que
+antes sumia (`if: failure()` deixava o upload `skipped` em job cancelado por tempo).
+
+**Gate da `saas` verde pela primeira vez:** PR #8 com `qualidade` SUCCESS, `e2e` SUCCESS e
+`Cloudflare Pages` SUCCESS (preview), `mergeable` MERGEABLE e `mergeStateStatus` CLEAN. A proteção da
+`saas` segue intocada (`qualidade` + `e2e` obrigatórios, 0 aprovações, sem deleção, sem force push),
+lida pelo GraphQL. **Não fiz merge** (ação do dono, não pedida).
+
+**Continua aberto:** o **PR #7 (T-053)** segue aberto com `e2e` cancelado de 1 h 30 min (runs #96/#97, de
+antes do P1), e o conteúdo dele já está dentro do PR #8 (o atalho Empresa entrou em `60f30b9`): deve ser
+fechado para não sobrar PR vermelho no board. **Produção intacta:** `erp-galp-o.pages.dev` em HTTP 200
+servindo `assets/index-PACJEdUM.js`, `origin/saas` em `f00de32`, e o PR #8 só gerou preview no Pages.
+**Não verificado por API:** a listagem de artefatos (`actions/artifacts` 404 com este token); a prova do
+artefato vem da tela do job, e o arquivo em si não foi baixado.
+
 ## 10. Fontes
 
 - `README.md`, `DOCUMENTACAO_ERP.md`, `.github/workflows/testes.yml`, `dist/_redirects`/`public/_redirects`
@@ -295,3 +341,51 @@ falha do `servidor-local` se reproduz isolada, então a sobreposição não expl
 - MCP Cloudflare (leitura): `accounts_list`, `pages_list`, `pages_deployments_list`, `pages_domains_list`, `workers_legacy_scripts_list`
 - MCP Supabase (leitura): `list_migrations` (13/11 ~03:12 UTC)
 - `memoria/estado.json` (backlog T-028, T-034, T-035); `memoria/historico.md`
+
+---
+
+# Revisão 17/12/2026 ~00:55 BRT — verificação do ciclo fiscal (P3/P4) pós-merge do PR #10
+
+> Laudo completo em `memoria/devops-verificacao-2026-12.md`. Somente leitura: sem alterar infra, sem
+> cancelar job, sem commit/push, sem `npm`. Nenhum valor de segredo lido (só nomes, digests e flags).
+
+**1) Supabase `erp_jd` (`vaihnxmwuouztvdojnyv`, sa-east-1, ACTIVE_HEALTHY).**
+- Migrations: **31 na base = 31 no repo**, conjuntos idênticos, última `20261216180000_fiscal_emissor_credenciais`. **Sem drift.**
+- Edge Functions ACTIVE: `emissor-fiscal` (v5, `verify_jwt=true`), `webhook-notaas` (v1, público),
+  `cobranca-asaas` (v1, `verify_jwt=true`), `webhook-cobranca` (v1, público). Flags JWT como o desenho pede.
+- Secrets por nome: `NOTAAS_ORG_API_KEY_DEV` **presente**; `NOTAAS_WEBHOOK_SECRET_DEV`, `ASAAS_API_KEY`
+  e `ASAAS_WEBHOOK_TOKEN` **ausentes** (os outros 7 `SUPABASE_*` são de plataforma).
+- `pg_cron`/`pg_net` não instalados; 0 queries ativas; base com 16 MB. Faturamento/plano **não
+  verificável pela API (403)**.
+
+**2) CI do GitHub.**
+- PR #10 mergeado em 17/12 02:35:41 UTC (`5696fcc8`). Run pós-merge na `saas` (`49960603294`):
+  job `qualidade` **verde** (1m02s); job `e2e` **vermelho** (247 passaram / 1 falhou, 8m29s) em
+  `e2e/app/produtos.spec.ts:74` ("Conteúdo por embalagem inválido." não apareceu), falhou na 1ª tentativa
+  e no retry. O run do head do PR (`2304179b`, 02:17) passou 100% com a mesma árvore → provável
+  flakiness/ordem, mas o **gate da `saas` está vermelho** e a regra do projeto bloqueia push até fechar.
+- **O custo antigo acabou:** as "11 runs vermelhas ≥80 min ≈ 24,5 h desde 9/12" foram resolvidas pelo
+  pacote fast-fail (T-055 P1, mergeado em 12/12): run `49031801763` levou 9,1 min.Hoje: **0 runs
+  in_progress e 0 queued** → nada queimando minutos; **não há job para parar/cancelar**.
+- Repo é **público** → minutos de runner hospedado são grátis (custo R$ 0).
+
+**3) Cloudflare Pages.** Deploy de produção `df9150c1` do commit `5696fcc8` (push do merge), 5/5 etapas
+verdes em ~30 s. No bundle em produção (`assets/index-Bb3GF9Yf.js`): `Cadastro fiscal da loja` presente
+(UI fiscal **publicada**) e `Atendimento WhatsApp` com **0 ocorrências** (`WHATSAPP_ATIVO=false` mantido
+no ar). Env vars do Pages só com `NODE_VERSION`, `VITE_SUPABASE_ANON_KEY` (publishable), `VITE_SUPABASE_URL`
+e `VITE_TURNSTILE_SITE_KEY` — sem segredo. Atenção: o site público aponta para o **mesmo** projeto do
+ambiente de homologação, que tem a loja fixture "TESTE QA" (CNPJ 19131243000197) dentro.
+**P3/P4 não estão publicados** (código no working tree, sem commit); o que está no ar é o PR #10.
+
+**4) Custos.** GitHub Actions (repo público, sem cron, 0 jobs ativos), Cloudflare (0 Workers, 0 Queues,
+R2 não habilitado, 0 D1/KV), OpenBot (0 automações), Graphify (nada rodando): **custo externo ativo = R$ 0**.
+Plano do Supabase, plano NotaaS e Meta/WhatsApp continuam **não verificáveis** (API 403 / exigem login
+do dono).
+
+**Recomendações priorizadas.** P0: re-run do job `e2e` do run `49960603294` para fechar o gate da `saas`
+(se o spec falhar de novo, é regressão real do PR #10 e precisa de QA/Programador); nada de improvisar
+chave da NotaaS (a correção do 422 é do dono: token de organização `ntaas_org_...` ou projeto CNPJ PJ).
+P1: separar o projeto de produção do de homologação (#17), criar `NOTAAS_WEBHOOK_SECRET_DEV` + URL/eventos
+no painel da NotaaS e repetir a sonda esperando 401, conferir plano/backups do Supabase no painel.
+P2: sandbox do Asaas só quando o A5 entrar (#20), fechar o PR #7, cifrar o cofre em repouso antes da
+produção fiscal, e **nada a cancelar de runner**.

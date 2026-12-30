@@ -158,20 +158,8 @@ describe('vendas, caixas, sessões e divergências', () => {
     await expect(vendas.cancelarVenda('v1', 'motivo')).rejects.toThrow('Falha ao cancelar')
   })
 
-  it('salva o resultado da NFC-e com campos opcionais', async () => {
-    rpcHandler = (nome, params) => {
-      expect(nome).toBe('salvar_nfce')
-      expect(params).toEqual({ p_venda: 'v1', p_status: 'emitida', p_chave: 'c1', p_qrcode: 'q1', p_mensagem: 'ok' })
-      return { data: null, error: null }
-    }
-    await expect(vendas.salvarNFCe('v1', { status: 'emitida', chave: 'c1', qrcode: 'q1', mensagem: ' ok ' })).resolves.toBeUndefined()
-    rpcHandler = (_nome, params) => {
-      expect(params).toMatchObject({ p_chave: null, p_qrcode: null, p_mensagem: null })
-      return { data: null, error: null }
-    }
-    await vendas.salvarNFCe('v1', { status: 'erro', mensagem: '  ' })
-    rpcHandler = () => ({ data: null, error: { message: 'Falha' } })
-    await expect(vendas.salvarNFCe('v1', { status: 'erro' })).rejects.toThrow('Falha')
+  it('não expõe gravação de resultado fiscal no cliente (A-3: saiu o RPC salvar_nfce)', () => {
+    expect((vendas as Record<string, unknown>).salvarNFCe).toBeUndefined()
   })
 
   it('busca a venda para cancelamento e tolera venda ausente', async () => {

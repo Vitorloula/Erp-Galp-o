@@ -1,0 +1,14 @@
+{
+  "event": "nfce.cancelled",
+  "deliveryId": "delivery-fixture-003",
+  "timestamp": "2026-12-17T01:02:00.000Z",
+  "data": {
+    "invoiceId": "inv_fixture_0001",
+    "chaveAcesso": "35261219131243000197650010000000011000000010",
+    "cancelProt": "135260000000002",
+    "justificativa": "Cancelamento de teste em homologacao",
+    "cancelledAt": "2026-12-17T01:02:00.000Z",
+    "cStat": 135,
+    "xMotivo": "Evento registrado e vinculado a NF-e"
+  }
+}

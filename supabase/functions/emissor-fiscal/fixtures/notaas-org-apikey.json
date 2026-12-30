@@ -1,0 +1,9 @@
+{
+  "id": "key_fixture_001",
+  "name": "ERP Galpao - emissor-fiscal homologacao",
+  "key": "ntaas_chave_projeto_fixture_nao_real_0001",
+  "keyPrefix": "ntaas_chav",
+  "scopes": ["emit", "cancel", "query"],
+  "rateLimitPerMinute": 60,
+  "createdAt": "2026-12-17T00:00:00Z"
+}

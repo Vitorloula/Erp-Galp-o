@@ -1,0 +1,9 @@
+{
+  "id": "proj_fixture_001",
+  "name": "FIXTURE HOMOLOGACAO ERP GALPAO - NAO USAR EM PRODUCAO",
+  "cnpj": "19131243000197",
+  "razaoSocial": "FIXTURE HOMOLOGACAO ERP GALPAO NAO USAR EM PRODUCAO",
+  "ambiente": 2,
+  "regimeTributario": "3",
+  "active": true
+}

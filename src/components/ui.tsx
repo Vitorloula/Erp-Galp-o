@@ -339,6 +339,7 @@ export function Segmentado<T extends string>({
           key={o.valor}
           type="button"
           onClick={() => aoMudar(o.valor)}
+          aria-current={o.valor === valor ? 'true' : undefined}
           className={cx(
             'flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition',
             rolavel && 'whitespace-nowrap',

@@ -1,4 +1,6 @@
-import { writeFileSync } from 'node:fs'
+import { readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { VIDEO_CAMERA, VIDEO_SEM_CODIGO } from '../playwright.config'
 
 /** Código de barras da Atrazina 500 SC nos dados de demonstração. */
@@ -44,7 +46,33 @@ function gerarVideo(codigo: string | null, arquivo: string) {
   writeFileSync(arquivo, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F15:1 Ip A1:1 C420jpeg\n`), quadro, quadro]))
 }
 
+/**
+ * Bancos do servidor-local de execuções antigas: cada rodada cria um
+ * `galpao-e2e-banco-*` novo (sufixo único por execução) e nada os apagava —
+ * %TEMP% só cresce (129 diretórios / ~2,2 GB observados em 14/12). Mantém os
+ * das últimas 24 h, para nunca tocar uma execução em andamento; falha de
+ * remoção (arquivo travado no Windows) é ignorada e a próxima rodada retenta.
+ */
+function limparBancosAntigos() {
+  const UM_DIA_MS = 24 * 60 * 60 * 1000
+  let nomes: string[] = []
+  try {
+    nomes = readdirSync(tmpdir()).filter(nome => nome.startsWith('galpao-e2e-banco-'))
+  } catch {
+    return
+  }
+  for (const nome of nomes) {
+    const caminho = join(tmpdir(), nome)
+    try {
+      if (Date.now() - statSync(caminho).mtimeMs > UM_DIA_MS) rmSync(caminho, { recursive: true, force: true })
+    } catch {
+      /* em uso ou sem permissão: fica para a próxima rodada */
+    }
+  }
+}
+
 export default function preparar() {
+  limparBancosAntigos()
   gerarVideo(EAN_CAMERA, VIDEO_CAMERA)
   gerarVideo(null, VIDEO_SEM_CODIGO)
 }
