@@ -101,7 +101,7 @@ export function Movimentar() {
       />
 
       {ultimo && !produtoAtual && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-marca/25 bg-sucesso-fundo p-4 text-marca-escura">
           <CircleCheck className="mt-0.5 size-5 shrink-0 text-marca" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold">{ultimo.texto}</p>
@@ -139,16 +139,16 @@ function CartaoProduto({ produto, aoTrocar }: { produto: Produto; aoTrocar: () =
   return (
     <div className="cartao flex items-start gap-3 p-4">
       <div className="min-w-0 flex-1">
-        <p className="text-lg font-bold leading-snug text-slate-900">{produto.nome}</p>
-        <p className="text-xs text-slate-500">
+        <p className="text-lg font-bold leading-snug text-tinta">{produto.nome}</p>
+        <p className="text-xs text-texto-2">
           {produto.codigo_interno}
           {produto.codigos[0] && ` · ${exibirCodigo(produto.codigos[0].codigo)}`}
           {produto.conteudo_embalagem && ` · emb. ${produto.conteudo_embalagem} ${produto.unidade}`}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-600">
-            Saldo: <strong className="text-slate-900">{formatarQtd(r.saldo, produto.unidade)}</strong>
-            {emb && <span className="text-slate-500"> ({emb})</span>}
+          <span className="text-sm text-texto-2">
+            Saldo: <strong className="text-tinta">{formatarQtd(r.saldo, produto.unidade)}</strong>
+            {emb && <span className="text-texto-2"> ({emb})</span>}
           </span>
           <BadgeSituacao situacao={r.situacao} validade={r.proximaValidade} />
         </div>
@@ -270,7 +270,7 @@ function FormEntrada({ produto, extras, aoConcluir }: { produto: Produto; extras
       {controlaLote ? (
         <fieldset className="space-y-3">
           <legend className="rotulo mb-0">Lote e validade</legend>
-          <p className="text-xs text-slate-500">Reaproveite um lote já recebido ou crie um novo. A saída usa primeiro o que vence primeiro.</p>
+          <p className="text-xs text-texto-2">Reaproveite um lote já recebido ou crie um novo. A saída usa primeiro o que vence primeiro.</p>
 
           {existentes.length > 0 && (
             <div className="space-y-2">
@@ -282,7 +282,7 @@ function FormEntrada({ produto, extras, aoConcluir }: { produto: Produto; extras
                     key={l.lote_id}
                     className={cx(
                       'flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition',
-                      ativo ? 'border-ponto ring-2 ring-letreiro/60' : 'border-slate-200 hover:border-slate-300',
+                      ativo ? 'border-tinta ring-2 ring-sinal/60' : 'border-borda hover:border-borda-forte',
                       `linha-${sit}`,
                     )}
                   >
@@ -302,7 +302,7 @@ function FormEntrada({ produto, extras, aoConcluir }: { produto: Produto; extras
           )}
 
           {criandoNovo ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="rounded-xl border border-borda bg-chao p-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="rotulo" htmlFor="lote-novo">Número do lote</label>
@@ -324,17 +324,17 @@ function FormEntrada({ produto, extras, aoConcluir }: { produto: Produto; extras
           )}
 
           {criandoNovo && validade && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-texto-2">
               Validade: <strong>{formatarValidade(validade)}</strong> ({formatarData(validade)})
               {situacao && situacao !== 'ok' && <span className="ml-2"><BadgeSituacao situacao={situacao} validade={validade} /></span>}
             </p>
           )}
-          {criandoNovo && !validade && <p className="text-xs text-slate-500">Deixe a validade em branco apenas se o produto não tiver vencimento.</p>}
+          {criandoNovo && !validade && <p className="text-xs text-texto-2">Deixe a validade em branco apenas se o produto não tiver vencimento.</p>}
 
           {extras?.validade && <Nota>Lote e validade preenchidos automaticamente pelo código da embalagem.</Nota>}
         </fieldset>
       ) : (
-        <p className="text-xs text-slate-500">Este produto não controla lote/validade — a entrada será lançada sem lote.</p>
+        <p className="text-xs text-texto-2">Este produto não controla lote/validade — a entrada será lançada sem lote.</p>
       )}
 
       <CampoQuantidade produto={produto} aoMudar={setQuantidade} rotulo="Quantidade recebida" inicial={extras?.fator && extras.fator > 1 ? extras.fator : null} />
@@ -417,7 +417,7 @@ function FormSaida({ produto, extras, loteInicial, aoConcluir }: { produto: Prod
                 key={l.lote_id}
                 className={cx(
                   'flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition',
-                  ativo ? 'border-ponto ring-2 ring-letreiro/60' : 'border-slate-200 hover:border-slate-300',
+                  ativo ? 'border-tinta ring-2 ring-sinal/60' : 'border-borda hover:border-borda-forte',
                   `linha-${sit}`,
                 )}
               >
@@ -453,7 +453,7 @@ function FormSaida({ produto, extras, loteInicial, aoConcluir }: { produto: Prod
             Retirar tudo ({formatarQtd(lote.saldo, produto.unidade)})
           </button>
         )}
-        {excede && <p className="mt-1 text-sm font-medium text-red-700">Maior que o saldo do lote ({formatarQtd(lote!.saldo, produto.unidade)}).</p>}
+        {excede && <p className="mt-1 text-sm font-medium text-erro">Maior que o saldo do lote ({formatarQtd(lote!.saldo, produto.unidade)}).</p>}
       </div>
 
       <div>
@@ -517,7 +517,7 @@ function FormAjuste({ produto, loteInicial, aoConcluir }: { produto: Produto; lo
       </div>
       <CampoQuantidade produto={produto} aoMudar={setContado} rotulo="Saldo contado fisicamente" permitirZero />
       {lote && diferenca !== null && (
-        <div className={cx('rounded-xl border p-3 text-sm', diferenca === 0 ? 'border-slate-200 bg-slate-50' : 'border-violet-200 bg-violet-50 text-violet-900')}>
+        <div className={cx('rounded-xl border p-3 text-sm', diferenca === 0 ? 'border-borda bg-chao' : 'border-info/25 bg-info-fundo text-info')}>
           Sistema: <strong>{formatarQtd(lote.saldo, produto.unidade)}</strong> · Contado: <strong>{formatarQtd(contado!, produto.unidade)}</strong> · Ajuste:{' '}
           <strong>{diferenca === 0 ? 'nenhum' : formatarDelta(diferenca, produto.unidade)}</strong>
         </div>
@@ -593,11 +593,11 @@ function FormTransferencia({
         <legend className="rotulo">Lote disponível na loja de origem</legend>
         <div className="space-y-2">
           {disponiveis.map(l => (
-            <label key={l.lote_id} className={cx('flex cursor-pointer items-center gap-3 rounded-xl border p-3', loteId === l.lote_id ? 'border-ponto ring-2 ring-letreiro/50' : 'border-slate-200')}>
+            <label key={l.lote_id} className={cx('flex cursor-pointer items-center gap-3 rounded-xl border p-3', loteId === l.lote_id ? 'border-tinta ring-2 ring-sinal/50' : 'border-borda')}>
               <input type="radio" name="lote-transferencia" className="size-4 accent-ponto" checked={loteId === l.lote_id} onChange={() => setLoteId(l.lote_id)} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{l.lote ? `Lote ${l.lote}` : 'Sem lote'}</span>
-                <span className="block text-xs text-slate-500">Validade {formatarValidade(l.validade)}</span>
+                <span className="block text-xs text-texto-2">Validade {formatarValidade(l.validade)}</span>
               </span>
               <strong className="shrink-0 tabular-nums">{formatarQtd(l.saldo, produto.unidade)}</strong>
             </label>
@@ -607,7 +607,7 @@ function FormTransferencia({
       <div>
         <CampoQuantidade produto={produto} aoMudar={setQuantidade} rotulo="Quantidade a transferir" />
         {lote && quantidade !== null && quantidade > lote.saldo && (
-          <p className="mt-1 text-sm font-medium text-red-700">Maior que o saldo disponível ({formatarQtd(lote.saldo, produto.unidade)}).</p>
+          <p className="mt-1 text-sm font-medium text-erro">Maior que o saldo disponível ({formatarQtd(lote.saldo, produto.unidade)}).</p>
         )}
       </div>
       <div>

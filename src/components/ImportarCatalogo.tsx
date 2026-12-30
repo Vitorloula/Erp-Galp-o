@@ -115,8 +115,8 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
 
         {!resultado ? (
           <>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-              <p className="font-semibold text-slate-800">Como preparar a planilha</p>
+            <div className="rounded-xl border border-borda bg-chao p-3 text-sm text-texto-2">
+              <p className="font-semibold text-tinta">Como preparar a planilha</p>
               <p className="mt-1">
                 Use a primeira linha como cabeçalho. Obrigatório: <strong>nome</strong>. Para trazer saldo, preencha <strong>quantidade</strong> e,
                 se o produto controla lote, preencha também <strong>lote</strong> e <strong>validade</strong>.
@@ -137,7 +137,7 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
                   id="arquivo-importacao"
                   type="file"
                   accept=".csv,.tsv,.xlsx,text/csv"
-                  className="campo file:mr-3 file:rounded-lg file:border-0 file:bg-[#fff8dd] file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ponto"
+                  className="campo file:mr-3 file:rounded-lg file:border-0 file:bg-alerta-fundo file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-tinta"
                   onChange={e => escolher(e.target.files?.[0])}
                   disabled={lendo || importando}
                 />
@@ -147,7 +147,7 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
                   </button>
                 )}
               </div>
-              {lendo && <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500"><LoaderCircle className="size-3.5 animate-spin" /> Lendo arquivo...</p>}
+              {lendo && <p className="mt-1 flex items-center gap-1.5 text-xs text-texto-2"><LoaderCircle className="size-3.5 animate-spin" /> Lendo arquivo...</p>}
             </div>
 
             {leitura && (
@@ -157,14 +157,14 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
                   {leitura.erros.length ? `; ${leitura.erros.length} linha(s) com problema.` : '.'}
                 </Aviso>
                 {leitura.erros.length > 0 && (
-                  <ul className="max-h-32 list-disc space-y-1 overflow-auto rounded-xl bg-amber-50 p-3 pl-7 text-xs text-amber-900">
+                  <ul className="max-h-32 list-disc space-y-1 overflow-auto rounded-xl bg-alerta-fundo p-3 pl-7 text-xs text-alerta">
                     {leitura.erros.slice(0, 20).map((e, i) => <li key={i}>{e}</li>)}
                   </ul>
                 )}
                 {preview.length > 0 && (
-                  <div className="overflow-auto rounded-xl border border-slate-200">
+                  <div className="overflow-auto rounded-xl border border-borda">
                     <table className="w-full min-w-[620px] text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-500">
+                      <thead className="bg-chao text-texto-2">
                         <tr>
                           <th className="px-2 py-1.5">Linha</th>
                           <th className="px-2 py-1.5">Produto</th>
@@ -175,11 +175,11 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
                           <th className="px-2 py-1.5">Lote</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-borda">
                         {preview.map(l => (
                           <tr key={l.linha}>
-                            <td className="px-2 py-1.5 tabular-nums text-slate-400">{l.linha}</td>
-                            <td className="max-w-48 truncate px-2 py-1.5 font-medium text-slate-800">{l.nome}</td>
+                            <td className="px-2 py-1.5 tabular-nums text-texto-3">{l.linha}</td>
+                            <td className="max-w-48 truncate px-2 py-1.5 font-medium text-tinta">{l.nome}</td>
                             <td className="px-2 py-1.5">{l.unidade}</td>
                             <td className="px-2 py-1.5 text-right tabular-nums">{l.preco_venda === null ? '—' : l.preco_venda.toFixed(2).replace('.', ',')}</td>
                             <td className="px-2 py-1.5 text-right tabular-nums">{l.estoque_minimo === null ? '—' : formatarNumero(l.estoque_minimo)}</td>
@@ -190,7 +190,7 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
                       </tbody>
                     </table>
                     {leitura.linhas.length > preview.length && (
-                      <p className="border-t border-slate-100 bg-white px-2 py-1.5 text-xs text-slate-500">
+                      <p className="border-t border-borda bg-papel px-2 py-1.5 text-xs text-texto-2">
                         Mostrando {preview.length} de {leitura.linhas.length} linhas.
                       </p>
                     )}
@@ -208,7 +208,7 @@ export function ImportarCatalogo({ aberto, aoFechar }: Props) {
               {resultado.erros.length > 0 && <p className="mt-1">{resultado.erros.length} linha(s) não foram importadas.</p>}
             </Aviso>
             {resultado.erros.length > 0 && (
-              <ul className="max-h-52 list-disc space-y-1 overflow-auto rounded-xl bg-amber-50 p-3 pl-7 text-xs text-amber-900">
+              <ul className="max-h-52 list-disc space-y-1 overflow-auto rounded-xl bg-alerta-fundo p-3 pl-7 text-xs text-alerta">
                 {resultado.erros.map((e, i) => <li key={i}>Linha {e.linha}: {e.mensagem}</li>)}
               </ul>
             )}

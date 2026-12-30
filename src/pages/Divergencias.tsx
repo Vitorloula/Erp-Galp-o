@@ -73,22 +73,24 @@ export function Divergencias() {
         <Carregando />
       ) : lista!.length === 0 ? (
         <div className="cartao">
-          <Vazio icone={CircleCheck} titulo={aba === 'abertas' ? 'Nada para conferir' : 'Nenhuma divergência resolvida'} />
+          <Vazio icone={CircleCheck} titulo={aba === 'abertas' ? 'Nada para conferir' : 'Nenhuma divergência resolvida'}>
+            {aba === 'resolvidas' && <button type="button" className="btn btn-secundario" onClick={() => { setLista(null); setAba('abertas') }}>Ver abertas</button>}
+          </Vazio>
         </div>
       ) : (
-        <div className="cartao divide-y divide-slate-100 overflow-hidden">
+        <div className="cartao divide-y divide-borda overflow-hidden">
           {lista!.map(d => {
             const produto = d.produto_id ? produtoPorId.get(d.produto_id) : undefined
             return (
               <div key={d.id} data-divergencia={d.tipo} className="space-y-2 px-4 py-3 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-tinta">
                       {NOME_TIPO[d.tipo] ?? d.tipo}
-                      {produto && <span className="font-normal text-slate-600"> · {produto.nome}</span>}
+                      {produto && <span className="font-normal text-texto-2"> · {produto.nome}</span>}
                     </p>
-                    <p className="text-slate-600">{d.descricao}</p>
-                    <p className="text-xs text-slate-400">{formatarDataHora(d.criado_em)}</p>
+                    <p className="text-texto-2">{d.descricao}</p>
+                    <p className="text-xs text-texto-3">{formatarDataHora(d.criado_em)}</p>
                   </div>
                   {aba === 'abertas' && (
                     <div className="flex gap-2">
@@ -104,7 +106,7 @@ export function Divergencias() {
                   )}
                 </div>
                 {d.resolvida_em && (
-                  <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900">
+                  <p className="rounded-lg bg-sucesso-fundo px-3 py-2 text-marca-escura">
                     {d.resolucao} <span className="text-xs text-marca">— {d.resolvida_por_nome}, {formatarDataHora(d.resolvida_em)}</span>
                   </p>
                 )}
@@ -124,7 +126,7 @@ export function Divergencias() {
         }
       >
         <div className="space-y-2">
-          <p className="text-sm text-slate-600">{resolvendo?.descricao}</p>
+          <p className="text-sm text-texto-2">{resolvendo?.descricao}</p>
           <label className="rotulo" htmlFor="resolucao">O que foi feito *</label>
           <textarea id="resolucao" className="campo min-h-20" value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ex.: contagem feita, ajuste de estoque lançado" autoFocus />
         </div>

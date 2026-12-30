@@ -40,7 +40,7 @@ export function AdminPainel() {
   return (
     <div>
       <Cabecalho titulo="Visão geral da plataforma" subtitulo="Todas as empresas, status e saúde em um só lugar." acoes={<button className="btn btn-secundario" onClick={carregar} disabled={carregando}><RefreshCw className={carregando ? 'size-4 animate-spin' : 'size-4'} /> Atualizar</button>} />
-      {erro && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">{erro}</div>}
+      {erro && <div className="mb-4 rounded-xl border border-erro/25 bg-erro-fundo px-3.5 py-2.5 text-sm text-erro">{erro}</div>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Kpi titulo="Empresas cadastradas" valor={total} icone={Building2} detalhe="desde o início" />
         <Kpi titulo="Empresas ativas" valor={ativas} icone={Building2} tom="verde" detalhe="assinatura em dia" />
@@ -51,16 +51,16 @@ export function AdminPainel() {
       </div>
 
       <div className="mt-6 space-y-2">
-        <h2 className="text-sm font-semibold text-slate-700">Empresas</h2>
+        <h2 className="text-sm font-semibold text-texto">Empresas</h2>
         {!dados || dados.length === 0 ? (
           <Vazio icone={Building2} titulo="Nenhuma empresa cadastrada ainda." texto="As empresas aparecem aqui assim que forem criadas." />
         ) : (
-          <div className="cartao divide-y divide-slate-100 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {dados.map(d => (
               <div key={d.empresa_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-900">{d.nome}</p>
-                  <p className="text-xs text-slate-500">{d.segmento} · {d.estado} · erros 7d: {d.erros_7d}</p>
+                  <p className="font-semibold text-tinta">{d.nome}</p>
+                  <p className="text-xs text-texto-2">{d.segmento} · {d.estado} · erros 7d: {d.erros_7d}</p>
                 </div>
                 <Link to={`/admin/empresas/${d.empresa_id}`} className="btn btn-secundario px-3 py-1.5 text-xs">Ver detalhe</Link>
               </div>

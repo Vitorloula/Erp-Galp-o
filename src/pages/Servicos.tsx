@@ -12,17 +12,17 @@ import type { OS } from '../lib/tipos'
 const POR_PAGINA = 50
 
 const CHIP_STATUS: { chave: string; rotulo: string; ponto: string }[] = [
-  { chave: 'todos', rotulo: 'Todos', ponto: 'bg-slate-400' },
-  { chave: 'aberta', rotulo: 'Aberta', ponto: 'bg-slate-400' },
-  { chave: 'em_diagnostico', rotulo: 'Em diagnóstico', ponto: 'bg-sky-500' },
-  { chave: 'aguardando_aprovacao', rotulo: 'Aguardando aprovação', ponto: 'bg-amber-400' },
-  { chave: 'aprovada', rotulo: 'Aprovada', ponto: 'bg-amber-400' },
-  { chave: 'em_execucao', rotulo: 'Em execução', ponto: 'bg-sky-500' },
-  { chave: 'pronta', rotulo: 'Pronta', ponto: 'bg-emerald-500' },
-  { chave: 'entregue', rotulo: 'Entregue', ponto: 'bg-emerald-500' },
-  { chave: 'cancelada', rotulo: 'Cancelada', ponto: 'bg-slate-400' },
-  { chave: 'atrasadas', rotulo: 'Atrasadas', ponto: 'bg-red-500' },
-  { chave: 'sem_prazo', rotulo: 'Sem prazo', ponto: 'bg-slate-300' },
+  { chave: 'todos', rotulo: 'Todos', ponto: 'bg-borda-forte' },
+  { chave: 'aberta', rotulo: 'Aberta', ponto: 'bg-borda-forte' },
+  { chave: 'em_diagnostico', rotulo: 'Em diagnóstico', ponto: 'bg-info' },
+  { chave: 'aguardando_aprovacao', rotulo: 'Aguardando aprovação', ponto: 'bg-alerta' },
+  { chave: 'aprovada', rotulo: 'Aprovada', ponto: 'bg-alerta' },
+  { chave: 'em_execucao', rotulo: 'Em execução', ponto: 'bg-info' },
+  { chave: 'pronta', rotulo: 'Pronta', ponto: 'bg-marca' },
+  { chave: 'entregue', rotulo: 'Entregue', ponto: 'bg-marca' },
+  { chave: 'cancelada', rotulo: 'Cancelada', ponto: 'bg-borda-forte' },
+  { chave: 'atrasadas', rotulo: 'Atrasadas', ponto: 'bg-erro' },
+  { chave: 'sem_prazo', rotulo: 'Sem prazo', ponto: 'bg-borda-forte' },
 ]
 
 export function Servicos() {
@@ -104,7 +104,7 @@ export function Servicos() {
       />
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-3" />
         <input
           className="campo pl-9"
           placeholder="Buscar cliente, IMEI ou número da OS"
@@ -131,7 +131,7 @@ export function Servicos() {
               key={c.chave}
               type="button"
               aria-pressed={ativo}
-              className={cx('flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium', ativo ? 'border-ponto bg-ponto text-white' : 'border-borda-loja bg-white text-slate-700')}
+              className={cx('flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium', ativo ? 'border-tinta bg-tinta text-papel' : 'border-borda bg-papel text-texto')}
               onClick={() => setChip(c.chave)}
             >
               <span className={cx('size-2 rounded-full', c.ponto)} />
@@ -146,7 +146,7 @@ export function Servicos() {
       </div>
 
       {carregando ? (
-        <div className="cartao p-6 text-center text-slate-500">Carregando…</div>
+        <div className="cartao p-6 text-center text-texto-2">Carregando…</div>
       ) : filtradas.length === 0 ? (
         busca.trim() || chip !== 'todos' ? (
           <Vazio icone={Search} titulo="Nada encontrado" texto="Ajuste a busca ou os filtros." />
@@ -159,19 +159,19 @@ export function Servicos() {
             {paginadas.map(o => (
               <Link key={o.id} to={`/os/${o.id}`} className="cartao block px-4 py-4 transition hover:brightness-[.99]" data-os={numeroOS(o.numero).replace('OS ', '')} data-status={o.status}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold tabular-nums text-ponto">{numeroOS(o.numero)}</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{STATUS_OS[o.status]}</span>
-                  {ehAtrasada(o) && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">Atrasada</span>}
+                  <span className="font-semibold tabular-nums text-tinta">{numeroOS(o.numero)}</span>
+                  <span className="rounded-full bg-chao px-2 py-0.5 text-xs font-medium text-texto">{STATUS_OS[o.status]}</span>
+                  {ehAtrasada(o) && <span className="rounded-full bg-erro-fundo px-2 py-0.5 text-xs font-medium text-erro">Atrasada</span>}
                 </div>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="mt-1 text-sm text-texto">
                   {o.cliente_nome}
                   {o.cliente_telefone ? ` · ${o.cliente_telefone}` : ''}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-texto-2">
                   {o.aparelho_tipo ?? 'Aparelho'} · {o.aparelho_marca_modelo ?? ''}
                   {o.aparelho_serie_imei ? <span className="font-mono"> · IMEI {o.aparelho_serie_imei}</span> : ''}
                 </p>
-                <p className="mt-1 text-xs font-medium text-slate-600">
+                <p className="mt-1 text-xs font-medium text-texto-2">
                   {o.prazo_prometido ? `Prazo: ${formatarData(o.prazo_prometido)}` : 'Sem prazo'}
                 </p>
               </Link>

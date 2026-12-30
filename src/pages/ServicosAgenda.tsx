@@ -11,10 +11,10 @@ import type { OS } from '../lib/tipos'
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const COR_GRUPO: Record<GrupoAgenda, string> = {
-  orcamento: 'bg-amber-400',
-  em_andamento: 'bg-sky-500',
-  prontas: 'bg-emerald-500',
-  atrasadas: 'bg-red-500',
+  orcamento: 'bg-alerta',
+  em_andamento: 'bg-info',
+  prontas: 'bg-marca',
+  atrasadas: 'bg-erro',
 }
 
 function chaveMes(d: Date) {
@@ -99,7 +99,7 @@ export function ServicosAgenda() {
       />
 
       {/* Legenda */}
-      <ul className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
+      <ul className="flex flex-wrap gap-3 text-xs font-medium text-texto-2">
         {(['orcamento', 'em_andamento', 'prontas', 'atrasadas'] as const).map(g => (
           <li key={g} className="flex items-center gap-1.5">
             <span className={cx('size-2.5 rounded-full', COR_GRUPO[g])} />
@@ -111,18 +111,18 @@ export function ServicosAgenda() {
       {/* Cabeçalho do mês */}
       <div className="flex items-center justify-between">
         <button type="button" aria-label="Mês anterior" className="btn btn-fantasma p-2" onClick={anterior}><ChevronLeft className="size-5" /></button>
-        <h2 className="text-base font-semibold capitalize text-ponto">{nomeMes(cursor)}</h2>
+        <h2 className="text-base font-semibold capitalize text-tinta">{nomeMes(cursor)}</h2>
         <button type="button" aria-label="Mês próximo" className="btn btn-fantasma p-2" onClick={proximo}><ChevronRight className="size-5" /></button>
       </div>
 
       {/* Grid */}
       <div className="-mx-4 sm:mx-0">
-        <div className="grid grid-cols-7 gap-px bg-slate-200">
+        <div className="grid grid-cols-7 gap-px bg-borda">
           {DIAS_SEMANA.map(d => (
-            <div key={d} className="bg-white py-1 text-center text-[10px] font-semibold uppercase text-slate-500">{d}</div>
+            <div key={d} className="bg-papel py-1 text-center text-[10px] font-semibold uppercase text-texto-2">{d}</div>
           ))}
           {celulas.map((d, i) => {
-            if (!d) return <div key={`v-${i}`} className="bg-white" />
+            if (!d) return <div key={`v-${i}`} className="bg-papel" />
             const k = iso(d)
             const lista = porDia.get(k) ?? []
             const atrasado = lista.some(o => grupoDaAgenda(o, hojeISO) === 'atrasadas')
@@ -136,15 +136,15 @@ export function ServicosAgenda() {
                 role="gridcell"
                 aria-label={`${d.getDate()} de ${cursor.toLocaleDateString('pt-BR', { month: 'long' })}: ${lista.length} ordens${atrasado ? ', ' + lista.filter(o => grupoDaAgenda(o, hojeISO) === 'atrasadas').length + ' atrasada' : ''}`}
                 className={cx(
-                  'flex min-h-[44px] flex-col items-center justify-start bg-white p-1 text-xs',
-                  atrasado && 'bg-red-50 text-red-950',
-                  ehHoje && 'ring-2 ring-letreiro ring-inset',
-                  selecionado && 'bg-slate-100',
+                  'flex min-h-[44px] flex-col items-center justify-start bg-papel p-1 text-xs',
+                  atrasado && 'bg-erro-fundo text-erro',
+                  ehHoje && 'ring-2 ring-sinal ring-inset',
+                  selecionado && 'bg-chao',
                 )}
                 onClick={() => setDiaSel(d)}
               >
                 <span className="font-semibold">{d.getDate()}</span>
-                {lista.length > 0 && <span className="text-[10px] text-slate-500">{lista.length}</span>}
+                {lista.length > 0 && <span className="text-[10px] text-texto-2">{lista.length}</span>}
                 <span className="mt-0.5 flex gap-0.5">
                   {(['orcamento', 'em_andamento', 'prontas', 'atrasadas'] as const).map(g => gruposPresentes.has(g) ? <span key={g} className={cx('size-1.5 rounded-full', COR_GRUPO[g])} /> : null)}
                 </span>
@@ -156,18 +156,18 @@ export function ServicosAgenda() {
 
       {/* Painel do dia */}
       <section className="cartao p-4">
-        <h3 className="text-sm font-semibold text-ponto">{nomeDia(diaSel)}</h3>
+        <h3 className="text-sm font-semibold text-tinta">{nomeDia(diaSel)}</h3>
         {OSsDoDia.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">Nenhuma ordem com prazo neste dia.</p>
+          <p className="mt-2 text-sm text-texto-2">Nenhuma ordem com prazo neste dia.</p>
         ) : (
-          <div className="mt-2 divide-y divide-slate-100">
+          <div className="mt-2 divide-y divide-borda">
             {OSsDoDia.map(o => {
               const g = grupoDaAgenda(o, hojeISO) as GrupoAgenda
               return (
                 <Link key={o.id} to={`/os/${o.id}`} className="flex items-center gap-3 py-3">
                   <span className={cx('size-2.5 rounded-full', COR_GRUPO[g])} />
-                  <span className="flex-1 text-sm font-medium text-slate-800">{numeroOS(o.numero)} · {o.cliente_nome}</span>
-                  <span className="text-xs text-slate-500">{NOME_GRUPO_AGENDA[g]}</span>
+                  <span className="flex-1 text-sm font-medium text-tinta">{numeroOS(o.numero)} · {o.cliente_nome}</span>
+                  <span className="text-xs text-texto-2">{NOME_GRUPO_AGENDA[g]}</span>
                 </Link>
               )
             })}
@@ -178,22 +178,24 @@ export function ServicosAgenda() {
       {/* Sem prazo */}
       {semPrazo.length > 0 && (
         <section className="cartao p-4">
-          <h3 className="text-sm font-semibold text-ponto">Sem prazo ({semPrazo.length})</h3>
-          <div className="mt-2 divide-y divide-slate-100">
+          <h3 className="text-sm font-semibold text-tinta">Sem prazo ({semPrazo.length})</h3>
+          <div className="mt-2 divide-y divide-borda">
             {semPrazo.map(o => (
               <Link key={o.id} to={`/os/${o.id}`} className="flex items-center gap-3 py-3">
-                <span className="size-2.5 rounded-full bg-slate-300" />
-                <span className="flex-1 text-sm font-medium text-slate-800">{numeroOS(o.numero)} · {o.cliente_nome}</span>
+                <span className="size-2.5 rounded-full bg-borda-forte" />
+                <span className="flex-1 text-sm font-medium text-tinta">{numeroOS(o.numero)} · {o.cliente_nome}</span>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      {carregando && <div className="cartao p-6 text-center text-slate-500">Carregando…</div>}
+      {carregando && <div className="cartao p-6 text-center text-texto-2">Carregando…</div>}
 
       {!carregando && ordensDoMes.length === 0 && (
-        <Vazio icone={CalendarDays} titulo={`Nada previsto para ${cursor.toLocaleDateString('pt-BR', { month: 'long' })}`} texto="Troque de mês ou veja a lista de ordens." />
+        <Vazio icone={CalendarDays} titulo={`Nada previsto para ${cursor.toLocaleDateString('pt-BR', { month: 'long' })}`} texto="Troque de mês ou veja a lista de ordens.">
+          <Link to="/os" className="btn btn-secundario">Ver lista de ordens</Link>
+        </Vazio>
       )}
     </div>
   )

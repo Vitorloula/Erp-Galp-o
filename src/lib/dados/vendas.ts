@@ -245,6 +245,9 @@ export interface VendaFilaNFCe extends VendaPendenteNFCe {
   nfce_status: 'pendente' | 'erro'
   /** Mensagem do emissor, quando a última tentativa falhou. */
   nfce_erro: string | null
+  /** Chave/QR quando o servidor já os tiver gravado (a fila normalmente não os traz). */
+  nfce_chave?: string | null
+  nfce_qrcode?: string | null
 }
 
 /**
@@ -256,7 +259,7 @@ export function listarVendasFilaNFCe(empresaId: string, lojaId: string): Promise
     (de, ate) =>
       sb
         .from('vendas')
-        .select('id, caixa_id, numero, total, ocorrido_em, cliente_cpf, operador_nome, nfce_status, nfce_erro')
+        .select('id, caixa_id, numero, total, ocorrido_em, cliente_cpf, operador_nome, nfce_status, nfce_erro, nfce_chave, nfce_qrcode')
         .eq('empresa_id', empresaId)
         .eq('loja_id', lojaId)
         .eq('status', 'concluida')
@@ -274,6 +277,8 @@ export function listarVendasFilaNFCe(empresaId: string, lojaId: string): Promise
       operador_nome: (r.operador_nome as string | null) ?? null,
       nfce_status: r.nfce_status === 'erro' ? 'erro' : 'pendente',
       nfce_erro: (r.nfce_erro as string | null) ?? null,
+      nfce_chave: (r.nfce_chave as string | null) ?? null,
+      nfce_qrcode: (r.nfce_qrcode as string | null) ?? null,
     }),
   )
 }

@@ -267,7 +267,7 @@ export function Inventario() {
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-texto-3" />
           <input
             className="campo pl-10"
             placeholder="Buscar por nome, código, lote ou validade"
@@ -276,7 +276,7 @@ export function Inventario() {
             aria-label="Buscar no inventário"
           />
         </div>
-        <span className="whitespace-nowrap text-sm text-slate-500 tabular-nums">
+        <span className="whitespace-nowrap text-sm text-texto-2 tabular-nums">
           {contados} de {linhas.length} lote(s) contado(s)
         </span>
       </div>
@@ -297,7 +297,7 @@ export function Inventario() {
         </div>
       ) : (
         <>
-          <div className="cartao divide-y divide-slate-100 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {paginados.itens.map(l => {
               const novo = rascunho.novos[l.chave]
               const contado = numeroDigitado(rascunho.contagens[l.chave])
@@ -311,10 +311,10 @@ export function Inventario() {
                   data-lote={l.lote}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-900">{l.produto.nome}</p>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className="truncate font-semibold text-tinta">{l.produto.nome}</p>
+                    <p className="truncate text-xs text-texto-2">
                       {l.loteId ? (
-                        <>Lote <strong className="text-slate-700">{l.lote || 'sem número'}</strong>{l.validade ? ` · val. ${formatarValidade(l.validade)}` : ''}</>
+                        <>Lote <strong className="text-texto">{l.lote || 'sem número'}</strong>{l.validade ? ` · val. ${formatarValidade(l.validade)}` : ''}</>
                       ) : (
                         <>Sem lote cadastrado{l.produto.rastreio === 'lote' ? ' — informe o lote abaixo' : ''}</>
                       )}
@@ -345,7 +345,7 @@ export function Inventario() {
                   )}
 
                   <div className="flex items-center gap-2 sm:justify-end">
-                    <label className="text-xs font-medium text-slate-500" htmlFor={`contagem-${l.chave}`}>Contado</label>
+                    <label className="text-xs font-medium text-texto-2" htmlFor={`contagem-${l.chave}`}>Contado</label>
                     <input
                       id={`contagem-${l.chave}`}
                       className="campo w-28 py-1.5 text-right tabular-nums"
@@ -360,10 +360,10 @@ export function Inventario() {
 
                   {revisando && (
                     <div className="grid w-full grid-cols-2 gap-2 text-right text-xs sm:w-44">
-                      <span className="text-slate-500">Sistema</span>
-                      <span className="font-semibold tabular-nums text-slate-700">{formatarNumero(l.saldo)}</span>
-                      <span className="text-slate-500">Diferença</span>
-                      <span className={cx('font-bold tabular-nums', diferenca === null ? 'text-slate-400' : diferenca === 0 ? 'text-emerald-700' : 'text-amber-800')}>
+                      <span className="text-texto-2">Sistema</span>
+                      <span className="font-semibold tabular-nums text-texto">{formatarNumero(l.saldo)}</span>
+                      <span className="text-texto-2">Diferença</span>
+                      <span className={cx('font-bold tabular-nums', diferenca === null ? 'text-texto-3' : diferenca === 0 ? 'text-marca-escura' : 'text-alerta')}>
                         {diferenca === null ? 'não contado' : `${diferenca > 0 ? '+' : ''}${formatarNumero(diferenca)}`}
                       </span>
                     </div>
@@ -402,7 +402,7 @@ export function Inventario() {
         )}
       </div>
       {revisando && divergentes.length === 0 && contados > 0 && (
-        <p className="mt-2 text-right text-sm text-slate-500">Nenhuma diferença entre a contagem e o sistema.</p>
+        <p className="mt-2 text-right text-sm text-texto-2">Nenhuma diferença entre a contagem e o sistema.</p>
       )}
       {!pode.movimentar && <Aviso tom="erro">Seu acesso não permite lançar ajustes de inventário.</Aviso>}
     </div>

@@ -167,7 +167,7 @@ export function Historico() {
             )}
           </div>
           {temFiltro && (
-            <button type="button" onClick={limparFiltros} className="btn btn-fantasma ml-auto hidden shrink-0 px-3 py-2 text-sm text-slate-600 sm:inline-flex">
+            <button type="button" onClick={limparFiltros} className="btn btn-fantasma ml-auto hidden shrink-0 px-3 py-2 text-sm text-texto-2 sm:inline-flex">
               <X className="size-4" /> Limpar filtros
             </button>
           )}
@@ -186,7 +186,7 @@ export function Historico() {
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-texto-3" />
             <input
               className="campo pl-10"
               placeholder="Produto, lote, documento, usuário ou nº"
@@ -204,7 +204,7 @@ export function Historico() {
         </div>
       </div>
 
-      <div className="mb-4 flex items-start gap-2 rounded-xl bg-slate-200/60 px-3.5 py-2.5 text-xs text-slate-600">
+      <div className="mb-4 flex items-start gap-2 rounded-xl bg-chao px-3.5 py-2.5 text-xs text-texto-2">
         <Lock className="mt-0.5 size-3.5 shrink-0" />
         <span>
           O histórico é protegido: lançamentos não podem ser alterados nem excluídos. Para corrigir um erro, use <strong>Corrigir</strong> — o sistema

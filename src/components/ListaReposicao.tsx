@@ -72,7 +72,7 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
   return (
     <div className="cartao overflow-hidden">
       {/* Cabeçalho de colunas (computador/tablet) */}
-      <div className={cx('hidden border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid md:gap-3', selecionavel ? 'md:grid-cols-[auto_1fr_7rem_7rem_9rem]' : 'md:grid-cols-[1fr_7rem_7rem_9rem]')}>
+      <div className={cx('hidden border-b border-borda bg-chao px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-texto-2 md:grid md:gap-3', selecionavel ? 'md:grid-cols-[auto_1fr_7rem_7rem_9rem]' : 'md:grid-cols-[1fr_7rem_7rem_9rem]')}>
         {selecionavel && (
           <input
             ref={caixaTodos}
@@ -80,7 +80,7 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
             checked={todosMarcados}
             onChange={aoMarcarTodosToggle}
             disabled={!aoMarcarTodosToggle}
-            className="size-5 shrink-0 cursor-pointer rounded accent-ponto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ponto focus-visible:ring-offset-2"
+            className="size-5 shrink-0 cursor-pointer rounded accent-ponto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-offset-2"
             aria-label="Marcar todos os produtos da lista de compras"
           />
         )}
@@ -91,7 +91,7 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
           <span className="sr-only">Ações</span>
         </span>
       </div>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-borda">
         {itens.map(item => {
           const { produto, saldo, minimo, situacao, situacaoLote } = item
           const marcado = selecionados?.has(produto.id) ?? false
@@ -104,14 +104,14 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
               data-situacao={situacao}
               data-selecionado={selecionavel ? marcado : undefined}
               data-embalagens={embalagens ?? undefined}
-              className={cx('px-4 py-3 transition', `linha-${situacaoLote}`, marcado && 'bg-[#fff8dd]/60')}
+              className={cx('px-4 py-3 transition', `linha-${situacaoLote}`, marcado && 'bg-alerta-fundo/60')}
             >
               <div className={grade}>
                 {selecionavel && (
                   <input
                     type="checkbox"
                     id={`sel-${produto.id}`}
-                    className="size-5 shrink-0 cursor-pointer rounded accent-ponto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ponto focus-visible:ring-offset-2"
+                    className="size-5 shrink-0 cursor-pointer rounded accent-ponto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta focus-visible:ring-offset-2"
                     checked={marcado}
                     onChange={() => aoAlternar?.(produto.id)}
                     aria-label={`Incluir ${produto.nome} na lista de compras`}
@@ -120,16 +120,16 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
                 <div className="min-w-0">
                   {selecionavel ? (
                     <label htmlFor={`sel-${produto.id}`} className="block cursor-pointer">
-                      <p className="truncate font-semibold text-slate-900">{produto.nome}</p>
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="truncate font-semibold text-tinta">{produto.nome}</p>
+                      <p className="truncate text-xs text-texto-2">
                         {produto.codigo_interno}
                         {minimo !== null && ` · mín. ${formatarNumero(minimo)} ${produto.unidade}`}
                       </p>
                     </label>
                   ) : (
                     <>
-                      <p className="truncate font-semibold text-slate-900">{produto.nome}</p>
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="truncate font-semibold text-tinta">{produto.nome}</p>
+                      <p className="truncate text-xs text-texto-2">
                         {produto.codigo_interno}
                         {minimo !== null && ` · mín. ${formatarNumero(minimo)} ${produto.unidade}`}
                       </p>
@@ -137,13 +137,13 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
                   )}
                 </div>
                 <div className="flex items-baseline justify-between gap-2 md:block md:text-right">
-                  <span className="text-xs text-slate-500 md:hidden">Saldo</span>
-                  <span className="text-sm font-bold tabular-nums text-slate-900">
+                  <span className="text-xs text-texto-2 md:hidden">Saldo</span>
+                  <span className="text-sm font-bold tabular-nums text-tinta">
                     {formatarNumero(saldo)} {produto.unidade}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 md:flex-col md:items-end md:gap-1">
-                  <span className="text-xs text-slate-500 md:hidden">Cobertura</span>
+                  <span className="text-xs text-texto-2 md:hidden">Cobertura</span>
                   <Cobertura saldo={saldo} minimo={minimo} unidade={produto.unidade} />
                   <BadgeReposicao situacao={situacao} minimo={minimo} unidade={produto.unidade} />
                 </div>
@@ -162,7 +162,7 @@ export function ListaReposicao({ itens, aoEditar, vazio, selecionados, aoAlterna
                 </div>
               </div>
               {item.sugestaoCompra > 0 && (
-                <p className={cx('mt-1 text-xs text-amber-800', selecionavel && 'mt-2 pl-7 md:pl-8')}>
+                <p className={cx('mt-1 text-xs text-alerta', selecionavel && 'mt-2 pl-7 md:pl-8')}>
                   Comprar{' '}
                   <strong className="tabular-nums">
                     {formatarNumero(item.sugestaoCompra)} {produto.unidade}

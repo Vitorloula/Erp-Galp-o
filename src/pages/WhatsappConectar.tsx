@@ -145,22 +145,22 @@ export function WhatsappConectar() {
         <>
           {/* Embedded Signup (produção) */}
           <div className="cartao p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-800">Conectar com Embedded Signup (recomendado)</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-sm font-semibold text-tinta">Conectar com Embedded Signup (recomendado)</h2>
+            <p className="text-xs text-texto-2">
               O lojista autoriza o ERP a usar o próprio número do WhatsApp Business. Requer aprovação do app na Meta.
             </p>
             <button type="button" className="btn btn-primario" onClick={abrirEmbeddedSignup} disabled={!CONFIG_ID || ocupado}>
               <MessageCircle className="size-4" /> Conectar número existente
             </button>
             {!CONFIG_ID && (
-              <p className="text-xs text-amber-700">Configure VITE_META_EMBEDDED_SIGNUP_CONFIG_ID para habilitar.</p>
+              <p className="text-xs text-alerta">Configure VITE_META_EMBEDDED_SIGNUP_CONFIG_ID para habilitar.</p>
             )}
           </div>
 
           {/* Conexão manual (número de teste / API dedicada) */}
           <form onSubmit={conectarManual} className="cartao p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-800">Conexão manual (número de teste ou API dedicada)</h2>
-            <p className="text-xs text-slate-500">Use para o número de teste da Meta ou um número dedicado à API.</p>
+            <h2 className="text-sm font-semibold text-tinta">Conexão manual (número de teste ou API dedicada)</h2>
+            <p className="text-xs text-texto-2">Use para o número de teste da Meta ou um número dedicado à API.</p>
             <div>
               <label className="rotulo" htmlFor="wa-phone-id">phone_number_id (Meta)</label>
               <input id="wa-phone-id" className="campo" value={phoneId} onChange={e => setPhoneId(e.target.value)} placeholder="Ex.: 1234567890" />
@@ -201,10 +201,10 @@ export function WhatsappConectar() {
           <div className="cartao p-5 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-slate-900">Canal conectado</p>
-                <p className="text-xs text-slate-500">phone_number_id: {canal.phone_number_id ?? '—'} · modo: {canal.modo}</p>
+                <p className="text-sm font-semibold text-tinta">Canal conectado</p>
+                <p className="text-xs text-texto-2">phone_number_id: {canal.phone_number_id ?? '—'} · modo: {canal.modo}</p>
               </div>
-              <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset', canal.status === 'conectado' ? 'bg-emerald-100 text-emerald-800 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>
+              <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset', canal.status === 'conectado' ? 'bg-sucesso-fundo text-marca-escura ring-marca/25' : 'bg-chao text-texto-2 ring-borda')}>
                 {canal.status}
               </span>
             </div>
@@ -212,16 +212,16 @@ export function WhatsappConectar() {
               <button type="button" className="btn btn-secundario btn-pequeno" onClick={alternarStatus} disabled={ocupado}>
                 <Power className="size-3.5" /> {canal.status === 'conectado' ? 'Desativar bot' : 'Ativar bot'}
               </button>
-              <button type="button" className="btn btn-fantasma btn-pequeno text-red-700" onClick={desconectar} disabled={ocupado}>
+              <button type="button" className="btn btn-fantasma btn-pequeno text-erro" onClick={desconectar} disabled={ocupado}>
                 <Trash2 className="size-3.5" /> Desconectar
               </button>
             </div>
-            <p className="text-xs text-slate-500">Desativado, o bot não responde; as conversas continuam sendo registradas.</p>
+            <p className="text-xs text-texto-2">Desativado, o bot não responde; as conversas continuam sendo registradas.</p>
           </div>
 
           {/* Política */}
           <div className="cartao p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-800">Política da loja (o que o bot responde)</h2>
+            <h2 className="text-sm font-semibold text-tinta">Política da loja (o que o bot responde)</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="rotulo" htmlFor="p-horario">Horário de funcionamento</label>
@@ -247,11 +247,11 @@ export function WhatsappConectar() {
 
           {/* Escopo do piloto */}
           <div className="cartao p-5 space-y-2">
-            <h2 className="text-sm font-semibold text-slate-800">Escopo do piloto</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-sm font-semibold text-tinta">Escopo do piloto</h2>
+            <p className="text-xs text-texto-2">
               Limita o que o bot responde. Comece com poucas intenções e amplie conforme a qualidade.
             </p>
-            <p className="text-xs text-slate-400">Configuração avançada (escopo_piloto) será editável em breve.</p>
+            <p className="text-xs text-texto-3">Configuração avançada (escopo_piloto) será editável em breve.</p>
           </div>
         </>
       )}

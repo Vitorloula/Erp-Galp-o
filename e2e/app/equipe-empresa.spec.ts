@@ -113,7 +113,7 @@ test.describe('Empresa e lojas', () => {
     await page.getByLabel('Nome da empresa *').fill('Empresa Nova')
     await page.getByText('Mercadinho / conveniência').click()
     await page.getByRole('button', { name: /Criar empresa/ }).click()
-    await expect(toast(page, 'Empresa Empresa Nova criada. Bom trabalho!')).toBeVisible()
+    await expect(toast(page, 'Empresa Empresa Nova criada.')).toBeVisible()
     // D1 (T-055): "Produtos com saldo" é banner estático — valor lido por texto.
     // O getByText(/de \d+ cadastrados/) resolvia só o <span> interno ("de N cadastrados"),
     // sem o número; lê o parágrafo inteiro. "0 de 1": o seed_segmento (migration do PDV)

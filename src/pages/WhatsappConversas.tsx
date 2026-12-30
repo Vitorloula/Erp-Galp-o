@@ -117,20 +117,20 @@ export function WhatsappConversas() {
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
           {/* Lista */}
-          <div className="cartao divide-y divide-slate-100 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {conversas.map(c => (
               <button
                 key={c.id}
                 onClick={() => setSelecionada(c.id)}
-                className={cx('flex w-full items-start gap-3 px-4 py-3 text-left transition', selecionada === c.id ? 'bg-slate-100' : 'hover:bg-slate-50')}
+                className={cx('flex w-full items-start gap-3 px-4 py-3 text-left transition', selecionada === c.id ? 'bg-chao' : 'hover:bg-chao')}
               >
-                <span className={cx('mt-1 grid size-2.5 shrink-0 rounded-full', c.estado === 'bot' ? 'bg-emerald-500' : c.estado === 'humano' ? 'bg-amber-500' : 'bg-slate-300')} />
+                <span className={cx('mt-1 grid size-2.5 shrink-0 rounded-full', c.estado === 'bot' ? 'bg-marca' : c.estado === 'humano' ? 'bg-alerta' : 'bg-borda-forte')} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-slate-900 truncate">{c.nome_perfil || c.telefone}</span>
-                  <span className="block text-xs text-slate-500 truncate">{c.preview ?? '—'}</span>
-                  <span className="block text-[11px] text-slate-400 mt-0.5">{formatarDataHora(c.atualizado_em)}</span>
+                  <span className="block text-sm font-semibold text-tinta truncate">{c.nome_perfil || c.telefone}</span>
+                  <span className="block text-xs text-texto-2 truncate">{c.preview ?? '—'}</span>
+                  <span className="block text-[11px] text-texto-3 mt-0.5">{formatarDataHora(c.atualizado_em)}</span>
                 </span>
-                <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset', c.estado === 'bot' ? 'bg-emerald-100 text-emerald-800 ring-emerald-200' : c.estado === 'humano' ? 'bg-amber-100 text-amber-800 ring-amber-200' : 'bg-slate-100 text-slate-600 ring-slate-200')}>
+                <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset', c.estado === 'bot' ? 'bg-sucesso-fundo text-marca-escura ring-marca/25' : c.estado === 'humano' ? 'bg-alerta-fundo text-alerta ring-alerta/25' : 'bg-chao text-texto-2 ring-borda')}>
                   {c.estado === 'bot' ? 'Bot' : c.estado === 'humano' ? 'Humano' : 'Encerrada'}
                 </span>
               </button>
@@ -140,13 +140,13 @@ export function WhatsappConversas() {
           {/* Transcript */}
           <div className="cartao flex flex-col min-h-[400px]">
             {!convAtual ? (
-              <div className="flex-1 grid place-items-center text-slate-400 text-sm">Selecione uma conversa.</div>
+              <div className="flex-1 grid place-items-center text-texto-3 text-sm">Selecione uma conversa.</div>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                <div className="flex items-center justify-between gap-3 border-b border-borda px-4 py-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{convAtual.nome_perfil || convAtual.telefone}</p>
-                    <p className="text-xs text-slate-500">{convAtual.telefone}</p>
+                    <p className="text-sm font-semibold text-tinta truncate">{convAtual.nome_perfil || convAtual.telefone}</p>
+                    <p className="text-xs text-texto-2">{convAtual.telefone}</p>
                   </div>
                   <div className="flex gap-2">
                     {convAtual.estado === 'bot' ? (
@@ -165,13 +165,13 @@ export function WhatsappConversas() {
                   {mensagens === null ? (
                     <Carregando texto="Carregando mensagens..." />
                   ) : mensagens.length === 0 ? (
-                    <p className="text-center text-sm text-slate-400">Sem mensagens.</p>
+                    <p className="text-center text-sm text-texto-3">Sem mensagens.</p>
                   ) : (
                     mensagens.map(m => (
                       <div key={m.id} className={cx('flex', m.direcao === 'out' ? 'justify-end' : 'justify-start')}>
-                        <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap', m.direcao === 'out' ? 'bg-marca text-white' : 'bg-slate-100 text-slate-900')}>
+                        <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap', m.direcao === 'out' ? 'bg-marca text-papel' : 'bg-chao text-tinta')}>
                           {m.texto ?? (m.tipo !== 'text' ? `[${m.tipo}]` : '')}
-                          <span className={cx('mt-1 block text-[10px] opacity-70', m.direcao === 'out' ? 'text-white' : 'text-slate-500')}>{formatarDataHora(m.criado_em)}</span>
+                          <span className={cx('mt-1 block text-[10px] opacity-70', m.direcao === 'out' ? 'text-papel' : 'text-texto-2')}>{formatarDataHora(m.criado_em)}</span>
                         </div>
                       </div>
                     ))
@@ -179,21 +179,21 @@ export function WhatsappConversas() {
                 </div>
 
                 {pedidos.length > 0 && (
-                  <div className="border-t border-slate-100 p-4 space-y-2">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Pedidos aguardando confirmação</p>
+                  <div className="border-t border-borda p-4 space-y-2">
+                    <p className="text-xs font-semibold text-texto-2 uppercase tracking-wide">Pedidos aguardando confirmação</p>
                     {pedidos.map(p => (
-                      <div key={p.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                      <div key={p.id} className="rounded-xl border border-borda p-3 text-sm">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">Pedido #{p.numero}</span>
-                          <span className="text-xs text-slate-500">{p.contato_telefone}</span>
+                          <span className="font-semibold text-tinta">Pedido #{p.numero}</span>
+                          <span className="text-xs text-texto-2">{p.contato_telefone}</span>
                         </div>
-                        <ul className="mt-1 text-xs text-slate-600">
+                        <ul className="mt-1 text-xs text-texto-2">
                           {p.itens.map((it, i) => (
                             <li key={i}>{it.qtd}× {it.nome} — {formatarReais(it.subtotal_centavos / 100)}</li>
                           ))}
                         </ul>
                         <div className="mt-2 flex items-center justify-between">
-                          <span className="font-bold text-slate-900">{formatarReais(p.total_centavos / 100)}</span>
+                          <span className="font-bold text-tinta">{formatarReais(p.total_centavos / 100)}</span>
                           <div className="flex gap-2">
                             <button type="button" className="btn btn-primario btn-pequeno" onClick={() => confirmarPedido(p.id)} disabled={ocupado}>Confirmar</button>
                             <button type="button" className="btn btn-fantasma btn-pequeno" onClick={() => cancelarPedido(p.id)} disabled={ocupado}>Cancelar</button>

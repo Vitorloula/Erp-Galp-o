@@ -224,6 +224,30 @@ describe('FilaNFCe', () => {
     expect(screen.getByText('Falha da SEFAZ')).toBeTruthy()
   })
 
+  it('reemitir pendente (202) avisa que aguarda confirmação e mantém a nota na fila', async () => {
+    h.vendas.listarVendasFilaNFCe.mockResolvedValue([vendaFila()])
+    h.emitir.mockResolvedValue({ status: 'pendente', mensagem: 'Nota enviada ao emissor. Aguardando confirmação da SEFAZ.' })
+    render(<FilaNFCe empresaId="e1" lojaId="l1" caixas={caixas} podeGerenciar emissorConfigurado />)
+    await screen.findByText('Nota pendente')
+    fireEvent.click(screen.getByRole('button', { name: 'Reemitir NFC-e da venda 01-000001' }))
+    await waitFor(() => expect(h.toast.sucesso).toHaveBeenCalledWith('Nota da venda 01-000001 enviada ao emissor.'))
+    expect(screen.getByText('Nota enviada ao emissor. Aguardando confirmação da SEFAZ.')).toBeTruthy()
+    expect(screen.getByText('Nota pendente')).toBeTruthy()
+    expect(h.dados.recarregar).toHaveBeenCalled()
+    expect(h.toast.erro).not.toHaveBeenCalled()
+  })
+
+  it('mostra chave e QR no detalhe da fila quando o servidor já os gravou', async () => {
+    h.vendas.listarVendasFilaNFCe.mockResolvedValue([
+      vendaFila({ nfce_chave: '35261212345678000199650010000001231000001234', nfce_qrcode: 'https://sefaz.example/qr' }),
+    ])
+    render(<FilaNFCe empresaId="e1" lojaId="l1" caixas={caixas} podeGerenciar emissorConfigurado />)
+    await screen.findByText('Nota pendente')
+    fireEvent.click(screen.getByRole('button', { name: 'Ver venda 01-000001 na fila da NFC-e' }))
+    expect(await screen.findByText(/Chave: 35261212345678000199650010000001231000001234/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Consultar nota (QR Code)' }).getAttribute('href')).toBe('https://sefaz.example/qr')
+  })
+
   it('mostra erro de exceção ao reemitir e abre o detalhe do erro', async () => {
     h.vendas.listarVendasFilaNFCe.mockResolvedValue([vendaFila({ nfce_erro: 'Erro anterior' })])
     h.emitir.mockRejectedValue(new Error('Rede caiu'))
@@ -385,7 +409,7 @@ describe('Layout', () => {
     cleanup()
     render(<Marca claro titulo="Sistema" subtitulo="loja" />)
     expect(screen.getByText('Sistema')).toBeTruthy()
-    expect(document.querySelector('.text-white')).toBeTruthy()
+    expect(document.querySelector('.marca-clara')).toBeTruthy()
   })
 })
 

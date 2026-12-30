@@ -14,7 +14,7 @@ interface Props {
 export function Paginacao({ pagina, totalPaginas, primeiro, ultimo, total, rotulo, aoMudar }: Props) {
   if (totalPaginas <= 1) return null
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-slate-600" aria-label={`Paginação de ${rotulo}`}>
+    <nav className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-texto-2" aria-label={`Paginação de ${rotulo}`}>
       <span className="tabular-nums">
         {primeiro}–{ultimo} de {total} {rotulo}
       </span>

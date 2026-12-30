@@ -174,8 +174,8 @@ export function ServicosRecebimento() {
       <div className="mx-auto max-w-2xl space-y-5">
         <Cabecalho titulo="Aparelho recebido" subtitulo={`${numeroOS(comprovante.numero)} · ${comprovante.dados.cliente_nome}`} />
         <section className="cartao space-y-3 p-4">
-          <p className="text-sm font-medium text-emerald-700">{numeroOS(comprovante.numero)} aberta. O comprovante está pronto para impressão.</p>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm font-medium text-marca-escura">{numeroOS(comprovante.numero)} aberta. O comprovante está pronto para impressão.</p>
+          <p className="text-sm text-texto-2">
             A senha do aparelho não aparece no comprovante. Se a impressora não abriu, use “Imprimir novamente”.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -205,12 +205,12 @@ export function ServicosRecebimento() {
 
       <Passos passos={ETAPAS} atual={etapa} aoVoltar={irPara} />
 
-      {erro && <div className="cartao border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro}</div>}
+      {erro && <div className="cartao border-erro/25 bg-erro-fundo p-3 text-sm text-erro">{erro}</div>}
 
       <form onSubmit={enviar} className="space-y-4">
         {etapa === 'cliente' && (
           <section className="cartao space-y-3 p-4">
-            <h2 className="text-sm font-semibold text-ponto">Cliente</h2>
+            <h2 className="text-sm font-semibold text-tinta">Cliente</h2>
             <div>
               <label className="rotulo" htmlFor="cliente-nome">Nome do cliente *</label>
               <input id="cliente-nome" className="campo" autoFocus value={dados.cliente_nome} onChange={e => set('cliente_nome', e.target.value)} placeholder="Ex.: Maria Souza" />
@@ -230,7 +230,7 @@ export function ServicosRecebimento() {
 
         {etapa === 'aparelho' && (
           <section className="cartao space-y-3 p-4">
-            <h2 className="text-sm font-semibold text-ponto">Aparelho</h2>
+            <h2 className="text-sm font-semibold text-tinta">Aparelho</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="rotulo" htmlFor="aparelho-tipo">Tipo de aparelho *</label>
@@ -253,7 +253,7 @@ export function ServicosRecebimento() {
             <div>
               <label className="rotulo" htmlFor="aparelho-senha">Senha de desbloqueio (opcional)</label>
               <input id="aparelho-senha" className="campo" value={dados.aparelho_senha} onChange={e => set('aparelho_senha', e.target.value)} />
-              <p className="mt-1 text-xs text-amber-700">
+              <p className="mt-1 text-xs text-alerta">
                 A senha é um dado sensível: fica gravada na ordem de serviço para uso interno da loja e não aparece no comprovante impresso.
               </p>
             </div>
@@ -262,7 +262,7 @@ export function ServicosRecebimento() {
 
         {etapa === 'problema' && (
           <section className="cartao space-y-3 p-4">
-            <h2 className="text-sm font-semibold text-ponto">Estado e problema</h2>
+            <h2 className="text-sm font-semibold text-tinta">Estado e problema</h2>
             <div>
               <label className="rotulo" htmlFor="aparelho-acessorios">Acessórios entregues</label>
               <input id="aparelho-acessorios" className="campo" value={dados.aparelho_acessorios} onChange={e => set('aparelho_acessorios', e.target.value)} placeholder="Ex.: carregador, capa, cartão de memória" />
@@ -279,7 +279,7 @@ export function ServicosRecebimento() {
               <div>
                 <label className="rotulo" htmlFor="prazo">Prazo prometido</label>
                 <input id="prazo" type="date" className="campo" value={dados.prazo_prometido ?? ''} onChange={e => set('prazo_prometido', e.target.value || null)} />
-                <p className="mt-1 text-xs text-slate-500">Data prometida ao cliente. Aparece na agenda.</p>
+                <p className="mt-1 text-xs text-texto-2">Data prometida ao cliente. Aparece na agenda.</p>
               </div>
               <div>
                 <label className="rotulo" htmlFor="tecnico">Técnico responsável</label>

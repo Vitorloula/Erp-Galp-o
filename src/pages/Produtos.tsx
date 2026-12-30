@@ -72,14 +72,14 @@ export function Produtos() {
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-texto-3" />
           <input className="campo pl-10" placeholder="Buscar por nome, código ou fabricante" value={termo} onChange={e => setTermo(e.target.value)} aria-label="Buscar" />
         </div>
         <select className="campo sm:w-52" value={categoria} onChange={e => setCategoria(e.target.value)} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
-        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-600">
+        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-texto-2">
           <input type="checkbox" className="size-4 accent-ponto" checked={inativos} onChange={e => setInativos(e.target.checked)} />
           Mostrar inativos
         </label>
@@ -93,27 +93,27 @@ export function Produtos() {
         </div>
       ) : (
         <>
-          <div className="cartao divide-y divide-slate-100 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {paginados.itens.map(({ p, r }) => (
-            <Link key={p.id} to={`/produtos/${p.id}`} className={cx('flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50', !p.ativo && 'opacity-55')}>
+            <Link key={p.id} to={`/produtos/${p.id}`} className={cx('flex items-center gap-3 px-4 py-3 transition hover:bg-chao', !p.ativo && 'opacity-55')}>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-slate-900">
-                  {p.nome} {!p.ativo && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-600">inativo</span>}
+                <p className="truncate font-semibold text-tinta">
+                  {p.nome} {!p.ativo && <span className="ml-1 rounded bg-borda px-1.5 py-0.5 text-xs font-medium text-texto-2">inativo</span>}
                 </p>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate text-xs text-texto-2">
                   {p.codigo_interno} · {nomeCategoria(p.categoria_id)}
                   {p.codigos.length ? ` · ${exibirCodigo(p.codigos[0].codigo)}${p.codigos.length > 1 ? ` +${p.codigos.length - 1}` : ''}` : ' · sem código de barras'}
                 </p>
               </div>
-              <div className="hidden text-right text-xs text-slate-500 sm:block">
-                {p.preco_venda !== null && <p className="font-semibold text-slate-700">{formatarMoeda(p.preco_venda)}</p>}
-                {r.proximaValidade && <>próx. val. <strong className="text-slate-700">{formatarValidade(r.proximaValidade)}</strong></>}
+              <div className="hidden text-right text-xs text-texto-2 sm:block">
+                {p.preco_venda !== null && <p className="font-semibold text-texto">{formatarMoeda(p.preco_venda)}</p>}
+                {r.proximaValidade && <>próx. val. <strong className="text-texto">{formatarValidade(r.proximaValidade)}</strong></>}
               </div>
               <div className="w-28 text-right">
-                <p className="text-sm font-bold tabular-nums text-slate-900">{formatarNumero(r.saldo)} {p.unidade}</p>
+                <p className="text-sm font-bold tabular-nums text-tinta">{formatarNumero(r.saldo)} {p.unidade}</p>
                 {r.situacao !== 'ok' && <BadgeSituacao situacao={r.situacao} validade={r.proximaValidade} curto />}
               </div>
-              <ChevronRight className="size-4.5 shrink-0 text-slate-300" />
+              <ChevronRight className="size-4.5 shrink-0 text-texto-3" />
             </Link>
           ))}
         </div>
@@ -184,7 +184,7 @@ function GerenciarCategorias({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
           <input className="campo" value={nova} onChange={e => setNova(e.target.value)} placeholder="Nova categoria" aria-label="Nova categoria" />
           <button className="btn btn-primario shrink-0" disabled={!nova.trim()}><Plus className="size-4.5" /> Criar</button>
         </form>
-        <ul className="cartao divide-y divide-slate-100 overflow-hidden">
+        <ul className="cartao divide-y divide-borda overflow-hidden">
           {categorias.map(c => (
             <li key={c.id} className="flex items-center gap-2 px-3 py-2">
               {editando?.id === c.id ? (
@@ -201,7 +201,7 @@ function GerenciarCategorias({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
                 </form>
               ) : excluindo === c.id ? (
                 <div className="flex flex-1 items-center justify-between gap-2 text-sm">
-                  <span className="truncate font-medium text-red-800">Excluir {c.nome}?</span>
+                  <span className="truncate font-medium text-erro">Excluir {c.nome}?</span>
                   <div className="flex shrink-0 gap-1.5">
                     <button type="button" className="btn btn-secundario px-2.5 py-1 text-xs" onClick={() => setExcluindo(null)}>
                       Não
@@ -220,13 +220,13 @@ function GerenciarCategorias({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
                 </div>
               ) : (
                 <>
-                  <span className="flex-1 text-sm font-medium text-slate-800">{c.nome}</span>
-                  <span className="text-xs text-slate-400">{emUso(c.id)} produto(s)</span>
+                  <span className="flex-1 text-sm font-medium text-tinta">{c.nome}</span>
+                  <span className="text-xs text-texto-3">{emUso(c.id)} produto(s)</span>
                   <button className="btn btn-fantasma p-1.5" onClick={() => { setExcluindo(null); setEditando(c); setNome(c.nome) }} aria-label={`Renomear ${c.nome}`}>
                     <Pencil className="size-4" />
                   </button>
                   <button
-                    className="btn btn-fantasma p-1.5 text-red-700"
+                    className="btn btn-fantasma p-1.5 text-erro"
                     onClick={() => { setEditando(null); setExcluindo(c.id) }}
                     aria-label={`Excluir ${c.nome}`}
                   >

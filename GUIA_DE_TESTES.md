@@ -278,6 +278,68 @@ asserção afrouxada; etapa Fiscal opcional sem classificação. Emissão real s
 existindo no app (stub desligado, D-9) e bloqueada no servidor. **Gate mecânico: aprovado.**
 Laudo: `memoria/laudo-qa-t061-expor-fluxo-fiscal.md`.
 
+Implementação do **T-062 (wire UI → Edge Function `emissor-fiscal`: emissão em homologação pelo
+app)** em 30/12 (working tree, sem commit/push, gates do Programador; QA reexecuta do zero):
+`src/lib/nfce.ts` — `criarEmissorNFCe()` real: `configurado` = Supabase configurado + sessão
+salva em `galpao-sessao` (chave exportada em `src/lib/dados/cliente.ts`; mantém D-9, botão
+global só com emissor configurado); `emitir()`/`cancelar()` chamam `sb.functions.invoke('emissor-fiscal')`
+com o JWT da sessão (timeout 30 s); o cliente envia só `{acao:'emitir', origem:'venda', origem_id}`
+(o servidor monta o payload pelo snapshot do banco e grava o resultado; nenhum segredo no
+cliente); `mapearRespostaEmissao` (emitida com chave/QR, pendente 202, nao_configurado,
+rejeitada com motivo + pendências, cancelada) e `mapearErroEmissor` (401 sessão expirada, 403 sem
+permissão, timeout, rede, relay, motivo/pendências do corpo); `cancelar()` explica que o
+cancelamento ainda não existe no `emissor-fiscal` desta etapa (400 "ação não disponível").
+`src/lib/dados/vendas.ts` traz `nfce_chave`/`nfce_qrcode` na fila. `src/pages/Vendas.tsx`: botão
+global "Emitir notas pendentes" só para dono/gerente com assinatura gravável
+(`pode.cancelarVenda && pode.gravavel`) e emissor configurado; resumo separa emitidas / em
+processamento (pendente) / com erro, trata emissor não configurado e fila vazia, e chama
+`recarregar()` após emitir. `src/components/FilaNFCe.tsx`: "Reemitir" trata `pendente` (toast
+"enviada ao emissor" + aviso aguardando SEFAZ) e `nao_configurado`; o detalhe mostra `Chave:` e o
+link "Consultar nota (QR Code)" quando o servidor já gravou. **Permissões por papel** preservadas:
+caixa/estoquista seguem sem nenhum botão de gestão (botão global também gateado por
+papel/assinatura; `acesso/equipe-papeis.spec.ts` ganhou 3 asserções do botão global: caixa não
+vê, estoquista não vê, gerente vê; **9/9**). Unitários novos (**+20**): `nfce.test.ts`
+(mapeamento de respostas/erros, sessão, chamada só com a origem da venda, cancelamento),
+`operacao.test.tsx` (reemitir 202 e chave/QR no detalhe) e `operacoes.test.tsx` (botão global por
+papel/assinatura, resumo, fila vazia, emissor desligado). **E2E `vendas-fila.spec.ts` reescrito
+(9 cenários x 2 projetos = 18/18)**: a rota `**/functions/v1/emissor-fiscal` é respondida
+**localmente** com `page.route(...).fulfill(...)` (registrada depois da guarda: no Playwright as
+rotas de página rodam em ordem reversa e o mock vence para a URL exata); **trava T-056 mantida**:
+a guarda continua bloqueando e registrando `notaas.com.br` e qualquer `/functions/v1/` fora do
+mock, o `afterEach` exige **zero chamadas reais**, e cada cenário com emissor confere URL
+`emissor-fiscal`, `Authorization: Bearer <JWT de 3 partes>` (nunca a chave anon), corpo exato
+`{acao:'emitir', origem:'venda', origem_id}` e ausência de `ntaas|api_key|service_role|secret`
+no corpo. Cenários: pendente após decisão na Conferência (sem rede); "Emitir notas pendentes" no
+202 (resumo "0 nota(s) emitida(s), 1 em processamento, 0 com erro."); fila vazia + abas
+Vendas/Caixas; erro com badge e motivo no detalhe; Reemitir pela linha com sucesso (chave/QR no
+detalhe; o mock replica o efeito do servidor gravando `nfce_status`/`nfce_chave`/`nfce_qrcode`
+por SQL); Reemitir pelo detalhe com rejeição (motivo gravado, "Nota com erro"); Reemitir com
+pré-requisito pendente 422 (motivo + pendências, segue pendente); "Marcar resolvida" com motivo
+(grava `nfce_status`/`nfce_resolucao` conferido por SQL; não chama emissor); segunda
+venda/numeração. **Fixture TESTE de homologação** (dado, via SQL no banco local do e2e, nada
+hardcoded no app): `{ncm:'TESTE-NCM', cfop:'TESTE-CFOP', cst_csosn:'TESTE-CST', origem:0}` nos
+produtos da empresa do teste + `lojas.crt=1` (a venda só fica "Pronta" com NCM/CFOP; matriz do
+contador segue pendência do dono). Gates do Programador: lint 0; `npm test` **930/930** em 69
+arquivos (27,21 s); `test:sql` **740/740**; build verde (PWA 26 entradas, 1109,23 KiB);
+`tsc -p e2e` 0; Playwright completo no modo CI
+(`--workers=1 --retries=1 --timeout=60000 --max-failures=3`, 8 projetos, 2 viewports, contra o
+build de produção): **274 testes = 271 passou / 0 falhou / 3 pulados legítimos** em 12,0 min,
+**zero retries e zero flakes**. Por spec relevante: `vendas-fila` **18**, `equipe-papeis` **9**,
+`empresa-redesign` **10** (sem edição), `equipe-empresa` **12** (sem edição), `fiscal-cadastro`
+**12** (sem edição). Antes: 265/0/3 (268); depois: 271/0/3 (274) = +6 (3 cenários novos de
+`vendas-fila` x 2 projetos). Fronteiras intactas: `git status`/`diff` vazio em
+`supabase/functions/` (`emissor-fiscal`/`webhook-notaas` sem edição), `supabase/migrations/`
+(gatilho `CADASTRO_FISCAL_PENDENTE` intocado) e `worker/`; nenhum `.env` tocado;
+`WHATSAPP_ATIVO=false` e `FISCAL_ATIVO=true` como estavam em `src/lib/recursos.ts`; zero custo;
+emissão real/produção seguem bloqueadas por design (emissor só homologação, sem PATCH
+`ambiente:1`). Arquivos do T-062: `src/lib/nfce.ts`, `src/lib/nfce.test.ts`,
+`src/lib/dados/cliente.ts`, `src/lib/dados/vendas.ts`, `src/pages/Vendas.tsx`,
+`src/components/FilaNFCe.tsx`, `src/components/operacao.test.tsx`, `src/pages/operacoes.test.tsx`,
+`e2e/app/vendas-fila.spec.ts`, `e2e/acesso/equipe-papeis.spec.ts`, `memoria/estado.json`,
+`memoria/historico.md` e este guia. O working tree também contém arquivos de outros agentes fora
+do T-062 (Designer, Segurança, plano do Arquiteto e o rascunho antigo `check.mjs`), que não
+devem entrar no PR do ciclo.
+
 Laudo da última rodada (T-053, link "Empresa"): `memoria/laudo-navegacao-empresa-t053.md` —
 diff de 1 linha confirmado, spec sem edição, gates verdes; a cadeia T-052 → T-051 depende do
 commit/push desse diff.

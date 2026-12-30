@@ -12,11 +12,11 @@ import { Aviso, Carregando, Modal, Nota, Vazio, cx } from './ui'
 
 /** Rótulo e cor de cada estado da NFC-e (usado na lista de vendas e na fila). */
 export const NFCE_STATUS: Record<Venda['nfce_status'], { rotulo: string; classe: string }> = {
-  pendente: { rotulo: 'Nota pendente', classe: 'bg-amber-100 text-amber-800 ring-amber-200' },
-  emitida: { rotulo: 'Nota emitida', classe: 'bg-emerald-100 text-marca-escura ring-emerald-200' },
-  cancelada: { rotulo: 'Nota cancelada', classe: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  erro: { rotulo: 'Nota com erro', classe: 'bg-red-100 text-red-800 ring-red-200' },
-  resolvida: { rotulo: 'Nota resolvida', classe: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  pendente: { rotulo: 'Nota pendente', classe: 'bg-alerta-fundo text-alerta ring-alerta/25' },
+  emitida: { rotulo: 'Nota emitida', classe: 'bg-sucesso-fundo text-marca-escura ring-marca/25' },
+  cancelada: { rotulo: 'Nota cancelada', classe: 'bg-chao text-texto-2 ring-borda' },
+  erro: { rotulo: 'Nota com erro', classe: 'bg-erro-fundo text-erro ring-erro/25' },
+  resolvida: { rotulo: 'Nota resolvida', classe: 'bg-chao text-texto-2 ring-borda' },
 }
 
 const quando = (iso: string) => (hojeISO(new Date(iso)) === hojeISO() ? formatarHora(iso) : formatarDataHora(iso))
@@ -77,7 +77,10 @@ export function FilaNFCe({
     try {
       const resultado = await emitirUmaVenda(v, caixas.get(v.caixa_id)?.numero ?? 1, criarEmissorNFCe())
       if (resultado.status === 'emitida') toast.sucesso(`Nota da venda ${rotulo(v)} emitida.`)
-      else if (resultado.status === 'nao_configurado') setAviso('Integração NFC-e não configurada')
+      else if (resultado.status === 'pendente') {
+        toast.sucesso(`Nota da venda ${rotulo(v)} enviada ao emissor.`)
+        setAviso(resultado.mensagem ?? 'Aguardando confirmação da SEFAZ.')
+      } else if (resultado.status === 'nao_configurado') setAviso(resultado.mensagem ?? 'Integração NFC-e não configurada')
       else {
         toast.erro(`Falha ao reemitir a nota da venda ${rotulo(v)}.`)
         setAviso(resultado.mensagem ?? '')
@@ -146,7 +149,7 @@ export function FilaNFCe({
       {reemitindo && !aberta && <Aviso tom="info">Reemitindo nota…</Aviso>}
       {erroAcao && !aberta && <Aviso tom="erro">{erroAcao}</Aviso>}
 
-      <div className="cartao divide-y divide-slate-100 overflow-hidden">
+      <div className="cartao divide-y divide-borda overflow-hidden">
         {fila.map(v => {
           const status = NFCE_STATUS[v.nfce_status]
           const r = rotulo(v)
@@ -155,7 +158,7 @@ export function FilaNFCe({
             <div key={v.id} data-fila-venda={r} className="flex items-stretch gap-1 py-1 pr-2 pl-3 sm:items-center sm:gap-2 sm:pr-3 sm:pl-4">
               <button
                 type="button"
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-slate-50"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-chao"
                 aria-label={`Ver venda ${r} na fila da NFC-e`}
                 onClick={() => {
                   setAviso('')
@@ -164,10 +167,10 @@ export function FilaNFCe({
                 }}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-slate-900">
-                    {r} <span className="font-normal text-slate-500">· {caixas.get(v.caixa_id)?.nome}</span>
+                  <span className="block font-semibold text-tinta">
+                    {r} <span className="font-normal text-texto-2">· {caixas.get(v.caixa_id)?.nome}</span>
                   </span>
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-xs text-texto-2">
                     {quando(v.ocorrido_em)} · {v.operador_nome}
                   </span>
                   <span className="mt-0.5 block font-bold tabular-nums">{formatarReais(centavos(v.total))}</span>
@@ -236,11 +239,11 @@ export function FilaNFCe({
       >
         {resolvendo && (
           <div className="space-y-4 text-sm">
-            <p className="text-slate-600">
+            <p className="text-texto-2">
               A venda sai da fila da NFC-e e não será reemitida. Informe o motivo para o histórico.
             </p>
             {erroAcao && <Aviso tom="erro">{erroAcao}</Aviso>}
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <div className="space-y-2 rounded-xl bg-chao p-3">
               <label className="rotulo" htmlFor="motivo-resolucao">
                 Motivo da resolução *
               </label>
@@ -292,16 +295,22 @@ function DetalheFila({
     <Modal aberto={!!venda} aoFechar={aoFechar} titulo={`Venda ${rotulo} · Fila NFC-e`}>
       {venda && status && (
         <div className="space-y-4 text-sm">
-          <p className="text-slate-600">
+          <p className="text-texto-2">
             {formatarDataHora(venda.ocorrido_em)} · {venda.operador_nome}
           </p>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+          <div className="rounded-xl border border-borda bg-chao p-3 text-xs">
             <span className={cx('inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset', status.classe)}>{status.rotulo}</span>
             {venda.nfce_erro && (
               <div className="mt-2">
-                <p className="font-semibold text-slate-800">Motivo do erro</p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{venda.nfce_erro}</p>
+                <p className="font-semibold text-tinta">Motivo do erro</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-texto-2">{venda.nfce_erro}</p>
               </div>
+            )}
+            {venda.nfce_chave && <p className="mt-2 break-all font-mono text-texto-2">Chave: {venda.nfce_chave}</p>}
+            {venda.nfce_qrcode && (
+              <a className="mt-1 inline-block text-marca underline" href={venda.nfce_qrcode} target="_blank" rel="noreferrer">
+                Consultar nota (QR Code)
+              </a>
             )}
           </div>
           {erroAcao && <Aviso tom="erro">{erroAcao}</Aviso>}
@@ -311,12 +320,12 @@ function DetalheFila({
             <Carregando />
           ) : (
             <>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-borda">
                 {detalhe.itens.map(i => (
                   <li key={i.id} className="flex justify-between gap-3 py-1.5">
                     <span>
                       {i.descricao}
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-texto-2">
                         {formatarNumero(i.quantidade)} {i.unidade} × {formatarReais(centavos(i.preco_unitario))}
                         {i.desconto > 0 && ` · desconto ${formatarReais(centavos(i.desconto))}`}
                       </span>
@@ -325,13 +334,13 @@ function DetalheFila({
                   </li>
                 ))}
               </ul>
-              <div className="space-y-0.5 border-t border-slate-200 pt-2">
+              <div className="space-y-0.5 border-t border-borda pt-2">
                 <p className="flex justify-between text-base font-bold">
                   <span>Total</span>
                   <span>{formatarReais(centavos(venda.total))}</span>
                 </p>
                 {detalhe.pagamentos.map((p, k) => (
-                  <p key={k} className="flex justify-between text-slate-600">
+                  <p key={k} className="flex justify-between text-texto-2">
                     <span>{NOME_FORMA[p.forma as FormaPagamento] ?? p.forma}</span>
                     <span>{formatarReais(centavos(p.valor))}</span>
                   </p>

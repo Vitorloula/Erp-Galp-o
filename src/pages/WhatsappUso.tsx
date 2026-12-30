@@ -30,7 +30,7 @@ export function WhatsappUso() {
   useEffect(() => { carregar() }, [empresa.empresa_id, loja.id, periodo])
 
   if (!resumo) {
-    return ocupado ? <Carregando texto="Carregando métricas..." /> : (erro ? <div className="cartao p-4"><p className="text-sm text-red-700">{erro}</p></div> : null)
+    return ocupado ? <Carregando texto="Carregando métricas..." /> : (erro ? <div className="cartao p-4"><p className="text-sm text-erro">{erro}</p></div> : null)
   }
 
   const maxMsg = Math.max(1, ...resumo.dias.map(d => d.in + d.out))
@@ -51,7 +51,7 @@ export function WhatsappUso() {
           </div>
         }
       />
-      {erro && <div className="cartao p-4"><p className="text-sm text-red-700">{erro}</p></div>}
+      {erro && <div className="cartao p-4"><p className="text-sm text-erro">{erro}</p></div>}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -63,7 +63,7 @@ export function WhatsappUso() {
 
       {/* Gráfico de barras por dia */}
       <div className="cartao p-5">
-        <h2 className="text-sm font-semibold text-slate-800 mb-3">Mensagens por dia</h2>
+        <h2 className="text-sm font-semibold text-tinta mb-3">Mensagens por dia</h2>
         {resumo.dias.every(d => d.in === 0 && d.out === 0) ? (
           <Vazio icone={BarChart3} titulo="Sem mensagens no período" />
         ) : (
@@ -72,10 +72,10 @@ export function WhatsappUso() {
               const h = Math.round(((d.in + d.out) / maxMsg) * 100)
               return (
                 <div key={d.dia} className="flex-1 flex flex-col items-center gap-1" title={`${d.dia}: ${d.in} in / ${d.out} out`}>
-                  <div className="w-full bg-slate-100 rounded-t relative" style={{ height: '100%' }}>
+                  <div className="w-full bg-chao rounded-t relative" style={{ height: '100%' }}>
                     <div className="absolute bottom-0 left-0 right-0 bg-marca rounded-t" style={{ height: `${h}%` }} />
                   </div>
-                  <span className="text-[9px] text-slate-400">{d.dia.slice(8, 10)}</span>
+                  <span className="text-[9px] text-texto-3">{d.dia.slice(8, 10)}</span>
                 </div>
               )
             })}
@@ -86,7 +86,7 @@ export function WhatsappUso() {
       {/* Tabela diária */}
       <div className="cartao overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500">
+          <thead className="bg-chao text-xs text-texto-2">
             <tr>
               <th className="px-3 py-2 text-left">Dia</th>
               <th className="px-3 py-2 text-right">Recebidas</th>
@@ -95,10 +95,10 @@ export function WhatsappUso() {
               <th className="px-3 py-2 text-right">Pedidos</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borda">
             {resumo.dias.filter(d => d.in || d.out || d.pedidos).map(d => (
               <tr key={d.dia}>
-                <td className="px-3 py-2 text-slate-700">{d.dia}</td>
+                <td className="px-3 py-2 text-texto">{d.dia}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{d.in}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{d.out}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{d.tokens.toLocaleString('pt-BR')}</td>
@@ -112,11 +112,11 @@ export function WhatsappUso() {
       {/* Top perguntas sem resposta */}
       {resumo.topSemResposta.length > 0 && (
         <div className="cartao p-5 space-y-2">
-          <h2 className="text-sm font-semibold text-slate-800">Perguntas que o bot não resolveu</h2>
-          <p className="text-xs text-slate-500">Mensagens que resultaram em transferência para atendente. Use para melhorar o catálogo ou a política.</p>
-          <ul className="space-y-1 text-sm text-slate-700">
+          <h2 className="text-sm font-semibold text-tinta">Perguntas que o bot não resolveu</h2>
+          <p className="text-xs text-texto-2">Mensagens que resultaram em transferência para atendente. Use para melhorar o catálogo ou a política.</p>
+          <ul className="space-y-1 text-sm text-texto">
             {resumo.topSemResposta.map((t, i) => (
-              <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">"{t}"</li>
+              <li key={i} className="rounded-lg bg-chao px-3 py-2">"{t}"</li>
             ))}
           </ul>
         </div>
@@ -128,9 +128,9 @@ export function WhatsappUso() {
 function Kpi({ titulo, valor, detalhe }: { titulo: string; valor: string; detalhe: string }) {
   return (
     <div className="cartao p-4">
-      <p className="text-xs font-medium text-slate-500">{titulo}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{valor}</p>
-      <p className="mt-1 text-[11px] text-slate-400">{detalhe}</p>
+      <p className="text-xs font-medium text-texto-2">{titulo}</p>
+      <p className="mt-1 text-2xl font-bold text-tinta tabular-nums">{valor}</p>
+      <p className="mt-1 text-[11px] text-texto-3">{detalhe}</p>
     </div>
   )
 }

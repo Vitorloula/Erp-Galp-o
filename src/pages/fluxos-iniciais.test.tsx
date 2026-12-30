@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Divergencia } from '../lib/dados/vendas'
@@ -212,7 +212,7 @@ describe('BoasVindas', () => {
     fireEvent.click(screen.getByRole('button', { name: /Criar empresa \(14 dias grátis\)/ }))
     await waitFor(() => expect(h.empresas.criarEmpresa).toHaveBeenCalledWith('Agro', 'galpao', 'Matriz'))
     expect(h.ativa.recarregar).toHaveBeenCalledWith('e9')
-    expect(h.toast.sucesso).toHaveBeenCalledWith('Empresa Agro criada. Bom trabalho!')
+    expect(h.toast.sucesso).toHaveBeenCalledWith('Empresa Agro criada.')
     expect(await screen.findByText('Painel inicial')).toBeTruthy()
   })
 
@@ -230,7 +230,7 @@ describe('BoasVindas', () => {
     const { rerender } = renderComRota(<BoasVindas />)
     fireEvent.click(screen.getByRole('button', { name: /Conhecer com dados de exemplo/ }))
     await waitFor(() => expect(h.empresas.criarEmpresaExemplo).toHaveBeenCalled())
-    expect(h.toast.sucesso).toHaveBeenCalledWith('Empresa de exemplo criada. Explore à vontade!')
+    expect(h.toast.sucesso).toHaveBeenCalledWith('Empresa de exemplo criada. Os dados são fictícios, pode mexer.')
 
     rerender(
       <MemoryRouter>
@@ -262,13 +262,39 @@ describe('BoasVindas', () => {
 describe('Mais', () => {
   it('mostra todos os atalhos, dados da pessoa e abre o PDV', () => {
     renderComRota(<Mais />)
-    expect(screen.getByText('Mais opções')).toBeTruthy()
+    expect(screen.getByText('Mais')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Tema da interface' })).toBeTruthy()
     expect(screen.getByText('Ana Vitor')).toBeTruthy()
     expect(screen.getByText(/Dono em Empresa · ana@teste/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Abrir o caixa \(PDV\)/ })).toBeTruthy()
     for (const titulo of ['Vendas', 'Serviços', 'Divergências', 'Produtos', 'Relatórios', 'Inventário', 'Equipe', 'Empresa']) {
       expect(screen.getAllByText(titulo).length).toBeGreaterThan(0)
     }
+  })
+
+  it('troca o tema em Aparência, aplica na hora e guarda a preferência', () => {
+    localStorage.clear()
+    renderComRota(<Mais />)
+    const grupo = screen.getByRole('group', { name: 'Tema da interface' })
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Escuro' }))
+    expect(document.documentElement.dataset.tema).toBe('escuro')
+    expect(localStorage.getItem('ponto-tema')).toBe('"escuro"')
+    expect(within(grupo).getByRole('button', { name: 'Escuro' }).getAttribute('aria-current')).toBe('true')
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Claro' }))
+    expect(document.documentElement.dataset.tema).toBe('claro')
+    expect(localStorage.getItem('ponto-tema')).toBe('"claro"')
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Automático' }))
+    expect(localStorage.getItem('ponto-tema')).toBe('"auto"')
+    localStorage.clear()
+    delete document.documentElement.dataset.tema
+  })
+
+  it('não altera o nome quando a pessoa não está logada', () => {
+    h.auth.usuario = null
+    renderComRota(<Mais />)
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar meu nome' }))
+    fireEvent.submit(screen.getByLabelText(/Como seu nome aparece/).closest('form')!)
+    expect(h.sessao.alterarNome).not.toHaveBeenCalled()
   })
 
   it('esconde atalhos sem permissão', () => {

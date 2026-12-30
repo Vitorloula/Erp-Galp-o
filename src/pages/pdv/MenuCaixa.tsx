@@ -40,20 +40,20 @@ export function MenuCaixa({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
 function Menu({ irPara }: { irPara: (t: Tela) => void }) {
   const { sync } = usePdv()
   const Item = ({ tela, icone: Icone, titulo, texto, perigo }: { tela: Tela; icone: LucideIcon; titulo: string; texto: string; perigo?: boolean }) => (
-    <button className="flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-slate-50" onClick={() => irPara(tela)}>
-      <span className={cx('grid size-10 place-items-center rounded-xl', perigo ? 'bg-red-50 text-red-700' : 'bg-[#fff8dd] text-ponto')}>
+    <button className="flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-chao" onClick={() => irPara(tela)}>
+      <span className={cx('grid size-10 place-items-center rounded-xl', perigo ? 'bg-erro-fundo text-erro' : 'bg-alerta-fundo text-tinta')}>
         <Icone className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-slate-900">{titulo}</span>
-        <span className="block text-sm text-slate-500">{texto}</span>
+        <span className="block font-semibold text-tinta">{titulo}</span>
+        <span className="block text-sm text-texto-2">{texto}</span>
       </span>
-      <ChevronRight className="size-4.5 text-slate-300" />
+      <ChevronRight className="size-4.5 text-texto-3" />
     </button>
   )
   const pend = sync.pendentes + sync.invalidos
   return (
-    <div className="divide-y divide-slate-100">
+    <div className="divide-y divide-borda">
       <Item tela="vendas" icone={History} titulo="Últimas vendas" texto="Reimprimir cupom ou cancelar venda" />
       <Item tela="sangria" icone={ArrowUpFromLine} titulo="Sangria" texto="Retirar dinheiro do caixa (ex.: para o cofre)" />
       <Item tela="suprimento" icone={ArrowDownToLine} titulo="Suprimento" texto="Colocar dinheiro para troco" />
@@ -145,15 +145,15 @@ function UltimasVendas() {
 
   return (
     <div>
-      {vendas?.length === 0 && <p className="py-6 text-center text-sm text-slate-500">Nenhuma venda nesta sessão.</p>}
-      <ul className="divide-y divide-slate-100">
+      {vendas?.length === 0 && <p className="py-6 text-center text-sm text-texto-2">Nenhuma venda nesta sessão.</p>}
+      <ul className="divide-y divide-borda">
         {(vendas ?? []).map(v => (
           <li key={v.id} className="flex items-center gap-2 py-2.5" data-venda={v.numero_exibicao}>
             <div className="min-w-0 flex-1">
-              <p className={cx('font-semibold', v.status === 'cancelada' ? 'text-slate-400 line-through' : 'text-slate-900')}>
+              <p className={cx('font-semibold', v.status === 'cancelada' ? 'text-texto-3 line-through' : 'text-tinta')}>
                 {v.numero_exibicao} · {formatarReais(centavos(v.total))}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-texto-2">
                 {formatarHora(v.ocorrido_em)}
                 {v.status === 'cancelada' ? ' · cancelada' : v.sincronizada ? ' · enviada' : ' · aguardando envio'}
               </p>
@@ -162,14 +162,14 @@ function UltimasVendas() {
               <Printer className="size-4.5" />
             </button>
             {pode.cancelarVenda && v.status === 'concluida' && (
-              <button className="btn btn-fantasma p-2 text-red-700" onClick={() => setCancelando(v)} aria-label={`Cancelar ${v.numero_exibicao}`}>
+              <button className="btn btn-fantasma p-2 text-erro" onClick={() => setCancelando(v)} aria-label={`Cancelar ${v.numero_exibicao}`}>
                 <XCircle className="size-4.5" />
               </button>
             )}
           </li>
         ))}
       </ul>
-      {!pode.cancelarVenda && <p className="mt-2 text-xs text-slate-500">Para cancelar uma venda, chame o gerente ou o dono.</p>}
+      {!pode.cancelarVenda && <p className="mt-2 text-xs text-texto-2">Para cancelar uma venda, chame o gerente ou o dono.</p>}
       <Cupom dados={cupom} />
     </div>
   )
@@ -223,7 +223,7 @@ function FecharCaixa({ aoConcluir }: { aoConcluir: () => void }) {
     return (
       <div className="space-y-4">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-slate-500">
+          <thead className="text-left text-xs uppercase text-texto-2">
             <tr>
               <th className="py-1">Forma</th>
               <th className="py-1 text-right">Esperado</th>
@@ -235,11 +235,11 @@ function FecharCaixa({ aoConcluir }: { aoConcluir: () => void }) {
             {resultado.map(r => {
               const dif = r.contado - r.esperado
               return (
-                <tr key={r.forma} className="border-t border-slate-100" data-fechamento={NOME_FORMA[r.forma]}>
+                <tr key={r.forma} className="border-t border-borda" data-fechamento={NOME_FORMA[r.forma]}>
                   <td className="py-1.5 font-medium">{NOME_FORMA[r.forma]}</td>
                   <td className="py-1.5 text-right tabular-nums">{formatarReais(r.esperado)}</td>
                   <td className="py-1.5 text-right tabular-nums">{formatarReais(r.contado)}</td>
-                  <td className={cx('py-1.5 text-right font-semibold tabular-nums', dif < 0 ? 'text-red-700' : dif > 0 ? 'text-amber-700' : 'text-marca')}>
+                  <td className={cx('py-1.5 text-right font-semibold tabular-nums', dif < 0 ? 'text-erro' : dif > 0 ? 'text-alerta' : 'text-marca')}>
                     {dif === 0 ? 'OK' : `${dif > 0 ? '+' : '−'} ${formatarReais(Math.abs(dif))}`}
                   </td>
                 </tr>
@@ -263,7 +263,7 @@ function FecharCaixa({ aoConcluir }: { aoConcluir: () => void }) {
   return (
     <form className="space-y-4" onSubmit={fechar}>
       <Nota>Conte o que há no caixa e informe abaixo. O valor esperado só aparece depois (fechamento às cegas).</Nota>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-texto-2">
         {concluidas.length} venda(s) nesta sessão, aberta em {formatarDataHora(pdv.sessao!.aberta_em)}.
       </p>
       {formasUsadas.map(f => (
@@ -308,16 +308,16 @@ function Sincronizacao() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2 text-center text-sm">
-        <div className="rounded-xl bg-slate-50 p-2">
-          <p className="text-xs text-slate-500">Situação</p>
+        <div className="rounded-xl bg-chao p-2">
+          <p className="text-xs text-texto-2">Situação</p>
           <p className="font-semibold">{{ ok: 'Em dia', enviando: 'Enviando', offline: 'Sem internet', erro: 'Erro' }[sync.situacao]}</p>
         </div>
-        <div className="rounded-xl bg-slate-50 p-2">
-          <p className="text-xs text-slate-500">Pendentes</p>
+        <div className="rounded-xl bg-chao p-2">
+          <p className="text-xs text-texto-2">Pendentes</p>
           <p className="font-semibold">{sync.pendentes}</p>
         </div>
-        <div className="rounded-xl bg-slate-50 p-2">
-          <p className="text-xs text-slate-500">Última sincronização</p>
+        <div className="rounded-xl bg-chao p-2">
+          <p className="text-xs text-texto-2">Última sincronização</p>
           <p className="font-semibold">{sync.ultimaSync ? formatarHora(sync.ultimaSync) : '—'}</p>
         </div>
       </div>
@@ -329,14 +329,14 @@ function Sincronizacao() {
         </Aviso>
       )}
       {fila.length > 0 && (
-        <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto text-sm">
+        <ul className="max-h-60 divide-y divide-borda overflow-y-auto text-sm">
           {fila.map(e => (
             <li key={e.id} className="py-2" data-evento={e.tipo}>
-              <p className={cx('font-medium', e.invalido ? 'text-red-700' : 'text-slate-800')}>
+              <p className={cx('font-medium', e.invalido ? 'text-erro' : 'text-tinta')}>
                 {e.invalido && <TriangleAlert className="mr-1 inline size-4" />}
                 {NOME[e.tipo] ?? e.tipo} · {formatarHora(e.criado_em)}
               </p>
-              {e.erro && <p className="text-xs text-red-700">{e.erro}</p>}
+              {e.erro && <p className="text-xs text-erro">{e.erro}</p>}
             </li>
           ))}
         </ul>
@@ -349,7 +349,7 @@ function Sincronizacao() {
           <Download className="size-4.5" /> Exportar pendências
         </button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-texto-2">
         As vendas ficam guardadas neste aparelho até chegarem ao servidor. Não limpe os dados do navegador com pendências; se precisar trocar de aparelho, exporte antes.
       </p>
     </div>

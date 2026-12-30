@@ -3,24 +3,25 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { useToast } from '../components/Toast'
-import { Aviso, Cabecalho, Modal } from '../components/ui'
+import { Aviso, Cabecalho, Modal, Segmentado } from '../components/ui'
 import { useAuth } from '../contexto/Auth'
 import { useAtiva } from '../contexto/Empresa'
 import { sessao } from '../lib/dados'
 import { NOME_PAPEL } from '../lib/permissoes'
 import { FISCAL_ATIVO } from '../lib/recursos'
+import { definirPreferenciaTema, lerPreferenciaTema, type PreferenciaTema } from '../lib/tema'
 
 function Item({ para, icone: Icone, titulo, texto }: { para: string; icone: LucideIcon; titulo: string; texto: string }) {
   return (
-    <Link to={para} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50">
-      <span className="grid size-10 place-items-center rounded-xl bg-[#fff8dd] text-ponto">
+    <Link to={para} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-chao">
+      <span className="grid size-10 place-items-center rounded-xl bg-alerta-fundo text-tinta">
         <Icone className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-slate-900">{titulo}</span>
-        <span className="block text-sm text-slate-500">{texto}</span>
+        <span className="block font-semibold text-tinta">{titulo}</span>
+        <span className="block text-sm text-texto-2">{texto}</span>
       </span>
-      <ChevronRight className="size-4.5 text-slate-300" />
+      <ChevronRight className="size-4.5 text-texto-3" />
     </Link>
   )
 }
@@ -29,24 +30,46 @@ export function Mais() {
   const { usuario, sair } = useAuth()
   const { empresa, pode } = useAtiva()
   const [editandoNome, setEditandoNome] = useState(false)
+  const [tema, setTema] = useState<PreferenciaTema>(() => lerPreferenciaTema())
+
+  function mudarTema(pref: PreferenciaTema) {
+    definirPreferenciaTema(pref)
+    setTema(pref)
+  }
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <Cabecalho titulo="Mais opções" />
+      <Cabecalho titulo="Mais" />
 
       <div className="cartao flex items-center gap-3 p-4">
-        <Avatar nome={usuario?.nome} tamanho="lg" className="bg-letreiro text-ponto" />
+        <Avatar nome={usuario?.nome} tamanho="lg" className="bg-sinal text-sobre-sinal" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-slate-900">{usuario?.nome}</p>
-          <p className="truncate text-sm text-slate-500">
+          <p className="truncate font-semibold text-tinta">{usuario?.nome}</p>
+          <p className="truncate text-sm text-texto-2">
             {NOME_PAPEL[empresa.papel]} em {empresa.nome}
             {usuario?.email && ` · ${usuario.email}`}
           </p>
         </div>
-        <button className="btn btn-fantasma p-2" onClick={() => setEditandoNome(true)} aria-label="Alterar meu nome">
+        <button className="btn btn-fantasma min-h-11 min-w-11 p-2" onClick={() => setEditandoNome(true)} aria-label="Alterar meu nome">
           <Pencil className="size-4" />
         </button>
       </div>
+
+      <section className="cartao p-4" aria-labelledby="titulo-aparencia">
+        <h2 id="titulo-aparencia" className="text-[13px] font-semibold text-tinta">Aparência</h2>
+        <p className="mt-0.5 text-xs text-texto-2">Claro, escuro ou acompanhando o aparelho.</p>
+        <Segmentado
+          className="mt-3"
+          ariaLabel="Tema da interface"
+          valor={tema}
+          aoMudar={mudarTema}
+          opcoes={[
+            { valor: 'auto', rotulo: 'Automático' },
+            { valor: 'claro', rotulo: 'Claro' },
+            { valor: 'escuro', rotulo: 'Escuro' },
+          ]}
+        />
+      </section>
 
       {pode.vender && (
         <Link to="/pdv" className="btn btn-primario btn-grande w-full">
@@ -54,7 +77,7 @@ export function Mais() {
         </Link>
       )}
 
-      <div className="cartao divide-y divide-slate-100 overflow-hidden">
+      <div className="cartao divide-y divide-borda overflow-hidden">
         <Item para="/vendas" icone={Banknote} titulo="Vendas" texto="Vendas dos caixas e fechamentos" />
         {FISCAL_ATIVO && <Item para="/fiscal" icone={Receipt} titulo="Conferência fiscal" texto="Decidir o que emitir e fechar a conferência do dia" />}
         <Item para="/os" icone={Wrench} titulo="Serviços" texto="Ordens de serviço: recebimento, orçamento e entrega" />
@@ -71,15 +94,15 @@ export function Mais() {
         <a className="font-medium text-marca-escura hover:underline" href="/termos.html" target="_blank" rel="noreferrer">Termos de Uso</a>
       </div>
 
-      <div className="cartao flex gap-3 p-4 text-sm text-slate-600">
+      <div className="cartao flex gap-3 p-4 text-sm text-texto-2">
         <Smartphone className="mt-0.5 size-5 shrink-0 text-marca" />
         <p>
-          <strong className="text-slate-800">Dica:</strong> adicione o sistema à tela inicial do celular para abrir como um aplicativo. No Android (Chrome): menu ⋮ →
+          <strong className="text-tinta">Dica:</strong> adicione o sistema à tela inicial do celular para abrir como um aplicativo. No Android (Chrome): menu ⋮ →
           “Adicionar à tela inicial”. No iPhone (Safari): botão Compartilhar → “Adicionar à Tela de Início”.
         </p>
       </div>
 
-      <button className="btn btn-secundario w-full text-red-700" onClick={sair}>
+      <button className="btn btn-secundario w-full text-erro" onClick={sair}>
         <LogOut className="size-4.5" /> Sair deste aparelho
       </button>
 

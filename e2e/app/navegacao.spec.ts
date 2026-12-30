@@ -11,7 +11,7 @@ const TELAS = [
   { rota: '/relatorios', titulo: 'Relatórios' },
   { rota: '/equipe', titulo: 'Equipe' },
   { rota: '/empresa', titulo: 'Empresa' },
-  { rota: '/mais', titulo: 'Mais opções' },
+  { rota: '/mais', titulo: 'Mais' },
 ]
 
 test.describe('Navegação', () => {

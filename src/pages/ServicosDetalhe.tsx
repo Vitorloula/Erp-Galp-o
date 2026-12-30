@@ -52,25 +52,25 @@ const ROTULO_BOTAO: Partial<Record<StatusOS, string>> = {
 }
 
 const ESTILO_STATUS: Record<StatusOS, string> = {
-  aberta: 'bg-slate-100 text-slate-700 ring-slate-200',
-  em_diagnostico: 'bg-sky-50 text-sky-800 ring-sky-200',
-  aguardando_aprovacao: 'bg-amber-50 text-amber-900 ring-amber-200',
-  aprovada: 'bg-amber-50 text-amber-900 ring-amber-200',
-  em_execucao: 'bg-sky-50 text-sky-800 ring-sky-200',
-  pronta: 'bg-emerald-50 text-marca-escura ring-emerald-200',
-  entregue: 'bg-emerald-50 text-marca-escura ring-emerald-200',
-  cancelada: 'bg-red-50 text-red-800 ring-red-200',
+  aberta: 'bg-chao text-texto ring-borda',
+  em_diagnostico: 'bg-info-fundo text-info ring-info/25',
+  aguardando_aprovacao: 'bg-alerta-fundo text-alerta ring-alerta/25',
+  aprovada: 'bg-alerta-fundo text-alerta ring-alerta/25',
+  em_execucao: 'bg-info-fundo text-info ring-info/25',
+  pronta: 'bg-sucesso-fundo text-marca-escura ring-marca/25',
+  entregue: 'bg-sucesso-fundo text-marca-escura ring-marca/25',
+  cancelada: 'bg-erro-fundo text-erro ring-erro/25',
 }
 
 const COR_STATUS: Record<StatusOS, string> = {
-  aberta: 'bg-slate-400',
-  em_diagnostico: 'bg-sky-500',
-  aguardando_aprovacao: 'bg-amber-400',
-  aprovada: 'bg-amber-400',
-  em_execucao: 'bg-sky-500',
-  pronta: 'bg-emerald-500',
-  entregue: 'bg-emerald-500',
-  cancelada: 'bg-red-500',
+  aberta: 'bg-borda-forte',
+  em_diagnostico: 'bg-info',
+  aguardando_aprovacao: 'bg-alerta',
+  aprovada: 'bg-alerta',
+  em_execucao: 'bg-info',
+  pronta: 'bg-marca',
+  entregue: 'bg-marca',
+  cancelada: 'bg-erro',
 }
 
 export function ServicosDetalhe() {
@@ -126,8 +126,8 @@ export function ServicosDetalhe() {
 
   useEffect(() => { carregar() }, [id])
 
-  if (carregando) return <div className="cartao p-6 text-center text-slate-500">Carregando…</div>
-  if (erro || !detalhe) return <div className="cartao border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro || 'OS não encontrada.'}</div>
+  if (carregando) return <div className="cartao p-6 text-center text-texto-2">Carregando…</div>
+  if (erro || !detalhe) return <div className="cartao border-erro/25 bg-erro-fundo p-3 text-sm text-erro">{erro || 'OS não encontrada.'}</div>
 
   const os = detalhe.os
   // Dinheiro em centavos; o banco devolve reais nos pagamentos.
@@ -312,31 +312,31 @@ export function ServicosDetalhe() {
       <section className="cartao p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <Link to="/os" className="inline-flex items-center gap-1 text-[11px] font-semibold text-texto-secundario transition hover:text-ponto">
+            <Link to="/os" className="inline-flex items-center gap-1 text-[11px] font-semibold text-texto-2 transition hover:text-tinta">
               <ArrowLeft className="size-3.5" /> Ordens de serviço
             </Link>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold leading-9 tracking-[-1px] text-ponto sm:text-[30px]">{numeroOS(os.numero)}</h1>
+              <h1 className="text-2xl font-bold leading-9 tracking-[-1px] text-tinta sm:text-[30px]">{numeroOS(os.numero)}</h1>
               <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset', ESTILO_STATUS[os.status])}>
                 <span className={cx('size-1.5 rounded-full', COR_STATUS[os.status])} />
                 {STATUS_OS[os.status]}
               </span>
-              {vencida && <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">Atrasada</span>}
+              {vencida && <span className="rounded-full bg-erro-fundo px-2.5 py-1 text-xs font-semibold text-erro">Atrasada</span>}
             </div>
 
-            <p className="mt-1.5 text-sm text-texto-secundario">
-              <strong className="font-semibold text-slate-800">{os.cliente_nome}</strong>
+            <p className="mt-1.5 text-sm text-texto-2">
+              <strong className="font-semibold text-tinta">{os.cliente_nome}</strong>
               {os.cliente_telefone && (
                 <>
                   {' · '}
-                  <a href={`tel:${os.cliente_telefone.replace(/\D/g, '')}`} className="hover:text-ponto hover:underline">{os.cliente_telefone}</a>
+                  <a href={`tel:${os.cliente_telefone.replace(/\D/g, '')}`} className="hover:text-tinta hover:underline">{os.cliente_telefone}</a>
                 </>
               )}
-              <span className="mx-1.5 text-slate-300">|</span>
+              <span className="mx-1.5 text-texto-3">|</span>
               {aparelho}
             </p>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-texto-2">
               <span className="inline-flex items-center gap-1">
                 <CalendarDays className="size-3.5" />
                 Prazo: {os.prazo_prometido ? formatarData(os.prazo_prometido) : 'a combinar'}
@@ -377,7 +377,7 @@ export function ServicosDetalhe() {
         </div>
 
         {proximo && podeMover && os.status !== 'pronta' && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-borda-loja pt-3.5">
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-borda pt-3.5">
             <button type="button" className="btn btn-primario w-full sm:w-auto" disabled={salvando} onClick={() => avancarStatus(proximo)}>
               {ROTULO_BOTAO[os.status] ?? 'Avançar'}
             </button>
@@ -415,7 +415,7 @@ export function ServicosDetalhe() {
             icone={Package}
             titulo="Orçamento"
             descricao="Peças, mão de obra e desconto"
-            acao={<span className="text-[11px] text-slate-400">{itens.length} {itens.length === 1 ? 'item' : 'itens'}</span>}
+            acao={<span className="text-[11px] text-texto-3">{itens.length} {itens.length === 1 ? 'item' : 'itens'}</span>}
           >
             {travado && <Nota icone={Lock} className="mb-3">{textoOrcamentoTravado}</Nota>}
 
@@ -431,10 +431,10 @@ export function ServicosDetalhe() {
             </div>
 
             {itens.length > 0 ? (
-              <div className="mt-3 overflow-x-auto rounded-lg border border-borda-loja">
+              <div className="mt-3 overflow-x-auto rounded-lg border border-borda">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-borda-loja bg-superficie text-left text-[10px] uppercase tracking-wide text-slate-400">
+                    <tr className="border-b border-borda bg-chao text-left text-[10px] uppercase tracking-wide text-texto-3">
                       <th className="px-2.5 py-2 font-semibold">Item</th>
                       <th className="px-2.5 py-2 text-right font-semibold">Qtd</th>
                       <th className="hidden px-2.5 py-2 text-right font-semibold sm:table-cell">Unitário</th>
@@ -442,23 +442,23 @@ export function ServicosDetalhe() {
                       <th className="w-8 px-1" aria-label="Ações" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-borda">
                     {itens.map((it, idx) => (
                       <tr key={it.id ?? idx} className="align-middle">
                         <td className="px-2.5 py-2">
                           <span className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-1.5">
-                            <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide', it.origem === 'estoque' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-600')}>
+                            <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide', it.origem === 'estoque' ? 'bg-info-fundo text-info' : 'bg-chao text-texto-2')}>
                               {it.origem === 'estoque' ? 'Estoque' : 'Avulsa'}
                             </span>
                             <span className="min-w-0">{it.descricao}</span>
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">{formatarNumero(it.quantidade)}</td>
-                        <td className="hidden whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-slate-600 sm:table-cell">{formatarReais(Math.round(it.preco_unitario * 100))}</td>
+                        <td className="hidden whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-texto-2 sm:table-cell">{formatarReais(Math.round(it.preco_unitario * 100))}</td>
                         <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums">{formatarReais(Math.round(it.quantidade * it.preco_unitario * 100))}</td>
                         <td className="px-1 text-center">
                           {!travado && podeMover && (
-                            <button type="button" className="rounded p-1 text-red-600 transition hover:bg-red-50" aria-label={`Remover ${it.descricao}`} onClick={() => setItens(prev => prev.filter((_, i) => i !== idx))}>
+                            <button type="button" className="rounded p-1 text-erro transition hover:bg-erro-fundo" aria-label={`Remover ${it.descricao}`} onClick={() => setItens(prev => prev.filter((_, i) => i !== idx))}>
                               <X className="size-3.5" />
                             </button>
                           )}
@@ -469,7 +469,7 @@ export function ServicosDetalhe() {
                 </table>
               </div>
             ) : (
-              <p className="mt-3 rounded-lg bg-superficie px-3 py-2 text-[11px] text-slate-500">Nenhuma peça adicionada ao orçamento.</p>
+              <p className="mt-3 rounded-lg bg-chao px-3 py-2 text-[11px] text-texto-2">Nenhuma peça adicionada ao orçamento.</p>
             )}
 
             {!travado && podeMover && (
@@ -485,17 +485,17 @@ export function ServicosDetalhe() {
               </div>
             )}
 
-            <div className="mt-3 flex justify-end border-t border-borda-loja pt-2">
+            <div className="mt-3 flex justify-end border-t border-borda pt-2">
               <div className="w-full max-w-[280px] space-y-1 text-sm">
-                <div className="flex items-center justify-between gap-3 text-slate-600">
+                <div className="flex items-center justify-between gap-3 text-texto-2">
                   <span>Subtotal</span>
                   <span className="tabular-nums">{formatarReais(montarTotalOS(itens, maoObra, 0))}</span>
                 </div>
-                <div className="flex items-center justify-between gap-3 text-slate-600">
+                <div className="flex items-center justify-between gap-3 text-texto-2">
                   <span>Desconto</span>
                   <span className="tabular-nums">{formatarReais(Math.round(desconto * 100))}</span>
                 </div>
-                <p className="border-t border-borda-loja pt-1 text-right font-semibold text-ponto">Total: {formatarReais(totalCentavos)}</p>
+                <p className="border-t border-borda pt-1 text-right font-semibold text-tinta">Total: {formatarReais(totalCentavos)}</p>
               </div>
             </div>
 
@@ -510,19 +510,19 @@ export function ServicosDetalhe() {
           {podeEntregar && (
             <Secao icone={Receipt} titulo="Entrega e pagamento" descricao="Receba o pagamento e confirme a entrega">
               <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
-                <div className="rounded-xl border border-borda-loja bg-superficie px-2 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Total</p>
-                  <p className="mt-0.5 text-[13px] font-bold tabular-nums text-ponto">{formatarReais(totalCentavos)}</p>
+                <div className="rounded-xl border border-borda bg-chao px-2 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-texto-3">Total</p>
+                  <p className="mt-0.5 text-[13px] font-bold tabular-nums text-tinta">{formatarReais(totalCentavos)}</p>
                 </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2.5">
+                <div className="rounded-xl border border-marca/25 bg-sucesso-fundo px-2 py-2.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-marca-escura/70">Pago</p>
                   <p className="mt-0.5 text-[13px] font-bold tabular-nums text-marca-escura">{formatarReais(pagoCentavos)}</p>
                 </div>
-                <div className={cx('rounded-xl border px-2 py-2.5', faltaCentavos > 0 ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50')}>
-                  <p className={cx('text-[10px] font-semibold uppercase tracking-wide', faltaCentavos > 0 ? 'text-red-700/70' : 'text-marca-escura/70')}>
+                <div className={cx('rounded-xl border px-2 py-2.5', faltaCentavos > 0 ? 'border-erro/25 bg-erro-fundo' : 'border-marca/25 bg-sucesso-fundo')}>
+                  <p className={cx('text-[10px] font-semibold uppercase tracking-wide', faltaCentavos > 0 ? 'text-erro/70' : 'text-marca-escura/70')}>
                     {faltaCentavos > 0 ? 'Falta' : 'Tudo pago'}
                   </p>
-                  <p className={cx('mt-0.5 text-[13px] font-bold tabular-nums', faltaCentavos > 0 ? 'text-red-800' : 'text-marca-escura')}>{formatarReais(faltaCentavos)}</p>
+                  <p className={cx('mt-0.5 text-[13px] font-bold tabular-nums', faltaCentavos > 0 ? 'text-erro' : 'text-marca-escura')}>{formatarReais(faltaCentavos)}</p>
                 </div>
               </div>
 
@@ -533,7 +533,7 @@ export function ServicosDetalhe() {
                     <button
                       key={k}
                       type="button"
-                      className={cx('rounded-lg border px-2 py-2 text-xs font-medium transition', forma === k ? 'border-ponto bg-ponto text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-superficie')}
+                      className={cx('rounded-lg border px-2 py-2 text-xs font-medium transition', forma === k ? 'border-tinta bg-tinta text-papel' : 'border-borda bg-papel text-texto hover:bg-chao')}
                       onClick={() => setForma(k)}
                     >
                       {v}
@@ -543,7 +543,7 @@ export function ServicosDetalhe() {
               </div>
 
               {faltaCentavos > 0 && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-900 ring-1 ring-inset ring-amber-200">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alerta-fundo px-3 py-2 text-[11px] text-alerta ring-1 ring-inset ring-alerta/25">
                   <span>Falta receber {formatarReais(faltaCentavos)} para liberar a entrega.</span>
                   <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setValorPag(formatarReais(faltaCentavos))}>
                     Receber o que falta ({formatarReais(faltaCentavos)})
@@ -564,7 +564,7 @@ export function ServicosDetalhe() {
               </div>
               {erroPagamento && <div className="mt-2"><Aviso tom="erro">{erroPagamento}</Aviso></div>}
 
-              <div className="mt-3 rounded-xl bg-superficie p-3 ring-1 ring-inset ring-borda-loja">
+              <div className="mt-3 rounded-xl bg-chao p-3 ring-1 ring-inset ring-borda">
                 <label className="rotulo" htmlFor="garantia">Garantia (dias)</label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input id="garantia" className="campo w-24" inputMode="numeric" value={garantiaDias ?? ''} onChange={e => setGarantiaDias(e.target.value.trim() ? Number(e.target.value) : null)} />
@@ -575,7 +575,7 @@ export function ServicosDetalhe() {
                     <button type="button" className="btn btn-secundario text-xs" disabled={salvando} onClick={() => dadosOS.salvarOrdem(os.id, { garantia_dias: garantiaDias }).then(() => { toast.sucesso('Garantia salva.'); carregar() }).catch(er => setErro((er as Error).message))}>Salvar garantia</button>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">{dica}</p>
+                <p className="mt-1 text-[11px] text-texto-2">{dica}</p>
               </div>
 
               <button
@@ -586,7 +586,7 @@ export function ServicosDetalhe() {
               >
                 Entregar
               </button>
-              {faltaCentavos > 0 && <p className="mt-1 text-center text-[11px] text-slate-500">Registre o pagamento total para liberar a entrega.</p>}
+              {faltaCentavos > 0 && <p className="mt-1 text-center text-[11px] text-texto-2">Registre o pagamento total para liberar a entrega.</p>}
             </Secao>
           )}
 
@@ -602,7 +602,7 @@ export function ServicosDetalhe() {
               <Campo rotulo="Cliente" className="col-span-2">{os.cliente_nome}</Campo>
               {os.cliente_telefone && (
                 <Campo rotulo="Telefone">
-                  <a href={`tel:${os.cliente_telefone.replace(/\D/g, '')}`} className="inline-flex items-center gap-1 hover:text-ponto hover:underline">
+                  <a href={`tel:${os.cliente_telefone.replace(/\D/g, '')}`} className="inline-flex items-center gap-1 hover:text-tinta hover:underline">
                     <Phone className="size-3" /> {os.cliente_telefone}
                   </a>
                 </Campo>
@@ -613,7 +613,7 @@ export function ServicosDetalhe() {
                 <Campo rotulo="IMEI / série" className="col-span-2">
                   <span className="flex items-center gap-1.5">
                     <span className="font-mono text-[12px]">{os.aparelho_serie_imei}</span>
-                    <button type="button" className="rounded p-0.5 text-slate-400 transition hover:bg-superficie hover:text-ponto" onClick={copiarIMEI} aria-label="Copiar IMEI">
+                    <button type="button" className="rounded p-0.5 text-texto-3 transition hover:bg-chao hover:text-tinta" onClick={copiarIMEI} aria-label="Copiar IMEI">
                       <Copy className="size-3" />
                     </button>
                   </span>
@@ -637,38 +637,38 @@ export function ServicosDetalhe() {
 
           <Secao icone={Banknote} titulo="Financeiro" descricao={os.status === 'entregue' ? 'Pagamento e entrega' : 'Total, pagamentos e saldo'}>
             <div className="grid grid-cols-3 gap-1.5">
-              <div className="rounded-lg bg-superficie p-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Total</p>
-                <p className="mt-0.5 text-[13px] font-bold tabular-nums text-ponto">{formatarReais(totalCentavos)}</p>
+              <div className="rounded-lg bg-chao p-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-texto-3">Total</p>
+                <p className="mt-0.5 text-[13px] font-bold tabular-nums text-tinta">{formatarReais(totalCentavos)}</p>
               </div>
-              <div className="rounded-lg bg-emerald-50 p-2">
+              <div className="rounded-lg bg-sucesso-fundo p-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-marca-escura/70">Pago</p>
                 <p className="mt-0.5 text-[13px] font-bold tabular-nums text-marca-escura">{formatarReais(pagoCentavos)}</p>
               </div>
-              <div className={cx('rounded-lg p-2', faltaCentavos > 0 ? 'bg-red-50' : 'bg-emerald-50')}>
-                <p className={cx('text-[10px] font-semibold uppercase tracking-wide', faltaCentavos > 0 ? 'text-red-700/70' : 'text-marca-escura/70')}>
+              <div className={cx('rounded-lg p-2', faltaCentavos > 0 ? 'bg-erro-fundo' : 'bg-sucesso-fundo')}>
+                <p className={cx('text-[10px] font-semibold uppercase tracking-wide', faltaCentavos > 0 ? 'text-erro/70' : 'text-marca-escura/70')}>
                   {faltaCentavos > 0 ? 'Falta' : 'Quitado'}
                 </p>
-                <p className={cx('mt-0.5 text-[13px] font-bold tabular-nums', faltaCentavos > 0 ? 'text-red-800' : 'text-marca-escura')}>{formatarReais(faltaCentavos)}</p>
+                <p className={cx('mt-0.5 text-[13px] font-bold tabular-nums', faltaCentavos > 0 ? 'text-erro' : 'text-marca-escura')}>{formatarReais(faltaCentavos)}</p>
               </div>
             </div>
 
             <div className="mt-2.5">
-              <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pctPago}%` }} />
+              <div className="h-1.5 overflow-hidden rounded-full bg-chao">
+                <div className="h-full rounded-full bg-marca" style={{ width: `${pctPago}%` }} />
               </div>
-              <p className="mt-1 text-[10px] text-slate-500">
+              <p className="mt-1 text-[10px] text-texto-2">
                 {pagoCentavos > 0 ? `${pctPago}% pago` : 'Nenhum pagamento registrado'}
               </p>
             </div>
 
             {detalhe.pagamentos.length > 0 && (
-              <ul className="mt-2 divide-y divide-slate-100">
+              <ul className="mt-2 divide-y divide-borda">
                 {detalhe.pagamentos.map(p => (
                   <li key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
                     <span className="min-w-0">
-                      <span className="font-medium text-slate-700">{(NOME_FORMA as Record<string, string>)[p.forma] ?? p.forma}</span>
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="font-medium text-texto">{(NOME_FORMA as Record<string, string>)[p.forma] ?? p.forma}</span>
+                      <span className="block text-[10px] text-texto-3">
                         {formatarDataHora(p.registrado_em)}
                         {p.registrado_por_nome ? ` · ${p.registrado_por_nome}` : ''}
                       </span>
@@ -680,7 +680,7 @@ export function ServicosDetalhe() {
             )}
 
             {os.status === 'entregue' && (
-              <p className="mt-2 border-t border-borda-loja pt-2 text-[11px] text-slate-500">
+              <p className="mt-2 border-t border-borda pt-2 text-[11px] text-texto-2">
                 Entregue em {os.entregue_em ? formatarData(os.entregue_em.slice(0, 10)) : '—'}
                 {os.entregue_por_nome ? ` por ${os.entregue_por_nome}` : ''}.
               </p>
@@ -710,10 +710,10 @@ export function ServicosDetalhe() {
 
       {/* Modal cancelar */}
       <Modal aberto={modalCancelar} aoFechar={() => setModalCancelar(false)} titulo="Cancelar ordem de serviço">
-        <p className="text-sm text-slate-600">A OS fica registrada como Cancelada, com o seu nome, e não pode mais ser alterada.</p>
+        <p className="text-sm text-texto-2">A OS fica registrada como Cancelada, com o seu nome, e não pode mais ser alterada.</p>
         <label className="rotulo" htmlFor="motivo">Motivo *</label>
         <textarea id="motivo" className="campo" rows={3} placeholder="Ex.: cliente não aprovou o orçamento" value={motivoCancel} onChange={e => setMotivoCancel(e.target.value)} />
-        {motivoCancel.trim().length > 0 && motivoCancel.trim().length < 3 && <p className="text-xs text-red-600">Descreva o motivo (mínimo de 3 letras).</p>}
+        {motivoCancel.trim().length > 0 && motivoCancel.trim().length < 3 && <p className="text-xs text-erro">Descreva o motivo (mínimo de 3 letras).</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" className="btn btn-secundario flex-1" onClick={() => setModalCancelar(false)}>Voltar</button>
           <button type="button" className="btn btn-perigo flex-1" disabled={salvando || motivoCancel.trim().length < 3} onClick={cancelar}>Cancelar OS</button>
@@ -722,7 +722,7 @@ export function ServicosDetalhe() {
 
       {/* Modal entregar */}
       <Modal aberto={modalEntregar} aoFechar={() => setModalEntregar(false)} titulo="Entregar">
-        <p className="text-sm text-slate-600">Entregar o aparelho para {os.cliente_nome}? As peças do estoque são baixadas agora e a OS {numeroOS(os.numero)} não pode mais ser alterada.</p>
+        <p className="text-sm text-texto-2">Entregar o aparelho para {os.cliente_nome}? As peças do estoque são baixadas agora e a OS {numeroOS(os.numero)} não pode mais ser alterada.</p>
         {erroEntrega && <div className="mt-3"><Aviso tom="erro">{erroEntrega}</Aviso></div>}
         <div className="mt-4 flex gap-2">
           <button type="button" className="btn btn-secundario flex-1" onClick={() => setModalEntregar(false)}>Voltar</button>
@@ -744,8 +744,8 @@ export function ServicosDetalhe() {
 function Campo({ rotulo, children, className }: { rotulo: string; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{rotulo}</dt>
-      <dd className="mt-0.5 text-[13px] leading-5 text-slate-800">{children}</dd>
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-texto-3">{rotulo}</dt>
+      <dd className="mt-0.5 text-[13px] leading-5 text-tinta">{children}</dd>
     </div>
   )
 }

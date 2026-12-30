@@ -8,10 +8,10 @@ const GRAVIDADES = ['info', 'aviso', 'erro', 'critico'] as const
 const STATUS = ['novo', 'em_analise', 'resolvido', 'recorrente'] as const
 
 const COR_GRAVIDADE: Record<string, string> = {
-  info: 'bg-slate-100 text-slate-700',
-  aviso: 'bg-amber-100 text-amber-800',
-  erro: 'bg-red-100 text-red-800',
-  critico: 'bg-red-200 text-red-900 font-bold',
+  info: 'bg-chao text-texto',
+  aviso: 'bg-alerta-fundo text-alerta',
+  erro: 'bg-erro-fundo text-erro',
+  critico: 'bg-erro-fundo text-erro font-bold',
 }
 
 export function AdminObservabilidade() {
@@ -77,7 +77,7 @@ export function AdminObservabilidade() {
   return (
     <div className="space-y-4">
       <Cabecalho titulo="Logs da plataforma" subtitulo="Erros e eventos de todas as lojas, agrupados por semelhança." />
-      {erro && <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">{erro}</div>}
+      {erro && <div className="rounded-xl border border-erro/25 bg-erro-fundo px-3.5 py-2.5 text-sm text-erro">{erro}</div>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
         <Kpi titulo="Grupos distintos" valor={grupos.length} icone={Activity} tom={grupos.length > 0 ? 'vermelho' : 'neutro'} detalhe="fingerprints únicos" />
@@ -127,14 +127,14 @@ export function AdminObservabilidade() {
         <Vazio icone={Activity} titulo="Nenhum erro no período" texto="Nenhum erro registrado com os filtros atuais." />
       )}
       {!carregando && grupos.length > 0 && (
-        <div className="cartao divide-y divide-slate-100 overflow-hidden">
+        <div className="cartao divide-y divide-borda overflow-hidden">
           {grupos.map(g => (
             <div key={g.fingerprint} className="px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-xs text-slate-500">{g.fingerprint}</p>
-                  <p className="mt-1 text-sm font-medium text-slate-800 line-clamp-2">{g.mensagem}</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="font-mono text-xs text-texto-2">{g.fingerprint}</p>
+                  <p className="mt-1 text-sm font-medium text-tinta line-clamp-2">{g.mensagem}</p>
+                  <p className="mt-1 text-xs text-texto-2">
                     {g.contagem} ocorrência(s) · {g.lojas} loja(s) · {g.usuarios} usuário(s) · de {formatarDataHora(g.primeira)} a {formatarDataHora(g.ultima)}
                   </p>
                 </div>
@@ -153,25 +153,25 @@ export function AdminObservabilidade() {
       {fingerprintAtivo && (
         <div className="cartao space-y-3 p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-ponto">Ocorrências — {fingerprintAtivo}</h2>
+            <h2 className="text-sm font-semibold text-tinta">Ocorrências — {fingerprintAtivo}</h2>
             <button type="button" className="btn btn-fantasma text-xs" onClick={() => { setFingerprintAtivo(null); setOcorrencias([]) }}>Fechar</button>
           </div>
           {ocorrencias.length === 0 ? (
-            <p className="text-sm text-slate-500">Nenhuma ocorrência.</p>
+            <p className="text-sm text-texto-2">Nenhuma ocorrência.</p>
           ) : (
             <div className="space-y-2">
               {ocorrencias.map(o => (
-                <div key={o.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                <div key={o.id} className="rounded-xl border border-borda p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_GRAVIDADE[o.gravidade] ?? 'bg-slate-100 text-slate-700')}>{o.gravidade}</span>
-                    <span className="text-xs text-slate-500">{formatarDataHora(o.criado_em)}</span>
-                    {o.modulo && <span className="text-xs text-slate-500">· {o.modulo}</span>}
+                    <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_GRAVIDADE[o.gravidade] ?? 'bg-chao text-texto')}>{o.gravidade}</span>
+                    <span className="text-xs text-texto-2">{formatarDataHora(o.criado_em)}</span>
+                    {o.modulo && <span className="text-xs text-texto-2">· {o.modulo}</span>}
                   </div>
-                  <p className="mt-1 text-slate-700 line-clamp-3">{o.mensagem}</p>
-                  {o.stack && <pre className="mt-2 max-h-24 overflow-auto rounded bg-slate-50 p-2 text-xs text-slate-600">{o.stack}</pre>}
+                  <p className="mt-1 text-texto line-clamp-3">{o.mensagem}</p>
+                  {o.stack && <pre className="mt-2 max-h-24 overflow-auto rounded bg-chao p-2 text-xs text-texto-2">{o.stack}</pre>}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {STATUS.map(s => (
-                      <button key={s} type="button" className={cx('btn btn-fantasma px-2 py-1 text-xs', o.status === s && 'bg-slate-200')} onClick={() => mudarStatus(o.id, s)}>
+                      <button key={s} type="button" className={cx('btn btn-fantasma px-2 py-1 text-xs', o.status === s && 'bg-borda')} onClick={() => mudarStatus(o.id, s)}>
                         {s}
                       </button>
                     ))}

@@ -15,7 +15,7 @@ export function AdminLayout() {
     adminSouAdmin().then(setAdmin).catch(() => setAdmin(false))
   }, [])
 
-  if (admin === null) return <div className="flex min-h-dvh items-center justify-center text-slate-500">Carregando...</div>
+  if (admin === null) return <div className="flex min-h-dvh items-center justify-center text-texto-2">Carregando...</div>
   if (!admin) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-6">
@@ -35,36 +35,36 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-dvh lg:pl-[236px]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col border-r border-borda-loja bg-superficie lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col border-r border-borda bg-papel lg:flex">
         <div className="space-y-5 px-4 py-5">
           <Marca titulo="ponto" subtitulo="área da plataforma" />
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pt-1">
           {itens.map(item => (
-            <NavLink key={item.para} to={item.para} className={({ isActive }) => `flex items-center gap-3 rounded-[9px] px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-letreiro text-ponto' : 'text-slate-600 hover:bg-white hover:text-ponto'}`}>
+            <NavLink key={item.para} to={item.para} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-botao px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-sinal font-semibold text-sobre-sinal' : 'text-texto-2 hover:bg-chao hover:text-tinta'}`}>
               <item.icone className="size-5" />
               <span className="flex-1">{item.rotulo}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-borda-loja p-3">
+        <div className="border-t border-borda p-3">
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <Avatar nome={usuario?.nome} tamanho="sm" className="bg-letreiro text-ponto" />
+            <Avatar nome={usuario?.nome} tamanho="sm" className="bg-sinal text-sobre-sinal" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-800">{usuario?.nome}</p>
-              <p className="text-xs text-slate-500">Super admin</p>
+              <p className="truncate text-sm font-semibold text-tinta">{usuario?.nome}</p>
+              <p className="text-xs text-texto-2">Super admin</p>
             </div>
-            <button onClick={sair} className="btn btn-fantasma p-2" title="Sair" aria-label="Sair">
+            <button onClick={sair} className="btn btn-fantasma min-h-11 min-w-11 p-2" title="Sair" aria-label="Sair">
               <LogOut className="size-4.5" />
             </button>
           </div>
-          <Link to="/painel" className="mt-2 flex items-center gap-2 text-xs text-slate-500 hover:text-ponto">
+          <Link to="/painel" className="mt-2 flex items-center gap-2 text-xs text-texto-2 hover:text-tinta">
             <ArrowLeft className="size-3.5" /> Voltar para a loja
           </Link>
         </div>
       </aside>
       <div className="space-y-2 px-4 pt-3 sm:px-6 lg:px-10">
-        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
+        <div className="rounded-xl border border-info/25 bg-info-fundo px-3.5 py-2.5 text-sm text-info">
           Área da plataforma. Você está fora da visão de uma loja. Tudo o que você consultar aqui é registrado em auditoria.
         </div>
       </div>
