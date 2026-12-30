@@ -2,14 +2,72 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Verde é semântico (sucesso); Ponto usa tinta escura e amarelo letreiro como marca. */
+
+  /* Identidade "ponto": neutros quentes + tinta + sinal amarelo.
+     Os valores do tema escuro ficam em :root[data-tema="escuro"] (mais abaixo). */
+  --color-tinta: #171717;
+  --color-texto: #26251f;
+  --color-texto-2: #6b6b66;
+  --color-texto-3: #9a978e;
+  --color-papel: #ffffff;
+  --color-chao: #f5f3ee;
+  --color-borda: #e7e4dc;
+  --color-borda-forte: #d5d1c6;
+  --color-sinal: #f4c542;
+  --color-sinal-escura: #c79a1e;
+  /* Tinta fixa sobre o amarelo (o texto do menu ativo e do FAB no escuro). */
+  --color-sobre-sinal: #171717;
   --color-marca: #16845b;
   --color-marca-escura: #12543d;
-  --color-ponto: #171717;
-  --color-letreiro: #f4c542;
-  --color-superficie: #fafaf8;
-  --color-borda-loja: #e9e9e6;
-  --color-texto-secundario: #626970;
+  --color-sucesso-fundo: #eaf5ef;
+  --color-alerta: #b54708;
+  --color-alerta-fundo: #fdf3e0;
+  --color-erro: #b42318;
+  --color-erro-fundo: #fdecea;
+  --color-info: #175cd3;
+  --color-info-fundo: #ecf1fc;
+
+  /* Aliases legados: mantêm os nomes antigos apontando para os tokens novos. */
+  --color-ponto: var(--color-tinta);
+  --color-letreiro: var(--color-sinal);
+  --color-superficie: var(--color-chao);
+  --color-borda-loja: var(--color-borda);
+  --color-texto-secundario: var(--color-texto-2);
+
+  --radius-botao: 10px;
+  --radius-cartao: 14px;
+  --radius-camada: 20px;
+  --shadow-cartao: 0 1px 2px rgba(23, 23, 23, 0.06);
+  --shadow-camada: 0 12px 32px -8px rgba(23, 23, 23, 0.25);
+}
+
+/* Modo escuro: mesmos nomes de token, valores aprovados (contraste AA em memoria/spec-modo-escuro.md §3). */
+:root[data-tema="claro"] {
+  color-scheme: light;
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --color-tinta: #f2efe9;
+  --color-texto: #f2efe9;
+  --color-texto-2: #a8a49b;
+  --color-texto-3: #8a867c;
+  --color-papel: #201e1a;
+  --color-chao: #171512;
+  --color-borda: #35322c;
+  --color-borda-forte: #686251;
+  --color-sinal: #f4c542;
+  --color-sinal-escura: #f4c542;
+  --color-marca: #5fcb95;
+  --color-marca-escura: #86d9b0;
+  --color-sucesso-fundo: #24382e;
+  --color-alerta: #e8b65c;
+  --color-alerta-fundo: #38301d;
+  --color-erro: #f4837c;
+  --color-erro-fundo: #3a2320;
+  --color-info: #9cc0f5;
+  --color-info-fundo: #22303f;
+  --shadow-cartao: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-camada: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
 }
 
 @layer base {
@@ -20,7 +78,7 @@
        atrás do cabeçalho fixo nem da barra de navegação inferior. */
     scroll-padding-top: 4.5rem;
     scroll-padding-bottom: 7rem;
-    @apply bg-white;
+    @apply bg-chao;
   }
   @media (min-width: 1024px) {
     html {
@@ -29,65 +87,174 @@
     }
   }
   body {
-    @apply bg-white text-slate-900 antialiased;
+    @apply bg-chao text-texto antialiased;
   }
   input[type='date'] {
     min-height: 2.75rem;
+  }
+  :where(a, button, [role='button'], summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-sinal);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-[9px] px-4 py-2.5 text-sm font-semibold transition
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-letreiro focus-visible:ring-offset-2
+    @apply inline-flex min-h-11 min-w-11 select-none items-center justify-center gap-2 rounded-botao px-4 py-2.5 text-sm font-semibold transition duration-150
       active:scale-[.98] disabled:pointer-events-none disabled:opacity-50;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
   .btn-primario {
-    @apply bg-ponto text-white hover:bg-neutral-800;
+    @apply bg-tinta text-papel hover:bg-tinta/86;
   }
   .btn-secundario {
-    @apply border border-slate-200 bg-white text-slate-700 hover:bg-superficie;
+    @apply border border-borda bg-papel text-texto hover:border-borda-forte;
   }
   .btn-perigo {
-    @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
+    @apply shadow-sm;
+    background-color: #c0362c;
+    color: #ffffff;
+  }
+  .btn-perigo:hover {
+    background-color: #a62d24;
   }
   .btn-fantasma {
-    @apply text-slate-600 hover:bg-superficie;
+    @apply text-texto-2 hover:bg-chao hover:text-texto;
   }
   .btn-grande {
-    @apply rounded-2xl px-5 py-3.5 text-base;
+    @apply min-h-12 rounded-botao px-5 py-3.5 text-base;
   }
   .campo {
-    @apply block w-full rounded-[9px] border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none transition
-      placeholder:text-slate-400 focus:border-ponto focus:ring-4 focus:ring-letreiro/40 disabled:bg-superficie sm:text-sm;
+    @apply block min-h-11 w-full rounded-botao border border-borda bg-papel px-3.5 py-2.5 text-base text-texto outline-none transition duration-150
+      placeholder:text-texto-3 focus:border-tinta disabled:bg-chao disabled:text-texto-3 sm:text-sm;
+  }
+  .campo:focus,
+  .campo:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-sinal) 40%, transparent);
   }
   .rotulo {
-    @apply mb-1.5 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-[13px] font-semibold text-texto;
   }
   .cartao {
-    @apply rounded-xl border border-borda-loja bg-white;
+    @apply rounded-cartao border border-borda bg-papel shadow-cartao;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] border px-3 py-1.5 text-sm font-medium transition;
+    @apply inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-botao border px-3 py-2 text-sm font-medium transition duration-150;
   }
   .chip-ativo {
-    @apply border-ponto bg-ponto text-white;
+    @apply border-tinta bg-tinta text-papel;
   }
   .chip-inativo {
-    @apply border-slate-200 bg-white text-slate-600 hover:bg-superficie;
+    @apply border-borda bg-papel text-texto-2 hover:border-borda-forte hover:text-texto;
   }
 
   /* Padrão visual de alertas: linha vermelha e linha amarela */
   .linha-vencido,
   .linha-zerado {
-    @apply bg-red-50 text-red-950 shadow-[inset_4px_0_0_var(--color-red-500)];
+    @apply bg-erro-fundo text-tinta shadow-[inset_4px_0_0_var(--color-erro)];
   }
   .linha-vencendo {
-    @apply bg-amber-50 text-amber-950 shadow-[inset_4px_0_0_var(--color-amber-400)];
+    @apply bg-alerta-fundo text-tinta shadow-[inset_4px_0_0_var(--color-alerta)];
   }
   .linha-ok {
-    @apply bg-white;
+    @apply bg-papel;
   }
+}
+
+/* Knob do Segmentado: papel no claro; no escuro vira giz (contraste com o track). */
+.seg-ativo {
+  background-color: var(--color-papel);
+  color: var(--color-tinta);
+  box-shadow: var(--shadow-cartao);
+}
+:root[data-tema='escuro'] .seg-ativo {
+  background-color: var(--color-tinta);
+  color: var(--color-papel);
+}
+
+/* No escuro o botão de perigo vira tonal; sólido só no confirmar do modal. */
+:root[data-tema='escuro'] .btn-perigo {
+  background-color: var(--color-erro-fundo);
+  color: var(--color-erro);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-erro) 42%, transparent);
+}
+:root[data-tema='escuro'] .btn-perigo:hover {
+  background-color: color-mix(in srgb, var(--color-erro-fundo) 86%, var(--color-erro));
+}
+:root[data-tema='escuro'] [data-modal-rodape] .btn-perigo {
+  background-color: #c0362c;
+  color: #ffffff;
+  box-shadow: none;
+}
+:root[data-tema='escuro'] [data-modal-rodape] .btn-perigo:hover {
+  background-color: #a62d24;
+}
+
+/* Ícone amarelo sobre superfície de tinta; no escuro a tinta vira giz e o ícone acompanha. */
+.icone-em-tinta {
+  color: var(--color-sinal);
+}
+:root[data-tema='escuro'] .icone-em-tinta {
+  color: var(--color-sobre-sinal);
+}
+
+/* FAB "Movimentar": tinta + sinal no claro; vira o tile amarelo aceso no escuro. */
+.fab-movimentar {
+  background-color: var(--color-tinta);
+  color: var(--color-sinal);
+}
+:root[data-tema='escuro'] .fab-movimentar {
+  background-color: var(--color-sinal);
+  color: var(--color-sobre-sinal);
+}
+
+/* Scrim do modal: escuro quente nos dois temas. */
+.modal-scrim {
+  background-color: rgba(23, 23, 23, 0.5);
+}
+:root[data-tema='escuro'] .modal-scrim {
+  background-color: rgba(10, 9, 7, 0.72);
+}
+
+/* Variante da marca para fundos sempre escuros (texto branco fixo). */
+.marca-clara {
+  color: #ffffff;
+}
+
+/* Vídeo do leitor de código de barras: sempre escuro, independente do tema. */
+.leitor-fundo {
+  background-color: #0b0a09;
+  color: #f5f3ee;
+  color-scheme: dark;
+}
+.leitor-painel {
+  background-color: #171717;
+}
+.leitor-controle {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.leitor-controle:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+.leitor-lanterna {
+  background-color: #f4c542;
+  color: #171717;
+}
+.leitor-campo {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.leitor-campo::placeholder {
+  color: #b9b5aa;
+}
+.leitor-secundario {
+  color: #cfcbc0;
+}
+.leitor-campo:focus {
+  border-color: #f4c542;
 }
 
 /* Faixas de filtros roláveis no celular, sem barra de rolagem visível */
@@ -101,7 +268,7 @@
 /* Barra de rolagem fina e discreta */
 .barra-fina {
   scrollbar-width: thin;
-  scrollbar-color: #D1D5DB transparent;
+  scrollbar-color: var(--color-borda-forte) transparent;
 }
 .barra-fina::-webkit-scrollbar {
   width: 5px;
@@ -111,7 +278,7 @@
   background: transparent;
 }
 .barra-fina::-webkit-scrollbar-thumb {
-  background: #D1D5DB;
+  background: var(--color-borda-forte);
   border-radius: 999px;
 }
 .barra-fina::-webkit-scrollbar-button {
@@ -147,18 +314,24 @@
   from { opacity: 0; transform: scale(0.96) translateY(8px); }
   to { opacity: 1; }
 }
-.animar-entrada { animation: aparecer 0.28s ease-out both; }
+.animar-entrada { animation: aparecer 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animar-modal { animation: surgir 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-/* Botões e chips já têm transição no @apply; cards ganham um leve "lift" no hover. */
-.cartao { transition: border-color 0.18s ease; }
+/* Cards ganham só elevação de borda no hover (150 ms). */
+.cartao { transition: border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
 @media (hover: hover) {
-  .cartao:hover { border-color: #d7d8d4; }
+  .cartao:hover { border-color: var(--color-borda-forte); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animar-entrada, .animar-modal { animation: none; }
-  .cartao { transition: none; }
+  .animar-entrada, .animar-modal, .stagger-in { animation: none; }
+  .cartao, .btn, .chip, .campo { transition: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Área de vídeo do leitor de código de barras */
@@ -174,7 +347,7 @@
 }
 /* O cupom precisa ser filho direto do <body> (createPortal): na impressão os demais
    filhos do body — inclusive o #root inteiro — ficam ocultos. Ver Cupom.tsx (PDV)
-   e ImpressaoOS.tsx (Serviços). */
+   e ImpressaoOS.tsx (Serviços). Sempre claro, mesmo com o tema escuro ligado. */
 @media print {
   @page {
     size: 80mm auto;
@@ -183,6 +356,7 @@
   html,
   body {
     background: #fff !important;
+    color: #000 !important;
   }
   body > *:not(.cupom-impressao) {
     display: none !important;
@@ -193,5 +367,6 @@
     padding: 3mm 4mm;
     font: 11px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace;
     color: #000;
+    background: #fff;
   }
 }

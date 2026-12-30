@@ -179,10 +179,10 @@ function LeitorAtivo({ aoFechar, aoLer, titulo = 'Escanear código de barras' }:
   // Portal: o leitor pode ser aberto de dentro de outro modal (ex.: produto),
   // e precisa cobrir a janela inteira mesmo com ancestrais transformados.
   return createPortal(
-    <div className="fixed inset-0 z-[110] flex flex-col bg-slate-950 text-white" role="dialog" aria-modal="true" aria-label={titulo} data-modal>
+    <div className="leitor-fundo fixed inset-0 z-[110] flex flex-col" role="dialog" aria-modal="true" aria-label={titulo} data-modal>
       <div className="flex shrink-0 items-center justify-between px-4 py-3">
         <p className="font-semibold">{titulo}</p>
-        <button type="button" onClick={aoFechar} className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Fechar leitor">
+        <button type="button" onClick={aoFechar} className="leitor-controle grid min-h-11 min-w-11 place-items-center rounded-full p-2" aria-label="Fechar leitor">
           <X className="size-5" />
         </button>
       </div>
@@ -191,7 +191,7 @@ function LeitorAtivo({ aoFechar, aoLer, titulo = 'Escanear código de barras' }:
         <div ref={area} className="absolute inset-0" />
         {estado === 'iniciando' && (
           <div className="absolute inset-0 grid place-items-center">
-            <span className="flex items-center gap-2 text-sm text-slate-300">
+            <span className="leitor-secundario flex items-center gap-2 text-sm">
               <LoaderCircle className="size-5 animate-spin" /> Abrindo a câmera...
             </span>
           </div>
@@ -199,23 +199,23 @@ function LeitorAtivo({ aoFechar, aoLer, titulo = 'Escanear código de barras' }:
         {estado === 'erro' && (
           <div className="absolute inset-0 grid place-items-center p-6">
             <div className="max-w-sm text-center">
-              <CameraOff className="mx-auto mb-3 size-10 text-slate-400" />
-              <p className="text-sm text-slate-200">{erro}</p>
+              <CameraOff className="leitor-secundario mx-auto mb-3 size-10" />
+              <p className="text-sm">{erro}</p>
             </div>
           </div>
         )}
         {estado === 'lendo' && (
-          <p className="absolute inset-x-0 bottom-4 text-center text-sm font-medium text-white drop-shadow">
+          <p className="absolute inset-x-0 bottom-4 text-center text-sm font-medium drop-shadow">
             Aponte para o código de barras da embalagem
           </p>
         )}
       </div>
 
-      <div className="pb-seguro space-y-3 bg-slate-900 px-4 pt-4">
+      <div className="leitor-painel pb-seguro space-y-3 px-4 pt-4">
         {lanterna !== null && (
           <button
             onClick={alternarLanterna}
-            className={cx('btn w-full', lanterna ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white hover:bg-white/20')}
+            className={cx('btn w-full', lanterna ? 'leitor-lanterna' : 'leitor-controle')}
           >
             {lanterna ? <FlashlightOff className="size-5" /> : <Flashlight className="size-5" />}
             {lanterna ? 'Desligar lanterna' : 'Ligar lanterna'}
@@ -223,13 +223,13 @@ function LeitorAtivo({ aoFechar, aoLer, titulo = 'Escanear código de barras' }:
         )}
         <form onSubmit={confirmarDigitado} className="flex gap-2 pb-4">
           <div className="relative flex-1">
-            <Keyboard className="pointer-events-none absolute left-3 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+            <Keyboard className="leitor-secundario pointer-events-none absolute left-3 top-1/2 size-4.5 -translate-y-1/2" />
             <input
               value={digitado}
               onChange={e => setDigitado(e.target.value)}
               inputMode="numeric"
               placeholder="Ou digite o código"
-              className="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 pl-10 pr-3 text-base text-white outline-none placeholder:text-slate-400 focus:border-emerald-400"
+              className="leitor-campo w-full rounded-xl py-2.5 pl-10 pr-3 text-base outline-none"
             />
           </div>
           <button className="btn btn-primario" disabled={!digitado.trim()}>

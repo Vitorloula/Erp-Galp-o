@@ -71,9 +71,9 @@ export function Login() {
     return (
       <TelaCheia>
         <div className="space-y-3 text-center">
-          <CircleCheck className="mx-auto size-10 text-emerald-600" />
-          <h1 className="text-lg font-bold text-slate-900">{enviado === 'confirmacao' ? 'Confirme seu e-mail' : 'Verifique seu e-mail'}</h1>
-          <p className="text-sm text-slate-600">
+          <CircleCheck className="mx-auto size-10 text-marca-escura" />
+          <h1 className="text-lg font-bold text-tinta">{enviado === 'confirmacao' ? 'Confirme seu e-mail' : 'Verifique seu e-mail'}</h1>
+          <p className="text-sm text-texto-2">
             {enviado === 'confirmacao' ? (
               <>Enviamos um link para <strong>{email}</strong>. Depois de confirmar, você já entra no sistema.</>
             ) : (
@@ -91,7 +91,7 @@ export function Login() {
     <TelaCheia>
       <form onSubmit={enviar} className="space-y-4">
         {convite?.situacao === 'valido' && (
-          <div className="flex gap-2.5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+          <div className="flex gap-2.5 rounded-xl bg-sucesso-fundo p-3 text-sm text-marca-escura">
             <MailOpen className="mt-0.5 size-4.5 shrink-0" />
             <p>
               Você foi convidado para <strong>{convite.empresa}</strong> como {NOME_PAPEL[convite.papel]}. Entre ou crie sua conta para aceitar.
@@ -100,8 +100,8 @@ export function Login() {
         )}
         {modo === 'recuperar' ? (
           <div>
-            <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900"><KeyRound className="size-5 text-marca" /> Esqueci minha senha</h1>
-            <p className="mt-1 text-sm text-slate-500">Informe seu e-mail para receber o link de uma nova senha.</p>
+            <h1 className="flex items-center gap-2 text-lg font-bold text-tinta"><KeyRound className="size-5 text-marca" /> Esqueci minha senha</h1>
+            <p className="mt-1 text-sm text-texto-2">Informe seu e-mail para receber o link de uma nova senha.</p>
           </div>
         ) : (
           <>
@@ -113,7 +113,7 @@ export function Login() {
                 { valor: 'criar', rotulo: 'Criar conta' },
               ]}
             />
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-texto-2">
               {modo === 'entrar' ? 'Você só precisa entrar uma vez neste aparelho.' : 'Crie sua conta para cadastrar sua empresa ou aceitar um convite.'}
             </p>
           </>
@@ -147,7 +147,7 @@ export function Login() {
           {modo === 'entrar' ? (enviando ? 'Entrando...' : 'Entrar') : modo === 'criar' ? (enviando ? 'Criando...' : 'Criar conta') : 'Enviar link'}
         </button>
         {TURNSTILE_ATIVO && !token && (
-          <p className="text-center text-xs text-slate-500" aria-live="polite">Complete a verificação de segurança para continuar.</p>
+          <p className="text-center text-xs text-texto-2" aria-live="polite">Complete a verificação de segurança para continuar.</p>
         )}
         {modo === 'entrar' && (
           <button type="button" className="w-full text-center text-sm font-medium text-marca-escura hover:underline" onClick={() => mudar('recuperar')}>
@@ -160,7 +160,7 @@ export function Login() {
           </button>
         )}
       </form>
-      <p className="mt-4 text-center text-xs text-slate-500">
+      <p className="mt-4 text-center text-xs text-texto-2">
         Ao entrar, você concorda com os{' '}
         <a className="font-medium underline hover:text-marca-escura" href="/termos.html" target="_blank" rel="noreferrer">Termos de Uso</a>
         {' '}e a{' '}
@@ -175,7 +175,7 @@ function Campo({ id, rotulo, icone: Icone, children }: { id: string; rotulo: str
     <div>
       <label className="rotulo" htmlFor={id}>{rotulo}</label>
       <div className="relative">
-        <Icone className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+        <Icone className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-texto-3" />
         {children}
       </div>
     </div>
@@ -211,8 +211,8 @@ export function NovaSenha() {
     <TelaCheia>
       <form onSubmit={salvar} className="space-y-4">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900"><KeyRound className="size-5 text-marca" /> Nova senha</h1>
-          <p className="mt-1 text-sm text-slate-500">Olá, {usuario?.nome}. Escolha a nova senha de acesso.</p>
+          <h1 className="flex items-center gap-2 text-lg font-bold text-tinta"><KeyRound className="size-5 text-marca" /> Nova senha</h1>
+          <p className="mt-1 text-sm text-texto-2">Olá, {usuario?.nome}. Escolha a nova senha de acesso.</p>
         </div>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         <Campo id="nova-senha" rotulo="Nova senha" icone={Lock}>

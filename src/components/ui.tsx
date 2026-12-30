@@ -30,7 +30,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-slate-500">
+    <div className="flex items-center justify-center gap-2 py-16 text-texto-2">
       <LoaderCircle className="size-5 animate-spin" />
       <span className="text-sm">{texto}</span>
     </div>
@@ -40,21 +40,21 @@ export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
 export function Vazio({ icone: Icone, titulo, texto, children }: { icone: LucideIcon; titulo: string; texto?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-3 rounded-2xl bg-slate-100 p-3 text-slate-400">
-        <Icone className="size-7" />
+      <div className="mb-3 grid size-12 place-items-center rounded-cartao bg-chao text-texto-3">
+        <Icone className="size-6" />
       </div>
-      <p className="font-semibold text-slate-800">{titulo}</p>
-      {texto && <p className="mt-1 max-w-sm text-sm text-slate-500">{texto}</p>}
+      <p className="text-sm font-semibold text-tinta">{titulo}</p>
+      {texto && <p className="mt-1 max-w-sm text-xs leading-5 text-texto-2">{texto}</p>}
       {children && <div className="mt-4">{children}</div>}
     </div>
   )
 }
 
 const ESTILO_SITUACAO: Record<Situacao, { classe: string; icone: LucideIcon }> = {
-  vencido: { classe: 'bg-red-100 text-red-800 ring-red-200', icone: OctagonAlert },
-  zerado: { classe: 'bg-red-100 text-red-800 ring-red-200', icone: PackageX },
-  vencendo: { classe: 'bg-amber-100 text-amber-900 ring-amber-200', icone: Clock },
-  ok: { classe: 'bg-emerald-50 text-marca-escura ring-emerald-200', icone: CircleCheck },
+  vencido: { classe: 'bg-erro-fundo text-erro ring-erro/25', icone: OctagonAlert },
+  zerado: { classe: 'bg-erro-fundo text-erro ring-erro/25', icone: PackageX },
+  vencendo: { classe: 'bg-alerta-fundo text-alerta ring-alerta/25', icone: Clock },
+  ok: { classe: 'bg-sucesso-fundo text-marca-escura ring-marca/25', icone: CircleCheck },
 }
 
 export function BadgeSituacao({ situacao, validade, curto }: { situacao: Situacao; validade: string | null; curto?: boolean }) {
@@ -71,10 +71,10 @@ export function BadgeSituacao({ situacao, validade, curto }: { situacao: Situaca
 }
 
 const ESTILO_REPOSICAO: Record<SituacaoReposicao, { classe: string; icone: LucideIcon; texto: string }> = {
-  abaixo: { classe: 'bg-amber-100 text-amber-900 ring-amber-200', icone: TrendingDown, texto: 'Repor' },
-  no_minimo: { classe: 'bg-amber-50 text-amber-800 ring-amber-200', icone: Equal, texto: 'No mínimo' },
-  acima: { classe: 'bg-emerald-50 text-marca-escura ring-emerald-200', icone: CircleCheck, texto: 'OK' },
-  sem_minimo: { classe: 'bg-slate-100 text-slate-600 ring-slate-200', icone: Minus, texto: 'Sem mínimo' },
+  abaixo: { classe: 'bg-alerta-fundo text-alerta ring-alerta/25', icone: TrendingDown, texto: 'Repor' },
+  no_minimo: { classe: 'bg-alerta-fundo text-alerta ring-alerta/25', icone: Equal, texto: 'No mínimo' },
+  acima: { classe: 'bg-sucesso-fundo text-marca-escura ring-marca/25', icone: CircleCheck, texto: 'OK' },
+  sem_minimo: { classe: 'bg-chao text-texto-2 ring-borda', icone: Minus, texto: 'Sem mínimo' },
 }
 
 export interface BadgeReposicaoProps {
@@ -106,7 +106,7 @@ export interface CoberturaProps {
 
 /** "1,6×" = quantas vezes o saldo cobre o estoque mínimo. */
 export function Cobertura({ saldo, minimo, unidade }: CoberturaProps) {
-  if (minimo === null || minimo <= 0) return <span className="text-xs text-slate-400">—</span>
+  if (minimo === null || minimo <= 0) return <span className="text-xs text-texto-3">—</span>
   const vezes = Math.round((saldo / minimo) * 100) / 100
   const texto = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(vezes)
   return (
@@ -117,15 +117,15 @@ export function Cobertura({ saldo, minimo, unidade }: CoberturaProps) {
 }
 
 const ESTILO_TIPO: Record<TipoMov, { classe: string; icone: LucideIcon }> = {
-  ENTRADA: { classe: 'bg-emerald-100 text-marca-escura', icone: ArrowDownToLine },
-  SAIDA: { classe: 'bg-[#F3F4F6] text-[#4B5563]', icone: ArrowUpFromLine },
-  AJUSTE: { classe: 'bg-violet-100 text-violet-800', icone: SlidersHorizontal },
-  CORRECAO: { classe: 'bg-violet-100 text-violet-800', icone: RotateCcw },
-  VENDA: { classe: 'bg-sky-100 text-sky-800', icone: ShoppingCart },
-  CANCELAMENTO_VENDA: { classe: 'bg-amber-100 text-amber-800', icone: Undo2 },
-  DEVOLUCAO: { classe: 'bg-emerald-100 text-marca-escura', icone: Undo2 },
-  TRANSF_SAIDA: { classe: 'bg-sky-100 text-sky-800', icone: ArrowRightLeft },
-  TRANSF_ENTRADA: { classe: 'bg-emerald-100 text-marca-escura', icone: ArrowRightLeft },
+  ENTRADA: { classe: 'bg-sucesso-fundo text-marca-escura', icone: ArrowDownToLine },
+  SAIDA: { classe: 'bg-chao text-texto-2', icone: ArrowUpFromLine },
+  AJUSTE: { classe: 'bg-info-fundo text-info', icone: SlidersHorizontal },
+  CORRECAO: { classe: 'bg-info-fundo text-info', icone: RotateCcw },
+  VENDA: { classe: 'bg-info-fundo text-info', icone: ShoppingCart },
+  CANCELAMENTO_VENDA: { classe: 'bg-alerta-fundo text-alerta', icone: Undo2 },
+  DEVOLUCAO: { classe: 'bg-sucesso-fundo text-marca-escura', icone: Undo2 },
+  TRANSF_SAIDA: { classe: 'bg-info-fundo text-info', icone: ArrowRightLeft },
+  TRANSF_ENTRADA: { classe: 'bg-sucesso-fundo text-marca-escura', icone: ArrowRightLeft },
 }
 
 export function BadgeTipo({ tipo }: { tipo: TipoMov }) {
@@ -228,35 +228,37 @@ export function Modal({
    * no topo, além de ficar preso atrás da sidebar. O portal mantém o modal imune
    * a transform/overflow/stacking contexts de qualquer tela.
    *
+   * No celular é uma folha inferior (raio só no topo, encostada na base com a
+   * safe-area); no computador é uma janela centralizada com raio 20.
    * Estrutura: container externo (posicionamento e limite de altura) > painel
    * flexível > cabeçalho fixo + corpo com rolagem + rodapé fixo.
    */
   return createPortal(
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-50 flex items-end justify-center p-2 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={idTitulo}
       data-modal
     >
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={aoFechar} aria-hidden="true" />
+      <div className="modal-scrim absolute inset-0 backdrop-blur-[2px]" onClick={aoFechar} aria-hidden="true" />
       <div
         ref={painelRef}
         className={cx(
-          'animar-modal relative flex max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl',
+          'animar-modal relative flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-camada bg-papel shadow-camada sm:max-h-[calc(100dvh-2rem)] sm:rounded-camada',
           largura,
         )}
         data-modal-painel
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-          <h2 id={idTitulo} className="min-w-0 truncate text-base font-semibold text-slate-900">{titulo}</h2>
-          <button type="button" className="btn btn-fantasma -mr-2 shrink-0 p-2" onClick={aoFechar} aria-label="Fechar">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-borda px-5 py-3.5">
+          <h2 id={idTitulo} className="min-w-0 truncate text-base font-semibold text-tinta">{titulo}</h2>
+          <button type="button" className="btn btn-fantasma -mr-2 min-h-11 min-w-11 shrink-0 p-2" onClick={aoFechar} aria-label="Fechar">
             <X className="size-5" />
           </button>
         </div>
         {subcabecalho && (
-          <div className="shrink-0 border-b border-slate-100 px-5 py-2" data-modal-subcabecalho>
+          <div className="shrink-0 border-b border-borda px-5 py-2" data-modal-subcabecalho>
             {subcabecalho}
           </div>
         )}
@@ -264,7 +266,7 @@ export function Modal({
           {children}
         </div>
         {rodape && (
-          <div className="flex shrink-0 gap-2 border-t border-slate-100 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-modal-rodape>
+          <div className="flex shrink-0 gap-2 border-t border-borda bg-papel px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-modal-rodape>
             {rodape}
           </div>
         )}
@@ -292,22 +294,29 @@ export function Kpi({
   className?: string
 }) {
   const tons = {
-    neutro: 'bg-slate-100 text-slate-600',
-    vermelho: 'bg-red-50 text-red-700',
-    amarelo: 'bg-[#fff8dd] text-[#826a1d]',
-    verde: 'bg-emerald-50 text-marca',
+    neutro: 'bg-chao text-texto-2',
+    vermelho: 'bg-erro-fundo text-erro',
+    amarelo: 'bg-alerta-fundo text-alerta',
+    verde: 'bg-sucesso-fundo text-marca-escura',
   }
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag onClick={onClick} className={cx('cartao rounded-2xl flex min-h-[118px] w-full flex-col gap-2.5 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 active:scale-[0.99]', onClick && 'cursor-pointer', className)}>
+    <Tag
+      onClick={onClick}
+      className={cx(
+        'cartao flex min-h-[118px] w-full flex-col gap-2.5 p-4 text-left shadow-none transition-shadow duration-150 hover:shadow-cartao',
+        onClick && 'cursor-pointer',
+        className,
+      )}
+    >
       <span className="flex w-full items-center justify-between gap-2">
-        <span className="text-xs font-medium text-texto-secundario">{titulo}</span>
+        <span className="text-xs font-medium text-texto-2">{titulo}</span>
         <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg', tons[tom])}>
           <Icone className="size-4" />
         </span>
       </span>
-      <span className="block text-2xl font-bold leading-tight tabular-nums tracking-tight text-ponto">{valor}</span>
-      {detalhe && <span className="block text-[11px] leading-[14px] text-texto-secundario">{detalhe}</span>}
+      <span className="block text-2xl font-bold leading-tight tabular-nums tracking-tight text-tinta max-[359px]:text-xl">{valor}</span>
+      {detalhe && <span className="block text-[11px] leading-[14px] text-texto-2">{detalhe}</span>}
     </Tag>
   )
 }
@@ -318,17 +327,21 @@ export function Segmentado<T extends string>({
   aoMudar,
   className,
   rolavel = false,
+  ariaLabel,
 }: {
   opcoes: { valor: T; rotulo: ReactNode }[]
   valor: T
   aoMudar: (v: T) => void
   className?: string
   rolavel?: boolean
+  ariaLabel?: string
 }) {
   return (
     <div
+      role="group"
+      aria-label={ariaLabel}
       className={cx(
-        'gap-1 rounded-2xl bg-slate-200/70 p-1',
+        'gap-1 rounded-xl border border-borda bg-chao p-1',
         rolavel ? 'flex overflow-x-auto rolagem-x' : 'grid',
         className,
       )}
@@ -341,9 +354,9 @@ export function Segmentado<T extends string>({
           onClick={() => aoMudar(o.valor)}
           aria-current={o.valor === valor ? 'true' : undefined}
           className={cx(
-            'flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition',
+            'flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-botao px-3 py-2 text-sm font-semibold transition duration-150',
             rolavel && 'whitespace-nowrap',
-            o.valor === valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
+            o.valor === valor ? 'seg-ativo bg-papel text-tinta shadow-cartao' : 'text-texto-2 hover:text-tinta',
           )}
         >
           {o.rotulo}
@@ -357,8 +370,8 @@ export function Cabecalho({ titulo, subtitulo, acoes }: { titulo: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold leading-9 tracking-[-1px] text-ponto sm:text-[30px]">{titulo}</h1>
-        {subtitulo && <p className="mt-1 text-sm text-texto-secundario">{subtitulo}</p>}
+        <h1 className="text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-tinta">{titulo}</h1>
+        {subtitulo && <p className="mt-1 text-xs leading-5 text-texto-2">{subtitulo}</p>}
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}
     </div>
@@ -388,38 +401,38 @@ export function Secao({
 }) {
   return (
     <section className={cx('cartao overflow-hidden', className)}>
-      <div className="flex items-start gap-3 border-b border-borda-loja px-4 py-3">
+      <div className="flex items-start gap-3 border-b border-borda px-4 py-3">
         {Icone && (
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-superficie text-slate-500">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-chao text-texto-2">
             <Icone className="size-4" />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="text-[13px] font-semibold leading-5 text-ponto">{titulo}</h2>
-          {descricao && <p className="text-[11px] leading-4 text-texto-secundario">{descricao}</p>}
+          <h2 className="text-[13px] font-semibold leading-5 text-tinta">{titulo}</h2>
+          {descricao && <p className="text-[11px] leading-4 text-texto-2">{descricao}</p>}
         </div>
         {acao && <div className="shrink-0">{acao}</div>}
       </div>
-      <div className="px-4 py-3.5">{children}</div>
-      {rodape && <div className="border-t border-borda-loja bg-superficie px-4 py-3">{rodape}</div>}
+      <div className="px-4 py-4">{children}</div>
+      {rodape && <div className="border-t border-borda bg-chao px-4 py-3">{rodape}</div>}
     </section>
   )
 }
 
 export function Aviso({ tom = 'info', children }: { tom?: 'info' | 'erro' | 'alerta'; children: ReactNode }) {
   const tons = {
-    info: 'border-sky-200 bg-sky-50 text-sky-900',
-    erro: 'border-red-200 bg-red-50 text-red-800',
-    alerta: 'border-amber-200 bg-amber-50 text-amber-900',
+    info: 'border-info/25 bg-info-fundo text-info',
+    erro: 'border-erro/25 bg-erro-fundo text-erro',
+    alerta: 'border-alerta/25 bg-alerta-fundo text-alerta',
   }
-  return <div className={cx('rounded-xl border px-3.5 py-2.5 text-sm', tons[tom])}>{children}</div>
+  return <div className={cx('rounded-cartao border px-3.5 py-2.5 text-sm', tons[tom])}>{children}</div>
 }
 
 /** Nota discreta para explicação fixa (sem fundo/borda): ícone + texto secundário. */
 export function Nota({ icone: Icone = Info, children, className }: { icone?: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <p className={cx('flex items-start gap-2 text-xs leading-5 text-texto-secundario', className)}>
-      <Icone className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
+    <p className={cx('flex items-start gap-2 text-xs leading-5 text-texto-2', className)}>
+      <Icone className="mt-0.5 size-3.5 shrink-0 text-texto-3" aria-hidden />
       <span className="min-w-0">{children}</span>
     </p>
   )

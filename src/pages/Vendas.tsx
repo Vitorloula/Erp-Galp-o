@@ -1,5 +1,6 @@
 import { Banknote, Receipt, ShoppingCart, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { FilaNFCe, NFCE_STATUS } from '../components/FilaNFCe'
 import { Paginacao } from '../components/Paginacao'
 import { useToast } from '../components/Toast'
@@ -20,7 +21,7 @@ const POR_PAGINA = 50
 
 export function Vendas() {
   const { empresa, loja, pode } = useAtiva()
-  const { versao } = useDados()
+  const { versao, recarregar } = useDados()
   const [periodo, setPeriodo] = useState<PeriodoRapido>('hoje')
   const [personalizado, setPersonalizado] = useState<Intervalo>(() => intervaloRapido('7dias'))
   const [caixaId, setCaixaId] = useState('')
@@ -35,6 +36,8 @@ export function Vendas() {
   const [msgEmitir, setMsgEmitir] = useState('')
   const [pagina, setPagina] = useState(1)
   const emissorConfigurado = useMemo(() => (FISCAL_ATIVO ? criarEmissorNFCe().configurado : false), [])
+  // Gestão da fila (emitir pendentes, reemitir, resolver): só dono/gerente com assinatura gravável.
+  const podeGerenciar = pode.cancelarVenda && pode.gravavel
   const intervalo = periodo === 'personalizado' ? personalizado : intervaloRapido(periodo)
 
   useEffect(() => {
@@ -83,8 +86,21 @@ export function Vendas() {
     try {
       const resultados = await emitirVendasPendentes(empresa.empresa_id, loja.id)
       const emitidas = resultados.filter(r => r.status === 'emitida').length
+      const pendentes = resultados.filter(r => r.status === 'pendente').length
       const erros = resultados.filter(r => r.status === 'erro').length
-      setMsgEmitir(emitidas || erros ? `${emitidas} nota(s) emitida(s), ${erros} com erro.` : 'Nenhuma nota pendente (ou emissor desligado).')
+      const naoConfigurado = resultados.find(r => r.status === 'nao_configurado')
+      if (naoConfigurado) {
+        setMsgEmitir(naoConfigurado.mensagem ?? 'Integração NFC-e não configurada no servidor.')
+      } else if (!resultados.length) {
+        setMsgEmitir('Nenhuma nota pendente para emitir.')
+      } else {
+        const partes = [`${emitidas} nota(s) emitida(s)`]
+        if (pendentes) partes.push(`${pendentes} em processamento`)
+        partes.push(`${erros} com erro`)
+        setMsgEmitir(`${partes.join(', ')}.`)
+      }
+      // Quem grava o estado fiscal é o servidor; a tela relê a fila e as vendas.
+      await recarregar()
     } catch (e) {
       setMsgEmitir((e as Error).message)
     } finally {
@@ -98,7 +114,7 @@ export function Vendas() {
         titulo="Vendas"
         subtitulo="Vendas dos caixas, já sincronizadas. As feitas sem internet aparecem quando o caixa se conecta."
         acoes={
-          FISCAL_ATIVO && emissorConfigurado ? (
+          FISCAL_ATIVO && emissorConfigurado && podeGerenciar ? (
             <button type="button" className="btn btn-secundario" onClick={emitirPendentes} disabled={emitindo}>
               {emitindo ? 'Emitindo...' : 'Emitir notas pendentes'}
             </button>
@@ -149,7 +165,7 @@ export function Vendas() {
             <div className="cartao flex flex-wrap gap-x-6 gap-y-2 p-4 text-sm" data-por-forma>
               {[...porForma].map(([f, v]) => (
                 <span key={f}>
-                  <span className="text-slate-500">{NOME_FORMA[f as FormaPagamento] ?? f}:</span> <strong className="tabular-nums">{formatarReais(v)}</strong>
+                  <span className="text-texto-2">{NOME_FORMA[f as FormaPagamento] ?? f}:</span> <strong className="tabular-nums">{formatarReais(v)}</strong>
                 </span>
               ))}
             </div>
@@ -167,18 +183,20 @@ export function Vendas() {
           {aba === 'vendas' ? (
             filtradas.length === 0 ? (
               <div className="cartao">
-                <Vazio icone={ShoppingCart} titulo="Nenhuma venda no período" />
+                <Vazio icone={ShoppingCart} titulo="Nenhuma venda no período">
+                {pode.vender ? <Link to="/pdv" className="btn btn-primario">Abrir o caixa</Link> : <button type="button" className="btn btn-secundario" onClick={() => { setPeriodo('30dias'); setCaixaId('') }}>Ver últimos 30 dias</button>}
+              </Vazio>
               </div>
             ) : (
               <>
-                <div className="cartao divide-y divide-slate-100 overflow-hidden">
+                <div className="cartao divide-y divide-borda overflow-hidden">
                   {paginados.itens.map(v => (
-                    <button key={v.id} data-venda={rotulo(v)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50" onClick={() => setAberta(v)}>
+                    <button key={v.id} data-venda={rotulo(v)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-chao" onClick={() => setAberta(v)}>
                       <div className="min-w-0 flex-1">
-                        <p className={cx('font-semibold', v.status === 'cancelada' ? 'text-slate-400 line-through' : 'text-slate-900')}>
-                          {rotulo(v)} <span className="font-normal text-slate-500">· {numeroCaixa.get(v.caixa_id)?.nome}</span>
+                        <p className={cx('font-semibold', v.status === 'cancelada' ? 'text-texto-3 line-through' : 'text-tinta')}>
+                          {rotulo(v)} <span className="font-normal text-texto-2">· {numeroCaixa.get(v.caixa_id)?.nome}</span>
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-texto-2">
                           {periodo === 'hoje' ? formatarHora(v.ocorrido_em) : formatarDataHora(v.ocorrido_em)} · {v.operador_nome}
                           {v.status === 'cancelada' && ` · cancelada por ${v.cancelada_por_nome}`}
                           {v.relogio_suspeito && ' · horário corrigido'}
@@ -209,11 +227,11 @@ export function Vendas() {
               empresaId={empresa.empresa_id}
               lojaId={loja.id}
               caixas={numeroCaixa}
-              podeGerenciar={pode.cancelarVenda && pode.gravavel}
+              podeGerenciar={podeGerenciar}
               emissorConfigurado={emissorConfigurado}
             />
           ) : (
-            <Sessoes sessoes={sessoes ?? []} caixas={numeroCaixa} />
+            <Sessoes sessoes={sessoes ?? []} caixas={numeroCaixa} podeVender={pode.vender} />
           )}
         </div>
       )}
@@ -222,34 +240,36 @@ export function Vendas() {
   )
 }
 
-function Sessoes({ sessoes, caixas }: { sessoes: Sessao[]; caixas: Map<string, Caixa> }) {
+function Sessoes({ sessoes, caixas, podeVender }: { sessoes: Sessao[]; caixas: Map<string, Caixa>; podeVender: boolean }) {
   if (!sessoes.length)
     return (
       <div className="cartao">
-        <Vazio icone={Banknote} titulo="Nenhuma sessão de caixa no período" />
+        <Vazio icone={Banknote} titulo="Nenhuma sessão de caixa no período">
+          {podeVender && <Link to="/pdv" className="btn btn-secundario">Abrir o caixa</Link>}
+        </Vazio>
       </div>
     )
   return (
-    <div className="cartao divide-y divide-slate-100 overflow-hidden">
+    <div className="cartao divide-y divide-borda overflow-hidden">
       {sessoes.map(s => {
         const dif = s.fechamento?.diferenca_dinheiro ?? 0
         return (
           <div key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" data-sessao={caixas.get(s.caixa_id)?.nome}>
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-slate-900">
+              <p className="font-semibold text-tinta">
                 {caixas.get(s.caixa_id)?.nome} · {s.operador_nome}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-texto-2">
                 Aberto {formatarDataHora(s.aberta_em)} com {formatarReais(centavos(s.valor_abertura))}
                 {s.fechada_em ? ` · fechado ${formatarDataHora(s.fechada_em)}` : ' · aberto'}
               </p>
             </div>
             {s.fechamento && (
               <div className="text-right">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-texto-2">
                   Dinheiro: esperado {formatarReais(centavos(Number(s.fechamento.esperado['01'] ?? 0)))} · contado {formatarReais(centavos(Number(s.fechamento.contado['01'] ?? 0)))}
                 </p>
-                <p className={cx('font-semibold', dif < 0 ? 'text-red-700' : dif > 0 ? 'text-amber-700' : 'text-marca')}>
+                <p className={cx('font-semibold', dif < 0 ? 'text-erro' : dif > 0 ? 'text-alerta' : 'text-marca')}>
                   {dif === 0 ? 'Caixa conferido' : dif < 0 ? `Faltou ${formatarReais(centavos(-dif))}` : `Sobrou ${formatarReais(centavos(dif))}`}
                 </p>
               </div>
@@ -299,20 +319,20 @@ function DetalheVenda({ venda, rotulo, podeCancelar, aoFechar }: { venda: Venda 
     <Modal aberto={!!venda} aoFechar={aoFechar} titulo={`Venda ${rotulo}`}>
       {venda && (
         <div className="space-y-4 text-sm">
-          <p className="text-slate-600">
+          <p className="text-texto-2">
             {formatarDataHora(venda.ocorrido_em)} · {venda.operador_nome}
             {venda.status === 'cancelada' && (
-              <span className="mt-1 block font-semibold text-red-700">
+              <span className="mt-1 block font-semibold text-erro">
                 Cancelada em {formatarData(venda.cancelada_em)} por {venda.cancelada_por_nome}: {venda.motivo_cancelamento}
               </span>
             )}
           </p>
           {FISCAL_ATIVO && venda.nfce_status !== 'pendente' && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="rounded-xl border border-borda bg-chao p-3 text-xs">
               <p className={cx('font-semibold', NFCE_STATUS[venda.nfce_status].classe.split(' ').find(c => c.startsWith('text-')))}>
                 {NFCE_STATUS[venda.nfce_status].rotulo}
               </p>
-              {venda.nfce_chave && <p className="mt-1 break-all font-mono text-slate-600">Chave: {venda.nfce_chave}</p>}
+              {venda.nfce_chave && <p className="mt-1 break-all font-mono text-texto-2">Chave: {venda.nfce_chave}</p>}
               {venda.nfce_qrcode && (
                 <a className="mt-1 inline-block text-marca underline" href={venda.nfce_qrcode} target="_blank" rel="noreferrer">
                   Consultar nota (QR Code)
@@ -320,11 +340,11 @@ function DetalheVenda({ venda, rotulo, podeCancelar, aoFechar }: { venda: Venda 
               )}
               {venda.nfce_erro && (
                 <div className="mt-2">
-                  <p className="font-semibold text-red-700">Motivo do erro</p>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-600">{venda.nfce_erro}</p>
+                  <p className="font-semibold text-erro">Motivo do erro</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-texto-2">{venda.nfce_erro}</p>
                 </div>
               )}
-              {venda.nfce_resolucao && <p className="mt-1 text-slate-600">Resolvida: {venda.nfce_resolucao}</p>}
+              {venda.nfce_resolucao && <p className="mt-1 text-texto-2">Resolvida: {venda.nfce_resolucao}</p>}
             </div>
           )}
           {erro && <Aviso tom="erro">{erro}</Aviso>}
@@ -332,12 +352,12 @@ function DetalheVenda({ venda, rotulo, podeCancelar, aoFechar }: { venda: Venda 
             <Carregando />
           ) : (
             <>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-borda">
                 {detalhe.itens.map(i => (
                   <li key={i.id} className="flex justify-between gap-3 py-1.5">
                     <span>
                       {i.descricao}
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-texto-2">
                         {formatarNumero(i.quantidade)} {i.unidade} × {formatarReais(centavos(i.preco_unitario))}
                         {i.desconto > 0 && ` · desconto ${formatarReais(centavos(i.desconto))}`}
                       </span>
@@ -346,18 +366,18 @@ function DetalheVenda({ venda, rotulo, podeCancelar, aoFechar }: { venda: Venda 
                   </li>
                 ))}
               </ul>
-              <div className="space-y-0.5 border-t border-slate-200 pt-2">
+              <div className="space-y-0.5 border-t border-borda pt-2">
                 <p className="flex justify-between text-base font-bold"><span>Total</span><span>{formatarReais(centavos(venda.total))}</span></p>
                 {detalhe.pagamentos.map((p, k) => (
-                  <p key={k} className="flex justify-between text-slate-600"><span>{NOME_FORMA[p.forma as FormaPagamento] ?? p.forma}</span><span>{formatarReais(centavos(p.valor))}</span></p>
+                  <p key={k} className="flex justify-between text-texto-2"><span>{NOME_FORMA[p.forma as FormaPagamento] ?? p.forma}</span><span>{formatarReais(centavos(p.valor))}</span></p>
                 ))}
-                {venda.troco > 0 && <p className="flex justify-between text-slate-600"><span>Troco</span><span>{formatarReais(centavos(venda.troco))}</span></p>}
+                {venda.troco > 0 && <p className="flex justify-between text-texto-2"><span>Troco</span><span>{formatarReais(centavos(venda.troco))}</span></p>}
               </div>
             </>
           )}
           {podeCancelar && venda.status === 'concluida' && (
             cancelando ? (
-              <div className="space-y-2 rounded-xl bg-red-50 p-3">
+              <div className="space-y-2 rounded-xl bg-erro-fundo p-3">
                 <label className="rotulo" htmlFor="motivo-cancelar">Motivo do cancelamento *</label>
                 <input id="motivo-cancelar" className="campo" value={motivo} onChange={e => setMotivo(e.target.value)} autoFocus />
                 <button className="btn btn-perigo w-full" disabled={motivo.trim().length < 3} onClick={cancelar}>
@@ -365,7 +385,7 @@ function DetalheVenda({ venda, rotulo, podeCancelar, aoFechar }: { venda: Venda 
                 </button>
               </div>
             ) : (
-              <button className="btn btn-secundario w-full text-red-700" onClick={() => setCancelando(true)}>
+              <button className="btn btn-secundario w-full text-erro" onClick={() => setCancelando(true)}>
                 <XCircle className="size-4.5" /> Cancelar venda
               </button>
             )

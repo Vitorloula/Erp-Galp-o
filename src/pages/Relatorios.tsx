@@ -71,11 +71,11 @@ function TabelaCompras({ linhas, total, conteudos }: TabelaComprasProps) {
     )
   return (
     <>
-      <p className="border-b border-slate-100 bg-white px-4 py-2 text-xs text-slate-500">
+      <p className="border-b border-borda bg-papel px-4 py-2 text-xs text-texto-2">
         {total} produto(s) para comprar · do mais crítico ao menos crítico
       </p>
       <table className="w-full min-w-[720px] text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
           <tr>
             <th scope="col" className="px-4 py-2.5">Produto</th>
             <th scope="col" className="px-3 py-2.5">Categoria</th>
@@ -86,22 +86,22 @@ function TabelaCompras({ linhas, total, conteudos }: TabelaComprasProps) {
             <th scope="col" className="px-3 py-2.5">Situação</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 tabular-nums">
+        <tbody className="divide-y divide-borda tabular-nums">
           {linhas.map(l => {
             const embalagens = formatarEmbalagens(l.sugestaoCompra, conteudos.get(l.codigo) ?? null)
             return (
               <tr key={l.codigo}>
                 <td className="px-4 py-2">
-                  <span className="font-medium">{l.produto}</span> <span className="text-xs text-slate-500">({l.unidade})</span>
-                  <span className="block font-mono text-xs text-slate-500">{l.codigo}</span>
+                  <span className="font-medium">{l.produto}</span> <span className="text-xs text-texto-2">({l.unidade})</span>
+                  <span className="block font-mono text-xs text-texto-2">{l.codigo}</span>
                 </td>
-                <td className="px-3 py-2 text-slate-600">{l.categoria}</td>
+                <td className="px-3 py-2 text-texto-2">{l.categoria}</td>
                 <td className="px-3 py-2 text-right">{formatarNumero(l.saldo)}</td>
-                <td className="px-3 py-2 text-right text-slate-600">{formatarNumero(l.minimo)}</td>
+                <td className="px-3 py-2 text-right text-texto-2">{formatarNumero(l.minimo)}</td>
                 <td className="px-3 py-2 text-right"><Cobertura saldo={l.saldo} minimo={l.minimo} unidade={l.unidade} /></td>
                 <td className="px-3 py-2 text-right font-bold text-marca-escura">
                   {formatarNumero(l.sugestaoCompra)} {l.unidade}
-                  {embalagens && <span className="block text-xs font-normal text-slate-500">{embalagens}</span>}
+                  {embalagens && <span className="block text-xs font-normal text-texto-2">{embalagens}</span>}
                 </td>
                 <td className="px-3 py-2"><BadgeReposicao situacao={l.situacao} minimo={l.minimo} unidade={l.unidade} /></td>
               </tr>
@@ -511,23 +511,23 @@ export function Relatorios() {
               )}
             </div>
             {resultadosProduto.length > 0 && (
-              <ul id="r-produto-opcoes" role="listbox" aria-label="Produtos correspondentes" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+              <ul id="r-produto-opcoes" role="listbox" aria-label="Produtos correspondentes" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-borda bg-papel py-1 shadow-lg">
                 {resultadosProduto.map(p => (
                   <li key={p.id} role="option" aria-selected="false">
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-superficie"
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-chao"
                       onClick={() => escolherProduto(p.id)}
                     >
-                      <span className="truncate font-medium text-slate-800">{p.nome}</span>
-                      <span className="shrink-0 font-mono text-xs text-slate-400">{p.codigo_interno}</span>
+                      <span className="truncate font-medium text-tinta">{p.nome}</span>
+                      <span className="shrink-0 font-mono text-xs text-texto-3">{p.codigo_interno}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
             {buscaProduto && !produtoId && resultadosProduto.length === 0 && (
-              <p className="mt-1 text-xs text-slate-500">Nenhum produto correspondente. O relatório continuará mostrando todos.</p>
+              <p className="mt-1 text-xs text-texto-2">Nenhum produto correspondente. O relatório continuará mostrando todos.</p>
             )}
           </div>
         </div>
@@ -550,7 +550,7 @@ export function Relatorios() {
         )}
         <div role="group" aria-labelledby="r-secoes">
           <p className="rotulo" id="r-secoes">Incluir no arquivo</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-slate-700">
+          <div className="flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-texto">
             {SECOES.map(([k, nome]) => {
               const qtd = contagensSecoes?.[k]
               return (
@@ -565,7 +565,7 @@ export function Relatorios() {
                   <span className="leading-snug">
                     {nome}
                     {qtd !== undefined && (
-                      <span className={cx('ml-1 text-xs tabular-nums', qtd === 0 ? 'text-amber-700' : 'text-slate-400')}>
+                      <span className={cx('ml-1 text-xs tabular-nums', qtd === 0 ? 'text-alerta' : 'text-texto-3')}>
                         ({qtd})
                       </span>
                     )}
@@ -586,7 +586,7 @@ export function Relatorios() {
             Baixar Excel (.xlsx)
           </button>
           <button className="btn btn-secundario btn-grande" onClick={() => exportar('pdf')} disabled={!relatorio || !!gerando}>
-            {gerando === 'pdf' ? <LoaderCircle className="size-5 animate-spin" /> : <FileText className="size-5 text-red-600" />}
+            {gerando === 'pdf' ? <LoaderCircle className="size-5 animate-spin" /> : <FileText className="size-5 text-erro" />}
             Baixar PDF
           </button>
         </div>
@@ -633,9 +633,9 @@ export function Relatorios() {
                     </Aviso>
                   )}
                   <div className="cartao overflow-x-auto">
-                    <h2 className="px-4 pt-4 text-sm font-semibold text-ponto">Resultado</h2>
+                    <h2 className="px-4 pt-4 text-sm font-semibold text-tinta">Resultado</h2>
                     <table className="w-full min-w-[720px] text-sm">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                         <tr>
                           <th scope="col" className="px-4 py-2.5">Produto</th>
                           <th scope="col" className="px-3 py-2.5 text-right">Faturamento</th>
@@ -644,16 +644,16 @@ export function Relatorios() {
                           <th scope="col" className="px-3 py-2.5 text-right">Margem</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 tabular-nums">
+                      <tbody className="divide-y divide-borda tabular-nums">
                         {resultadoPag.itens.map(l => (
                           <tr key={l.produto_id ?? l.produto}>
                             <td className="px-4 py-2">
                               <span className="font-medium">{l.produto}</span>
-                              {l.codigo && <span className="block font-mono text-xs text-slate-500">{l.codigo}</span>}
+                              {l.codigo && <span className="block font-mono text-xs text-texto-2">{l.codigo}</span>}
                             </td>
                             <td className="px-3 py-2 text-right">{formatarReais(l.faturamento)}</td>
                             <td className="px-3 py-2 text-right">{formatarReais(l.cmv)}</td>
-                            <td className={cx('px-3 py-2 text-right font-semibold', l.lucro < 0 && 'text-red-700')}>{formatarReais(l.lucro)}</td>
+                            <td className={cx('px-3 py-2 text-right font-semibold', l.lucro < 0 && 'text-erro')}>{formatarReais(l.lucro)}</td>
                             <td className="px-3 py-2 text-right">{formatarNumero(l.margem)}%</td>
                           </tr>
                         ))}
@@ -680,16 +680,16 @@ export function Relatorios() {
                     <Kpi titulo="Faturamento de serviços" valor={formatarReais(servicos?.faturamento ?? 0)} icone={Banknote} tom="neutro" />
                   </div>
                   <div className="cartao overflow-x-auto">
-                    <h2 className="px-4 pt-4 text-sm font-semibold text-ponto">Por status</h2>
+                    <h2 className="px-4 pt-4 text-sm font-semibold text-tinta">Por status</h2>
                     <table className="w-full min-w-[480px] text-sm">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                         <tr>
                           <th className="px-4 py-2.5">Status</th>
                           <th className="px-3 py-2.5 text-right">Ordens</th>
                           <th className="px-3 py-2.5 text-right">Faturamento</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 tabular-nums">
+                      <tbody className="divide-y divide-borda tabular-nums">
                         {(servicos?.porStatus ?? []).map(s => (
                           <tr key={s.status}>
                             <td className="px-4 py-2 font-medium">{STATUS_OS[s.status as keyof typeof STATUS_OS] ?? s.status}</td>
@@ -701,9 +701,9 @@ export function Relatorios() {
                     </table>
                   </div>
                   <div className="cartao overflow-x-auto">
-                    <h2 className="px-4 pt-4 text-sm font-semibold text-ponto">Por técnico</h2>
+                    <h2 className="px-4 pt-4 text-sm font-semibold text-tinta">Por técnico</h2>
                     <table className="w-full min-w-[480px] text-sm">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                         <tr>
                           <th className="px-4 py-2.5">Técnico</th>
                           <th className="px-3 py-2.5 text-right">Recebidas</th>
@@ -711,7 +711,7 @@ export function Relatorios() {
                           <th className="px-3 py-2.5 text-right">Faturado</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 tabular-nums">
+                      <tbody className="divide-y divide-borda tabular-nums">
                         {(servicos?.porTecnico ?? []).map(t => (
                           <tr key={t.tecnico}>
                             <td className="px-4 py-2 font-medium">{t.tecnico}</td>
@@ -730,7 +730,7 @@ export function Relatorios() {
           <div className="cartao overflow-x-auto">
             {aba === 'resumo' && (
               <table className="w-full min-w-[640px] text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                   <tr>
                     <th className="px-4 py-2.5">Produto</th>
                     <th className="px-3 py-2.5 text-right">Saldo inicial</th>
@@ -740,16 +740,16 @@ export function Relatorios() {
                     <th className="px-3 py-2.5 text-right">Saldo final</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 tabular-nums">
+                <tbody className="divide-y divide-borda tabular-nums">
                   {resumoPag.itens.map(l => (
                     <tr key={l.codigo} className={l.saldoFinal <= 0 ? 'linha-zerado' : ''}>
                       <td className="px-4 py-2">
-                        <span className="font-medium">{l.produto}</span> <span className="text-xs text-slate-500">({l.unidade})</span>
+                        <span className="font-medium">{l.produto}</span> <span className="text-xs text-texto-2">({l.unidade})</span>
                       </td>
                       <td className="px-3 py-2 text-right">{formatarNumero(l.saldoInicial)}</td>
                       <td className="px-3 py-2 text-right text-marca">{l.entradas ? '+' + formatarNumero(l.entradas) : '—'}</td>
-                      <td className="px-3 py-2 text-right text-red-700">{l.saidas ? '−' + formatarNumero(l.saidas) : '—'}</td>
-                      <td className="px-3 py-2 text-right text-violet-700">{l.ajustes ? (l.ajustes > 0 ? '+' : '') + formatarNumero(l.ajustes) : '—'}</td>
+                      <td className="px-3 py-2 text-right text-erro">{l.saidas ? '−' + formatarNumero(l.saidas) : '—'}</td>
+                      <td className="px-3 py-2 text-right text-info">{l.ajustes ? (l.ajustes > 0 ? '+' : '') + formatarNumero(l.ajustes) : '—'}</td>
                       <td className="px-3 py-2 text-right font-bold">{formatarNumero(l.saldoFinal)}</td>
                     </tr>
                   ))}
@@ -758,10 +758,10 @@ export function Relatorios() {
             )}
             {aba === 'movimentacoes' && (
               relatorio.movimentacoes.length === 0 ? (
-                <p className="p-6 text-center text-sm text-slate-500">Nenhuma movimentação no período.</p>
+                <p className="p-6 text-center text-sm text-texto-2">Nenhuma movimentação no período.</p>
               ) : (
                 <table className="w-full min-w-[720px] text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                     <tr>
                       <th className="px-4 py-2.5">Data/hora</th>
                       <th className="px-3 py-2.5">Tipo</th>
@@ -772,18 +772,18 @@ export function Relatorios() {
                       <th className="px-3 py-2.5">Usuário</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-borda">
                     {movsPag.itens.map(m => (
                       <tr key={m.id}>
-                        <td className="whitespace-nowrap px-4 py-2 text-slate-600">{formatarDataHora(m.data.toISOString())}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-texto-2">{formatarDataHora(m.data.toISOString())}</td>
                         <td className="px-3 py-2"><BadgeTipo tipo={m.tipo} /></td>
                         <td className="px-3 py-2 font-medium">{m.produto}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{m.lote || '—'} · {formatarValidade(m.validade)}</td>
-                        <td className={cx('whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums', m.quantidade < 0 ? 'text-red-700' : 'text-marca')}>
+                        <td className="px-3 py-2 text-xs text-texto-2">{m.lote || '—'} · {formatarValidade(m.validade)}</td>
+                        <td className={cx('whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums', m.quantidade < 0 ? 'text-erro' : 'text-marca')}>
                           {m.quantidade > 0 ? '+' : '−'}{formatarNumero(Math.abs(m.quantidade))} {m.unidade}
                         </td>
-                        <td className="px-3 py-2 text-slate-600">{m.documento || '—'}</td>
-                        <td className="px-3 py-2 text-slate-600">{m.usuario || '—'}</td>
+                        <td className="px-3 py-2 text-texto-2">{m.documento || '—'}</td>
+                        <td className="px-3 py-2 text-texto-2">{m.usuario || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -792,7 +792,7 @@ export function Relatorios() {
             )}
             {aba === 'posicao' && (
               <table className="w-full min-w-[640px] text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                   <tr>
                     <th className="px-4 py-2.5">Produto</th>
                     <th className="px-3 py-2.5">Lote</th>
@@ -801,7 +801,7 @@ export function Relatorios() {
                     <th className="px-3 py-2.5">Situação</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/70">
+                <tbody className="divide-y divide-borda">
                   {posicaoPag.itens.map((l, i) => (
                     <tr key={i} className={`linha-${l.situacao}`}>
                       <td className="px-4 py-2 font-medium">{l.produto}</td>

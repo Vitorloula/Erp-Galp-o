@@ -62,10 +62,10 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
         className="space-y-4"
         onSubmit={e => {
           e.preventDefault()
-          executar('criar', () => empresas.criarEmpresa(nome, segmento, nomeLoja), `Empresa ${nome.trim()} criada. Bom trabalho!`)
+          executar('criar', () => empresas.criarEmpresa(nome, segmento, nomeLoja), `Empresa ${nome.trim()} criada.`)
         }}
       >
-        <h2 className="font-semibold text-slate-900">Cadastrar minha empresa</h2>
+        <h2 className="font-semibold text-tinta">Cadastrar minha empresa</h2>
         <div>
           <label className="rotulo" htmlFor="emp-nome">Nome da empresa *</label>
           <input id="emp-nome" className="campo" value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex.: Agro Santa Rita" required />
@@ -78,14 +78,14 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
                 key={s.valor}
                 className={cx(
                   'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition',
-                  segmento === s.valor ? 'border-ponto bg-[#fff8dd]/50 ring-2 ring-letreiro/60' : 'border-slate-200 hover:border-slate-300',
+                  segmento === s.valor ? 'border-tinta bg-alerta-fundo/50 ring-2 ring-sinal/60' : 'border-borda hover:border-borda-forte',
                 )}
               >
                 <input type="radio" name="segmento" className="sr-only" checked={segmento === s.valor} onChange={() => setSegmento(s.valor)} />
-                <s.icone className="mt-0.5 size-5 shrink-0 text-ponto" />
+                <s.icone className="mt-0.5 size-5 shrink-0 text-tinta" />
                 <span>
-                  <span className="block text-sm font-semibold text-slate-900">{s.nome}</span>
-                  <span className="block text-xs text-slate-500">{s.texto}</span>
+                  <span className="block text-sm font-semibold text-tinta">{s.nome}</span>
+                  <span className="block text-xs text-texto-2">{s.texto}</span>
                 </span>
               </label>
             ))}
@@ -94,15 +94,15 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
         <div>
           <label className="rotulo" htmlFor="emp-loja">Nome da loja</label>
           <input id="emp-loja" className="campo" value={nomeLoja} onChange={e => setNomeLoja(e.target.value)} placeholder="Loja principal" />
-          <p className="mt-1 text-xs text-slate-500">Outras lojas/filiais podem ser cadastradas depois.</p>
+          <p className="mt-1 text-xs text-texto-2">Outras lojas/filiais podem ser cadastradas depois.</p>
         </div>
         <button className="btn btn-primario btn-grande w-full" disabled={!!ocupado}>
           {ocupado === 'criar' && <LoaderCircle className="size-5 animate-spin" />} Criar empresa (14 dias grátis)
         </button>
       </form>
 
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400">
-        <span className="h-px flex-1 bg-slate-200" /> ou <span className="h-px flex-1 bg-slate-200" />
+      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-texto-3">
+        <span className="h-px flex-1 bg-borda" /> ou <span className="h-px flex-1 bg-borda" />
       </div>
 
       <form className="space-y-2" onSubmit={usarConvite}>
@@ -117,9 +117,9 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
         type="button"
         className="btn btn-secundario w-full"
         disabled={!!ocupado}
-        onClick={() => executar('exemplo', empresas.criarEmpresaExemplo, 'Empresa de exemplo criada. Explore à vontade!')}
+        onClick={() => executar('exemplo', empresas.criarEmpresaExemplo, 'Empresa de exemplo criada. Os dados são fictícios, pode mexer.')}
       >
-        {ocupado === 'exemplo' ? <LoaderCircle className="size-4.5 animate-spin" /> : <Sparkles className="size-4.5 text-amber-500" />}
+        {ocupado === 'exemplo' ? <LoaderCircle className="size-4.5 animate-spin" /> : <Sparkles className="size-4.5 text-alerta" />}
         Conhecer com dados de exemplo
       </button>
     </div>
@@ -136,8 +136,8 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
   return (
     <TelaCheia largura="max-w-xl">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-slate-900">Bem-vindo, {usuario?.nome.split(' ')[0]}!</h1>
-        <p className="text-sm text-slate-500">Para começar, cadastre sua empresa ou entre na equipe de alguém pelo convite.</p>
+        <h1 className="text-xl font-bold text-tinta">Bem-vindo, {usuario?.nome.split(' ')[0]}!</h1>
+        <p className="text-sm text-texto-2">Para começar, cadastre sua empresa ou entre na equipe de alguém pelo convite.</p>
       </div>
       {conteudo}
       <button className="btn btn-fantasma mt-4 w-full" onClick={sair}>

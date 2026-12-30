@@ -39,7 +39,7 @@ export function CampoQuantidade({ produto, aoMudar, inicial, rotulo = 'Quantidad
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label className="rotulo mb-0" htmlFor={id}>{rotulo}</label>
         {conteudo && (
-          <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+          <div className="flex rounded-lg bg-chao p-0.5 text-xs font-semibold">
             {(['unidade', 'emb'] as const).map(m => (
               <button
                 key={m}
@@ -53,7 +53,7 @@ export function CampoQuantidade({ produto, aoMudar, inicial, rotulo = 'Quantidad
                   }
                   setModo(m)
                 }}
-                className={cx('rounded-md px-2.5 py-1 transition', modo === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}
+                className={cx('rounded-md px-2.5 py-1 transition', modo === m ? 'bg-papel text-tinta shadow-sm' : 'text-texto-2')}
               >
                 {m === 'emb' ? 'Embalagens' : produto.unidade}
               </button>
@@ -64,7 +64,7 @@ export function CampoQuantidade({ produto, aoMudar, inicial, rotulo = 'Quantidad
       <div className="relative">
         <input
           id={id}
-          className={cx('campo pr-24 text-lg font-semibold tabular-nums sm:text-lg', texto && !valida && 'border-red-400 focus:border-red-500 focus:ring-red-500/15')}
+          className={cx('campo pr-24 text-lg font-semibold tabular-nums sm:text-lg', texto && !valida && 'border-erro focus:border-erro focus:ring-erro/20')}
           inputMode="decimal"
           autoComplete="off"
           value={texto}
@@ -72,17 +72,17 @@ export function CampoQuantidade({ produto, aoMudar, inicial, rotulo = 'Quantidad
           placeholder="0"
           autoFocus={autoFocus}
         />
-        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
+        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-texto-2">
           {modo === 'emb' ? `emb. de ${formatarNumero(conteudo)} ${produto.unidade}` : produto.unidade}
         </span>
       </div>
       {modo === 'emb' && quantidade !== null && (
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-texto-2">
           = <strong>{formatarNumero(quantidade)} {produto.unidade}</strong>
         </p>
       )}
       {modo === 'unidade' && conteudo && quantidade !== null && quantidade > 0 && (
-        <p className="mt-1 text-xs text-slate-500">≈ {formatarNumero(arred(quantidade / conteudo))} embalagem(ns) de {formatarNumero(conteudo)} {produto.unidade}</p>
+        <p className="mt-1 text-xs text-texto-2">≈ {formatarNumero(arred(quantidade / conteudo))} embalagem(ns) de {formatarNumero(conteudo)} {produto.unidade}</p>
       )}
     </div>
   )

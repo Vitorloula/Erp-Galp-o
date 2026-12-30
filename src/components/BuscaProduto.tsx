@@ -68,12 +68,12 @@ export function BuscaProduto({ aoSelecionar, abrirCamera }: Props) {
         Escanear código de barras
       </button>
 
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400">
-        <span className="h-px flex-1 bg-slate-200" /> ou busque manualmente <span className="h-px flex-1 bg-slate-200" />
+      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-texto-3">
+        <span className="h-px flex-1 bg-borda" /> ou busque manualmente <span className="h-px flex-1 bg-borda" />
       </div>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-texto-3" />
         <input
           className="campo py-3 pl-11"
           placeholder="Nome, código interno ou código de barras"
@@ -99,9 +99,9 @@ export function BuscaProduto({ aoSelecionar, abrirCamera }: Props) {
         </Aviso>
       )}
 
-      <div className="cartao divide-y divide-slate-100 overflow-hidden">
+      <div className="cartao divide-y divide-borda overflow-hidden">
         {resultados.length === 0 && (
-          <div className="p-5 text-center text-sm text-slate-500">
+          <div className="p-5 text-center text-sm text-texto-2">
             Nenhum produto encontrado.
             <button type="button" className="btn btn-secundario mx-auto mt-3 flex" onClick={() => setCadastrando('')}>
               <PackagePlus className="size-4.5" /> Cadastrar novo produto
@@ -112,19 +112,19 @@ export function BuscaProduto({ aoSelecionar, abrirCamera }: Props) {
           const r = resumirProduto(lotesPorProduto.get(p.id) ?? [], undefined, diasAlerta)
           const emb = formatarEmbalagens(r.saldo, p.conteudo_embalagem)
           return (
-            <button key={p.id} type="button" onClick={() => aoSelecionar(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 active:bg-slate-100">
+            <button key={p.id} type="button" onClick={() => aoSelecionar(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-chao active:bg-chao">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-slate-900">{p.nome}</p>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate font-semibold text-tinta">{p.nome}</p>
+                <p className="truncate text-xs text-texto-2">
                   {p.codigo_interno}
                   {p.codigos[0] && ` · ${exibirCodigo(p.codigos[0].codigo)}`}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-sm font-semibold tabular-nums text-slate-800">{formatarQtd(r.saldo, p.unidade)}</p>
-                {r.situacao !== 'ok' ? <BadgeSituacao situacao={r.situacao} validade={r.proximaValidade} curto /> : emb && <p className="text-xs text-slate-500">{emb}</p>}
+                <p className="text-sm font-semibold tabular-nums text-tinta">{formatarQtd(r.saldo, p.unidade)}</p>
+                {r.situacao !== 'ok' ? <BadgeSituacao situacao={r.situacao} validade={r.proximaValidade} curto /> : emb && <p className="text-xs text-texto-2">{emb}</p>}
               </div>
-              <ChevronRight className="size-4.5 shrink-0 text-slate-300" />
+              <ChevronRight className="size-4.5 shrink-0 text-texto-3" />
             </button>
           )
         })}

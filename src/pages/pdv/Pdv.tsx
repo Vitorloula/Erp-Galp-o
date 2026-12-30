@@ -56,7 +56,7 @@ function Caixa() {
   else tela = <TelaVenda abrirMenu={() => setMenu(true)} />
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-100">
+    <div className="flex min-h-dvh flex-col bg-chao">
       <BarraTopo aoAbrirMenu={pdv.sessao ? () => setMenu(true) : undefined} />
       {tela}
       {pdv.sessao && <MenuCaixa aberto={menu} aoFechar={() => setMenu(false)} />}
@@ -69,22 +69,32 @@ function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
   const { empresa, loja, lojas } = useAtiva()
   const { caixa } = usePdv()
   return (
-    <header className="flex items-center gap-2 bg-ponto px-3 py-2 text-white sm:px-4">
-      <Link to="/painel" className="btn btn-fantasma -ml-1 p-2 text-slate-300 hover:bg-white/10 hover:text-white" title="Voltar à retaguarda" aria-label="Voltar à retaguarda">
+    <header className="flex items-center gap-2 bg-tinta px-3 py-2 text-papel sm:px-4">
+      <Link
+        to="/painel"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-botao p-2 text-papel/80 transition hover:bg-papel/10 hover:text-papel"
+        title="Voltar à retaguarda"
+        aria-label="Voltar à retaguarda"
+      >
         <ArrowLeft className="size-5" />
       </Link>
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate text-sm font-bold">
           {caixa?.nome ?? 'Caixa'} · {empresa.nome}
         </p>
-        <p className="truncate text-xs text-slate-400">
+        <p className="truncate text-xs text-papel/75">
           {(lojas?.length ?? 0) > 1 ? `${loja.nome} · ` : ''}
           {usuario?.nome}
         </p>
       </div>
       <IndicadorSync />
       {aoAbrirMenu && (
-        <button className="btn btn-fantasma p-2 text-slate-200 hover:bg-white/10" onClick={aoAbrirMenu} aria-label="Menu do caixa (F10)" title="Menu do caixa (F10)">
+        <button
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-botao p-2 text-papel/80 transition hover:bg-papel/10 hover:text-papel"
+          onClick={aoAbrirMenu}
+          aria-label="Menu do caixa (F10)"
+          title="Menu do caixa (F10)"
+        >
           <Menu className="size-5" />
         </button>
       )}
@@ -96,19 +106,28 @@ function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
 export function IndicadorSync() {
   const { sync, sinc } = usePdv()
   const pendentes = sync.pendentes + sync.invalidos
-  const [texto, classe, Icone] =
-    sync.invalidos > 0
-      ? [`${sync.invalidos} com erro`, 'bg-red-500/20 text-red-200', TriangleAlert]
-      : sync.situacao === 'offline'
-        ? [`Offline${pendentes ? ` · ${pendentes} pendente${pendentes > 1 ? 's' : ''}` : ''}`, 'bg-amber-400/20 text-amber-200', CloudOff]
-        : sync.situacao === 'erro'
-          ? ['Erro ao sincronizar', 'bg-red-500/20 text-red-200', TriangleAlert]
-          : sync.situacao === 'enviando' || pendentes
-            ? [`Enviando${pendentes ? ` · ${pendentes}` : ''}`, 'bg-sky-400/20 text-sky-200', RefreshCw]
-            : ['Sincronizado', 'bg-emerald-400/20 text-emerald-200', Wifi]
+  let texto = 'Sincronizado'
+  let Icone = Wifi
+  if (sync.invalidos > 0) {
+    texto = `${sync.invalidos} com erro`
+    Icone = TriangleAlert
+  } else if (sync.situacao === 'offline') {
+    texto = `Offline${pendentes ? ` · ${pendentes} pendente${pendentes > 1 ? 's' : ''}` : ''}`
+    Icone = CloudOff
+  } else if (sync.situacao === 'erro') {
+    texto = 'Erro ao sincronizar'
+    Icone = TriangleAlert
+  } else if (sync.situacao === 'enviando' || pendentes) {
+    texto = `Enviando${pendentes ? ` · ${pendentes}` : ''}`
+    Icone = RefreshCw
+  }
+  const alerta = sync.invalidos > 0 || sync.situacao === 'erro' || sync.situacao === 'offline'
   return (
     <button
-      className={cx('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold', classe)}
+      className={cx(
+        'flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition',
+        alerta ? 'bg-sinal text-sobre-sinal' : 'bg-papel/10 text-papel hover:bg-papel/15',
+      )}
       onClick={() => sinc.sincronizar()}
       title={sync.mensagem ?? 'Sincronizar agora'}
       data-sync={sync.situacao}
@@ -168,21 +187,21 @@ function EscolherCaixa() {
 
   return (
     <div className="mx-auto w-full max-w-md space-y-4 p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-slate-900">Qual caixa é este aparelho?</h1>
-      <p className="text-sm text-slate-500">Cada caixa tem sua numeração de vendas. Escolha uma vez; o aparelho lembra.</p>
+      <h1 className="text-xl font-bold text-tinta">Qual caixa é este aparelho?</h1>
+      <p className="text-sm text-texto-2">Cada caixa tem sua numeração de vendas. Escolha uma vez; o aparelho lembra.</p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {!caixas && !erro ? (
         <Carregando />
       ) : (
-        <div className="cartao divide-y divide-slate-100 overflow-hidden">
+        <div className="cartao divide-y divide-borda overflow-hidden">
           {(caixas ?? []).map(c => (
-            <button key={c.id} className="flex w-full items-center gap-3 px-4 py-4 text-left hover:bg-slate-50" onClick={() => assumir(c)} disabled={!!assumindo}>
+            <button key={c.id} className="flex w-full items-center gap-3 px-4 py-4 text-left hover:bg-chao" onClick={() => assumir(c)} disabled={!!assumindo}>
               <Store className="size-5 text-marca" />
-              <span className="flex-1 font-semibold text-slate-900">{c.nome}</span>
-              {assumindo === c.id && <LoaderCircle className="size-5 animate-spin text-slate-400" />}
+              <span className="flex-1 font-semibold text-tinta">{c.nome}</span>
+              {assumindo === c.id && <LoaderCircle className="size-5 animate-spin text-texto-3" />}
             </button>
           ))}
-          {caixas?.length === 0 && <p className="p-4 text-sm text-slate-500">Nenhum caixa ativo nesta loja. Cadastre em Empresa → Caixas.</p>}
+          {caixas?.length === 0 && <p className="p-4 text-sm text-texto-2">Nenhum caixa ativo nesta loja. Cadastre em Empresa → Caixas.</p>}
         </div>
       )}
     </div>
@@ -214,7 +233,7 @@ function AbrirCaixa() {
 
   return (
     <form onSubmit={abrir} className="mx-auto w-full max-w-md space-y-4 p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-slate-900">Abrir {caixa?.nome}</h1>
+      <h1 className="text-xl font-bold text-tinta">Abrir {caixa?.nome}</h1>
       {!podeAbrir.ok && <Aviso tom="erro">{podeAbrir.motivo}</Aviso>}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <div>

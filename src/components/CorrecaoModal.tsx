@@ -88,16 +88,16 @@ function Conteudo({ m, aoFechar }: { m: Movimentacao; aoFechar: () => void }) {
       }
     >
       <div className="space-y-4">
-        <div className="rounded-xl bg-slate-50 p-3 text-sm">
-          <p className="font-semibold text-slate-900">{produto.nome}</p>
-          <p className="text-slate-600">
+        <div className="rounded-xl bg-chao p-3 text-sm">
+          <p className="font-semibold text-tinta">{produto.nome}</p>
+          <p className="text-texto-2">
             {NOME_TIPO[m.tipo]} de <strong>{formatarQtd(m.quantidade, produto.unidade)}</strong> em {formatarDataHora(m.ocorrido_em)}
           </p>
-          <p className="text-slate-500">
+          <p className="text-texto-2">
             {lote?.lote ? `Lote ${lote.lote}` : 'Sem lote'} · val. {formatarValidade(lote?.validade)} · por {m.usuario_nome ?? '—'}
           </p>
           {efeitoAtual !== null && efeitoAtual !== m.delta && (
-            <p className="mt-1 text-amber-800">Já corrigido antes: efeito atual {formatarDelta(efeitoAtual, produto.unidade)}.</p>
+            <p className="mt-1 text-alerta">Já corrigido antes: efeito atual {formatarDelta(efeitoAtual, produto.unidade)}.</p>
           )}
         </div>
 
@@ -107,12 +107,12 @@ function Conteudo({ m, aoFechar }: { m: Movimentacao; aoFechar: () => void }) {
           <>
             <Nota>O lançamento original continua no histórico. Será criado um novo lançamento de correção com a diferença.</Nota>
             {!zerar && <CampoQuantidade produto={produto} aoMudar={setCorreta} rotulo={`Quantidade correta da ${NOME_TIPO[m.tipo].toLowerCase()}`} id="qtd-correta" autoFocus />}
-            <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
               <input type="checkbox" className="size-4.5 accent-ponto" checked={zerar} onChange={e => setZerar(e.target.checked)} />
               Estornar totalmente (o lançamento não deveria ter existido)
             </label>
             {diferenca !== null && diferenca !== 0 && (
-              <div className="rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">
+              <div className="rounded-xl border border-info/25 bg-info-fundo p-3 text-sm text-info">
                 Correção de <strong>{formatarDelta(diferenca, produto.unidade)}</strong> no lote. Saldo do lote:{' '}
                 <strong>{formatarQtd(saldoLote, produto.unidade)}</strong> → <strong>{formatarQtd(arred(saldoLote + diferenca), produto.unidade)}</strong>
               </div>

@@ -52,17 +52,17 @@ export class ErroApp extends Component<Props, State> {
       <TelaCheia largura="max-w-lg">
         <div className="space-y-4">
           <div className="flex items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-700">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-erro-fundo text-erro">
               <AlertOctagon className="size-6" />
             </span>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">A tela encontrou um erro</h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <h1 className="text-xl font-bold text-tinta">A tela encontrou um erro</h1>
+              <p className="mt-1 text-sm text-texto-2">
                 Seus dados continuam salvos. Recarregue a página; se o problema continuar, envie o diagnóstico ao suporte.
               </p>
             </div>
           </div>
-          <pre className="max-h-40 overflow-auto rounded-xl bg-slate-950 p-3 text-xs text-slate-100">
+          <pre className="max-h-40 overflow-auto rounded-xl bg-chao p-3 text-xs text-texto">
             {this.state.erro.message}
           </pre>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -74,7 +74,7 @@ export class ErroApp extends Component<Props, State> {
               {this.state.copiado ? 'Diagnóstico copiado' : 'Copiar diagnóstico'}
             </button>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-texto-2">
             O erro foi anotado neste aparelho para o suporte. Nenhuma senha ou dado de cartão é enviado.
           </p>
         </div>

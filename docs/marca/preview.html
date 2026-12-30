@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Marca ponto — preview</title>
+<style>
+  body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; background: #FAFAF8; color: #171717; }
+  h1 { font-size: 18px; padding: 16px 20px 0; }
+  .faixa { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px; align-items: flex-end; }
+  .escuro { background: #171717; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 11px; color: #6B6B66; margin-top: 6px; }
+  .escuro figcaption { color: #B9B9B4; }
+  img { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+  <h1>Ícone — fundo claro</h1>
+  <div class="faixa">
+    <figure><img src="icone.svg" width="96" height="96" /><figcaption>96 px</figcaption></figure>
+    <figure><img src="icone.svg" width="48" height="48" /><figcaption>48 px</figcaption></figure>
+    <figure><img src="icone.svg" width="32" height="32" /><figcaption>32 px</figcaption></figure>
+    <figure><img src="icone.svg" width="16" height="16" /><figcaption>16 px (favicon)</figcaption></figure>
+  </div>
+  <h1 style="padding-top:8px">Versões</h1>
+  <div class="faixa escuro">
+    <figure><img src="icone-inverso.svg" width="96" height="96" /><figcaption>inverso (tinta)</figcaption></figure>
+    <figure><img src="icone-inverso.svg" width="32" height="32" /><figcaption>32 px</figcaption></figure>
+    <figure><svg width="96" height="96" viewBox="0 0 64 64" style="color:#F4C542"><circle cx="32" cy="32" r="15.5" fill="none" stroke="currentColor" stroke-width="5"/><rect x="25.5" y="25.5" width="13" height="13" rx="4.5" fill="currentColor"/></svg><figcaption>mono sinal</figcaption></figure>
+  </div>
+  <div class="faixa">
+    <figure><svg width="96" height="96" viewBox="0 0 64 64" style="color:#171717"><circle cx="32" cy="32" r="15.5" fill="none" stroke="currentColor" stroke-width="5"/><rect x="25.5" y="25.5" width="13" height="13" rx="4.5" fill="currentColor"/></svg><figcaption>mono tinta (sem tile)</figcaption></figure>
+  </div>
+  <h1 style="padding-top:8px">Logotipo horizontal</h1>
+  <div class="faixa">
+    <figure><img src="logotipo-horizontal.svg" width="320" height="80" /><figcaption>claro</figcaption></figure>
+  </div>
+  <div class="faixa escuro">
+    <figure><img src="logotipo-horizontal-claro.svg" width="320" height="80" /><figcaption>escuro</figcaption></figure>
+  </div>
+</body>
+</html>

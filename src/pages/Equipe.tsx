@@ -73,21 +73,21 @@ export function Equipe() {
         <Carregando />
       ) : (
         <div className="space-y-6">
-          <section className="cartao divide-y divide-slate-100 overflow-hidden">
+          <section className="cartao divide-y divide-borda overflow-hidden">
             {(membros ?? []).length === 0 && <Vazio icone={Users} titulo="Ninguém na equipe" />}
             {(membros ?? []).map(m => {
               const eu = m.usuario_id === usuario?.id
               return (
                 <div key={m.usuario_id} data-membro={m.email ?? m.nome} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Avatar nome={m.nome} className={m.papel === 'dono' ? 'bg-marca text-white' : 'bg-slate-100 text-slate-600'}>
+                    <Avatar nome={m.nome} className={m.papel === 'dono' ? 'bg-marca text-papel' : 'bg-chao text-texto-2'}>
                       {m.papel === 'dono' ? <Crown className="size-5" /> : undefined}
                     </Avatar>
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900">
-                        {m.nome} {eu && <span className="text-xs font-normal text-slate-500">(você)</span>}
+                      <p className="truncate font-semibold text-tinta">
+                        {m.nome} {eu && <span className="text-xs font-normal text-texto-2">(você)</span>}
                       </p>
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="truncate text-xs text-texto-2">
                         {m.email}
                         {` · desde ${formatarData(m.criado_em)}`}
                         {nomeLojas(m.lojas) && ` · só ${nomeLojas(m.lojas)}`}
@@ -106,7 +106,7 @@ export function Equipe() {
                       {PAPEIS.map(p => <option key={p} value={p}>{NOME_PAPEL[p]}</option>)}
                     </select>
                     {pode.gerenciarEquipe && !eu && (
-                      <button className="btn btn-fantasma p-2 text-red-700" onClick={() => setRemovendo(m)} aria-label={`Remover ${m.nome}`}>
+                      <button className="btn btn-fantasma p-2 text-erro" onClick={() => setRemovendo(m)} aria-label={`Remover ${m.nome}`}>
                         <Trash2 className="size-4.5" />
                       </button>
                     )}
@@ -118,18 +118,18 @@ export function Equipe() {
 
           {pode.convidar && pendentes.length > 0 && (
             <section>
-              <h2 className="mb-2 font-semibold text-slate-900">Convites aguardando</h2>
-              <div className="cartao divide-y divide-slate-100 overflow-hidden">
+              <h2 className="mb-2 font-semibold text-tinta">Convites aguardando</h2>
+              <div className="cartao divide-y divide-borda overflow-hidden">
                 {pendentes.map(c => (
                   <div key={c.id} data-convite={c.papel} className="flex items-center gap-3 px-4 py-3">
-                    <MailPlus className="size-5 shrink-0 text-amber-600" />
+                    <MailPlus className="size-5 shrink-0 text-alerta" />
                     <div className="min-w-0 flex-1 text-sm">
-                      <p className="font-medium text-slate-800">
+                      <p className="font-medium text-tinta">
                         {NOME_PAPEL[c.papel]} {c.email ? `· ${c.email}` : '· qualquer pessoa com o link'}
                       </p>
-                      <p className="text-xs text-slate-500">Vale até {formatarData(c.expira_em)}</p>
+                      <p className="text-xs text-texto-2">Vale até {formatarData(c.expira_em)}</p>
                     </div>
-                    <button className="btn btn-fantasma px-2 py-1.5 text-xs text-red-700" onClick={() => fazer(() => empresas.cancelarConvite(c.id), 'Convite cancelado.')}>
+                    <button className="btn btn-fantasma px-2 py-1.5 text-xs text-erro" onClick={() => fazer(() => empresas.cancelarConvite(c.id), 'Convite cancelado.')}>
                       <X className="size-4" /> Cancelar
                     </button>
                   </div>
@@ -138,9 +138,9 @@ export function Equipe() {
             </section>
           )}
 
-          <div className="space-y-1 text-xs text-slate-500">
+          <div className="space-y-1 text-xs text-texto-2">
             {PAPEIS.map(p => (
-              <p key={p}><strong className="text-slate-700">{NOME_PAPEL[p]}:</strong> {DESCRICAO_PAPEL[p]}.</p>
+              <p key={p}><strong className="text-texto">{NOME_PAPEL[p]}:</strong> {DESCRICAO_PAPEL[p]}.</p>
             ))}
           </div>
         </div>
@@ -167,7 +167,7 @@ export function Equipe() {
           </>
         }
       >
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-texto-2">
           <strong>{removendo?.nome}</strong> perde o acesso a {empresa.nome} imediatamente. Os lançamentos que fez continuam no histórico, com o nome dela.
         </p>
       </Modal>
@@ -243,11 +243,11 @@ function NovoConvite({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFechar:
             <legend className="rotulo">O que a pessoa vai fazer</legend>
             <div className="space-y-2">
               {papeis.map(p => (
-                <label key={p} className={cx('flex cursor-pointer items-start gap-3 rounded-xl border p-3', papel === p ? 'border-ponto bg-[#fff8dd]/50 ring-2 ring-letreiro/60' : 'border-slate-200')}>
+                <label key={p} className={cx('flex cursor-pointer items-start gap-3 rounded-xl border p-3', papel === p ? 'border-tinta bg-alerta-fundo/50 ring-2 ring-sinal/60' : 'border-borda')}>
                   <input type="radio" name="papel" className="mt-0.5 size-4.5 accent-ponto" checked={papel === p} onChange={() => setPapel(p)} />
                   <span>
-                    <span className="block text-sm font-semibold text-slate-900">{NOME_PAPEL[p]}</span>
-                    <span className="block text-xs text-slate-500">{DESCRICAO_PAPEL[p]}</span>
+                    <span className="block text-sm font-semibold text-tinta">{NOME_PAPEL[p]}</span>
+                    <span className="block text-xs text-texto-2">{DESCRICAO_PAPEL[p]}</span>
                   </span>
                 </label>
               ))}
@@ -274,7 +274,7 @@ function NovoConvite({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFechar:
           <div>
             <label className="rotulo" htmlFor="convite-email">E-mail da pessoa (opcional)</label>
             <input id="convite-email" type="email" className="campo" value={email} onChange={e => setEmail(e.target.value)} placeholder="Deixe em branco para enviar só o link" />
-            <p className="mt-1 text-xs text-slate-500">Com e-mail, só essa pessoa consegue usar o convite.</p>
+            <p className="mt-1 text-xs text-texto-2">Com e-mail, só essa pessoa consegue usar o convite.</p>
           </div>
           <button className="btn btn-primario btn-grande w-full" disabled={criando}>
             <UserPlus className="size-5" /> {criando ? 'Criando...' : 'Criar link de convite'}

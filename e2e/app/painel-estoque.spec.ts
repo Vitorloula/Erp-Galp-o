@@ -1,5 +1,27 @@
 import { ehCelular, expect, linhasEstoque, test, valorKpi } from '../base.ts'
 
+/** Lê a cor computada em OKLCH; aceita oklch(...) ou rgb(...) (tokens hex são serializados em rgb). */
+function oklchDaCor(cor: string): [number, number, number] | null {
+  const ok = cor.match(/oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)/i)
+  if (ok) return [Number(ok[1]), Number(ok[2]), Number(ok[3])]
+  const rgb = cor.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i)
+  if (!rgb) return null
+  const lin = (v: number) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const [r, g, b] = [lin(Number(rgb[1])), lin(Number(rgb[2])), lin(Number(rgb[3]))]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  const croma = Math.hypot(a, bb)
+  const matiz = ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360
+  return [L, croma, matiz]
+}
+
 // Empresa de exemplo (mesmos dados da antiga demonstração): 12 produtos; 2 lotes vencidos, 3 vencendo em 30 dias,
 // 2 produtos zerados e 6 lotes em dia (13 linhas no estoque).
 
@@ -35,8 +57,8 @@ test.describe('Painel', () => {
     ])
     // Cores continuam valendo (D2): no Painel a situação é marcada pelo badge do item
     // (vermelho vencido/zerado, âmbar vencendo) — as classes linha-* são da tabela do Estoque.
-    await expect(atencao.first().locator('span.rounded-full')).toHaveClass(/#DC2626/)
-    await expect(atencao.nth(4).locator('span.rounded-full')).toHaveClass(/#D97706/)
+    await expect(atencao.first().locator('span.rounded-full')).toHaveClass(/text-erro/)
+    await expect(atencao.nth(4).locator('span.rounded-full')).toHaveClass(/text-alerta/)
 
     // O 1º vencendo do top-5 é o mesmo lote que abre primeiro em ?filtro=vencendo
     // (ordenação por validade) — amarra o card ao estoque sem fixar nome por data.
@@ -101,7 +123,7 @@ test.describe('Painel', () => {
     const gradeCelular = page.getByRole('link', { name: 'Escanear baixa' }).locator('..')
     await gradeCelular.getByRole('link', { name: 'Entrada', exact: true }).click()
     await expect(page).toHaveURL(/tipo=entrada/)
-    await expect(page.getByRole('button', { name: 'Entrada', exact: true })).toHaveClass(/bg-white/)
+    await expect(page.getByRole('button', { name: 'Entrada', exact: true })).toHaveClass(/bg-papel/)
     await page.goto('/painel')
     await page.getByRole('link', { name: 'Saída manual' }).click()
     await expect(page).toHaveURL(/tipo=saida$/)
@@ -131,7 +153,7 @@ test.describe('Estoque', () => {
       const sit = await linha.getAttribute('data-situacao')
       await expect(linha).toHaveClass(new RegExp(`linha-${sit}`))
       const fundo = await linha.evaluate(e => getComputedStyle(e).backgroundColor)
-      const [, , croma, matiz] = fundo.match(/oklch\(([\d.]+) ([\d.]+) ([\d.]+)/)?.map(Number) ?? []
+      const [, croma, matiz] = oklchDaCor(fundo) ?? []
       if (sit === 'vencido' || sit === 'zerado') {
         expect(croma, `fundo colorido (${sit}): ${fundo}`).toBeGreaterThan(0.005)
         expect(matiz, `fundo vermelho (${sit}): ${fundo}`).toBeLessThan(40)

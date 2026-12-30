@@ -208,7 +208,7 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
     <main className="flex flex-1 flex-col gap-3 p-3 pb-40 lg:flex-row lg:p-4 lg:pb-4">
       <section className="cartao flex min-h-0 flex-1 flex-col overflow-hidden">
         <form
-          className="flex gap-2 border-b border-slate-100 p-3"
+          className="flex gap-2 border-b border-borda p-3"
           onSubmit={e => {
             e.preventDefault()
             processar(entrada)
@@ -255,38 +255,38 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
           </div>
         )}
         {itens.length === 0 ? (
-          <div className="m-auto flex flex-col items-center gap-2 p-10 text-center text-slate-400">
+          <div className="m-auto flex flex-col items-center gap-2 p-10 text-center text-texto-3">
             <ShoppingCart className="size-10" />
             <p className="text-sm">Passe o código de barras ou digite o código/nome do produto.</p>
             <p className="hidden text-xs lg:block">F2 buscar · F3 desconto · F4 pagar · F10 menu</p>
             {/* Versão nova só é aplicada com a venda vazia */}
             {atualizacao.disponivel && (
-              <button className="btn btn-secundario mt-3 text-sm text-slate-700" onClick={atualizacao.atualizar}>
+              <button className="btn btn-secundario mt-3 text-sm text-texto" onClick={atualizacao.atualizar}>
                 Atualizar o aplicativo
               </button>
             )}
           </div>
         ) : (
-          <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+          <ul className="flex-1 divide-y divide-borda overflow-y-auto">
             {itens.map((i, k) => (
-              <li key={i.id} data-item={i.descricao} className="flex items-center hover:bg-slate-50">
+              <li key={i.id} data-item={i.descricao} className="flex items-center hover:bg-chao">
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left" onClick={() => setEditando(i)}>
-                  <span className="w-6 text-xs font-semibold text-slate-400">{k + 1}</span>
+                  <span className="w-6 text-xs font-semibold text-texto-3">{k + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-slate-900">{i.descricao}</span>
-                    <span className="block text-xs text-slate-500">
+                    <span className="block truncate font-semibold text-tinta">{i.descricao}</span>
+                    <span className="block text-xs text-texto-2">
                       {formatarNumero(i.quantidade)} {i.unidade} × {formatarReais(i.precoUnitario)}
                       {i.descontoItem > 0 && ` · desconto ${formatarReais(i.descontoItem)}`}
                     </span>
                   </span>
-                  <span className="font-bold tabular-nums text-slate-900">{formatarReais(brutoItem(i) - Math.min(i.descontoItem, brutoItem(i)))}</span>
+                  <span className="font-bold tabular-nums text-tinta">{formatarReais(brutoItem(i) - Math.min(i.descontoItem, brutoItem(i)))}</span>
                 </button>
                 <div className="hidden items-center gap-1 pr-2 sm:flex">
                   {i.unidade === 'un' && (
                     <>
                       <button
                         type="button"
-                        className="btn btn-fantasma p-1.5 text-slate-400 hover:text-slate-700"
+                        className="btn btn-fantasma p-1.5 text-texto-3 hover:text-texto"
                         onClick={() =>
                           setItens(l =>
                             i.quantidade <= 1
@@ -301,7 +301,7 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
                       </button>
                       <button
                         type="button"
-                        className="btn btn-fantasma p-1.5 text-slate-400 hover:text-slate-700"
+                        className="btn btn-fantasma p-1.5 text-texto-3 hover:text-texto"
                         onClick={() => void incrementar(i)}
                         title="Aumentar quantidade"
                         aria-label={`Aumentar ${i.descricao}`}
@@ -312,7 +312,7 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
                   )}
                   <button
                     type="button"
-                    className="btn btn-fantasma p-1.5 text-slate-400 hover:text-red-600"
+                    className="btn btn-fantasma p-1.5 text-texto-3 hover:text-erro"
                     onClick={() => setItens(l => l.filter(x => x.id !== i.id))}
                     title="Remover item"
                     aria-label={`Remover ${i.descricao}`}
@@ -327,9 +327,9 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
       </section>
 
       {/* Totais: lateral no computador, barra fixa embaixo no celular */}
-      <aside className="fixed inset-x-0 bottom-0 z-20 space-y-3 border-t border-slate-200 bg-white p-3 shadow-lg lg:static lg:w-80 lg:rounded-2xl lg:border lg:shadow-sm">
+      <aside className="fixed inset-x-0 bottom-0 z-20 space-y-3 border-t border-borda bg-papel p-3 shadow-lg lg:static lg:w-80 lg:rounded-2xl lg:border lg:shadow-sm">
         <div className="space-y-1 text-sm">
-          <div className="flex justify-between text-slate-500">
+          <div className="flex justify-between text-texto-2">
             <span>{itens.length} item(ns) · {formatarNumero(quantidadeItens)} un.</span>
             <span>Subtotal {formatarReais(totais.subtotal)}</span>
           </div>
@@ -340,8 +340,8 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
             </div>
           )}
           <div className="flex items-end justify-between">
-            <span className="text-sm font-semibold text-slate-600">Total</span>
-            <span className="text-3xl font-black tabular-nums text-slate-900" data-total>{formatarReais(totais.total)}</span>
+            <span className="text-sm font-semibold text-texto-2">Total</span>
+            <span className="text-3xl font-black tabular-nums text-tinta" data-total>{formatarReais(totais.total)}</span>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -423,7 +423,7 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
           </>
         }
       >
-        <p className="text-sm text-slate-600">Os {itens.length} item(ns) serão retirados. Nada foi registrado ainda.</p>
+        <p className="text-sm text-texto-2">Os {itens.length} item(ns) serão retirados. Nada foi registrado ainda.</p>
       </Modal>
       <LeitorCodigo
         aberto={modal === 'camera'}
@@ -436,17 +436,17 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
 
       {concluida &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Venda concluída" data-modal>
-            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm space-y-4 overflow-y-auto overscroll-contain rounded-3xl bg-white p-6 text-center shadow-2xl" data-modal-painel>
-              <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-marca">
+          <div className="fixed inset-0 z-50 flex items-center justify-center modal-scrim p-4" role="dialog" aria-modal="true" aria-label="Venda concluída" data-modal>
+            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm space-y-4 overflow-y-auto overscroll-contain rounded-camada bg-papel p-6 text-center shadow-camada" data-modal-painel>
+              <span className="mx-auto grid size-14 place-items-center rounded-full bg-sucesso-fundo text-marca">
                 <Check className="size-8" />
               </span>
               <div>
-                <p className="text-sm text-slate-500">Venda {concluida.numeroExibicao} concluída</p>
-                <p className="text-lg font-semibold text-slate-900">Total {formatarReais(concluida.total)}</p>
+                <p className="text-sm text-texto-2">Venda {concluida.numeroExibicao} concluída</p>
+                <p className="text-lg font-semibold text-tinta">Total {formatarReais(concluida.total)}</p>
               </div>
               {concluida.troco > 0 && (
-                <div className="rounded-2xl bg-amber-50 p-3 text-amber-900">
+                <div className="rounded-2xl bg-alerta-fundo p-3 text-alerta">
                   <p className="text-sm font-semibold">Troco</p>
                   <p className="text-4xl font-black tabular-nums" data-troco>{formatarReais(concluida.troco)}</p>
                 </div>
@@ -498,13 +498,13 @@ function BuscaPdv({ aberto, termoInicial, aoFechar, aoEscolher }: { aberto: bool
           }
         }}
       />
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-borda">
         {lista.map(p => (
           <li key={p.id}>
-            <button className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-slate-50" onClick={() => aoEscolher(p)}>
+            <button className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-chao" onClick={() => aoEscolher(p)}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-slate-900">{p.nome}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block truncate font-semibold text-tinta">{p.nome}</span>
+                <span className="block text-xs text-texto-2">
                   {p.codigo_interno}
                   {p.controla_estoque && ` · saldo ${formatarNumero(p.saldo)} ${p.unidade}`}
                 </span>
@@ -513,7 +513,7 @@ function BuscaPdv({ aberto, termoInicial, aoFechar, aoEscolher }: { aberto: bool
             </button>
           </li>
         ))}
-        {termo && lista.length === 0 && <li className="py-4 text-center text-sm text-slate-500">Nenhum produto encontrado.</li>}
+        {termo && lista.length === 0 && <li className="py-4 text-center text-sm text-texto-2">Nenhum produto encontrado.</li>}
       </ul>
     </Modal>
   )
@@ -591,7 +591,7 @@ function DescontoVenda({ aberto, subtotal, atual, aoFechar, aoAplicar }: { abert
           ))}
         </div>
         <input className="campo text-lg" inputMode="decimal" value={texto} onChange={e => setTexto(e.target.value)} aria-label="Valor do desconto" autoFocus />
-        <p className="text-xs text-slate-500">O desconto é distribuído entre os itens, proporcional ao valor de cada um.</p>
+        <p className="text-xs text-texto-2">O desconto é distribuído entre os itens, proporcional ao valor de cada um.</p>
       </form>
     </Modal>
   )
@@ -715,7 +715,7 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-2 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center modal-scrim p-2 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Pagamento"
@@ -723,11 +723,11 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
       data-modal
     >
       <div
-        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl"
+        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-t-camada bg-papel shadow-camada sm:max-h-[calc(100dvh-2rem)] sm:rounded-camada"
         data-modal-painel
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <h2 className="text-lg font-bold text-slate-900">Pagamento</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-borda px-5 py-3.5">
+          <h2 className="text-lg font-bold text-tinta">Pagamento</h2>
           <button type="button" className="btn btn-fantasma -mr-2 p-2" onClick={aoVoltar} aria-label="Voltar à venda">
             <X className="size-5" />
           </button>
@@ -744,10 +744,10 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
                 key={f.valor}
                 type="button"
                 onClick={() => adicionar(f.valor)}
-                className={cx('flex flex-col items-center rounded-xl border px-1 py-2 text-xs font-semibold', forma === f.valor ? 'border-ponto bg-[#fff8dd] text-ponto' : 'border-slate-200 text-slate-700')}
+                className={cx('flex min-h-11 flex-col items-center justify-center rounded-xl border px-1 py-2 text-xs font-semibold', forma === f.valor ? 'border-tinta bg-alerta-fundo text-tinta' : 'border-borda text-texto')}
               >
                 {f.nome}
-                <span className="hidden text-[10px] font-normal text-slate-400 lg:inline">{f.atalho}</span>
+                <span className="hidden text-[10px] font-normal text-texto-3 lg:inline">{f.atalho}</span>
               </button>
             ))}
           </div>
@@ -758,16 +758,16 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
           <div>
             <label className="rotulo" htmlFor="cpf-nota">CPF na nota (opcional)</label>
             <input id="cpf-nota" className="campo" inputMode="numeric" value={cpf} onChange={e => setCpf(e.target.value)} placeholder="000.000.000-00" />
-            {cpfInvalido && <p className="mt-1 text-xs text-red-600">CPF inválido.</p>}
+            {cpfInvalido && <p className="mt-1 text-xs text-erro">CPF inválido.</p>}
           </div>
           {pagos.length > 0 && (
             <ul className="space-y-1 text-sm">
               {pagos.map(p => (
-                <li key={p.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5">
+                <li key={p.id} className="flex items-center justify-between rounded-lg bg-chao px-3 py-1.5">
                   <span>{FORMAS.find(f => f.valor === p.forma)?.nome}</span>
                   <span className="flex items-center gap-2 font-semibold tabular-nums">
                     {formatarReais(p.valor)}
-                    <button type="button" className="text-slate-400 hover:text-red-600" onClick={() => setPagos(l => l.filter(x => x.id !== p.id))} aria-label="Remover pagamento">
+                    <button type="button" className="text-texto-3 hover:text-erro" onClick={() => setPagos(l => l.filter(x => x.id !== p.id))} aria-label="Remover pagamento">
                       <X className="size-4" />
                     </button>
                   </span>
@@ -777,7 +777,7 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
           )}
           {conf.erro && pagos.length > 0 && conf.falta === 0 && <Aviso tom="erro">{conf.erro}</Aviso>}
         </div>
-        <div className="shrink-0 border-t border-slate-100 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-modal-rodape>
+        <div className="shrink-0 border-t border-borda bg-papel px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-modal-rodape>
           <button type="button" className="btn btn-primario btn-grande w-full" disabled={!!conf.erro || concluindo || cpfInvalido} onClick={concluir}>
             <Check className="size-5" /> Concluir venda <span className="hidden lg:inline">(Enter)</span>
           </button>
@@ -790,7 +790,7 @@ function TelaPagamento({ total, aoVoltar, aoConcluir }: { total: number; aoVolta
 
 function Resumo({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
-    <div className={cx('rounded-xl p-2', destaque ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-800')}>
+    <div className={cx('rounded-xl p-2', destaque ? 'bg-alerta-fundo text-alerta' : 'bg-chao text-tinta')}>
       <p className="text-xs font-medium opacity-75">{rotulo}</p>
       <p className="text-lg font-bold tabular-nums" data-resumo={rotulo}>{valor}</p>
     </div>

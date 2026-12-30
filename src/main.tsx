@@ -5,7 +5,9 @@ import { ErroApp } from './components/ErroApp'
 import './index.css'
 import { registrarAplicativo } from './lib/atualizacao'
 import { instalarMonitoramento } from './lib/monitoramento'
+import { iniciarTema } from './lib/tema'
 
+iniciarTema()
 registrarAplicativo()
 instalarMonitoramento()
 

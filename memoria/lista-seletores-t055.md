@@ -61,3 +61,18 @@ Fontes: leitura direta do código no HEAD `f00de32` + laudo `memoria/laudo-qa-su
 3. [QA] adaptação dos seletores do Painel (#1/#5/#6/#7/#13) conforme as decisões do PO.
 4. [QA] traces dos RC-3 (#2, #12) e classificação Regra 8.
 5. [QA] rodada completa `--workers=1` com 0 falha + job CI verde (gate do P0 do plano).
+
+## T-063 — identidade visual + modo escuro (30/12/2026, Programador)
+
+Ajustes mínimos em specs existentes, todos por mudança de token/microcopy da spec (nenhum assert removido ou afrouxado):
+
+- e2e/acesso/conta.spec.ts:96,112 — strings de toast do passe anti-genérico (spec-modo-escuro §6.1): "Empresa Agro Santa Rita criada." e "Empresa de exemplo criada. Os dados são fictícios, pode mexer."
+- e2e/app/empresa-redesign.spec.ts:49 e e2e/app/equipe-empresa.spec.ts:116 — mesma string de toast sem "Bom trabalho!".
+- e2e/app/navegacao.spec.ts:14 — título de /mais passou de "Mais opções" para "Mais" (§6.6).
+- e2e/app/painel-estoque.spec.ts:38-39 — badges de atenção agora usam tokens semânticos: classe /text-erro/ (era /#DC2626/) e /text-alerta/ (era /#D97706/).
+- e2e/app/painel-estoque.spec.ts:104 — Segmentado ativo usa /bg-papel/ (era /bg-white/).
+- src/components/operacao.test.tsx:412 — Marca clara usa a classe .marca-clara (era .text-white).
+- src/pages/fiscal.test.tsx:106 — helper valorKpi aceita span.text-xl ou span.text-2xl (Kpi responsivo: 20 px abaixo de 360 px, 24 px a partir de 360 px, spec-modo-escuro §4).
+- Novos: e2e/app/identidade.spec.ts (5 cenários) e e2e/app/tema.spec.ts (5 cenários).
+- e2e/app/painel-estoque.spec.ts (helper oklchDaCor) — a conferência de cor das linhas do Estoque aceita rgb(...) além de oklch(...), porque os tokens hex da identidade são serializados em rgb pelo navegador; croma/matiz e limites (<40 vermelho; 60–110 amarelo) inalterados.
+- src/pages/fiscal.test.tsx:106 e e2e/app/relatorios.spec.ts:19 — Kpi mantém a classe text-2xl (com override max-[359px]:text-xl) para o valor de 24 px e o seletor span.text-2xl existente.

@@ -24,11 +24,11 @@ import type { CadastroFiscalLoja, ConfigEmpresa, DadosEmpresa, Loja, Vinculo } f
 import { SEGMENTOS } from './BoasVindas'
 
 const ESTADO: Record<Vinculo['estado'], { texto: string; classe: string }> = {
-  ativa: { texto: 'Em dia', classe: 'bg-emerald-50 text-marca-escura' },
-  atrasada: { texto: 'Em atraso (carência)', classe: 'bg-amber-100 text-amber-900' },
-  somente_leitura: { texto: 'Vencida: somente consulta', classe: 'bg-red-100 text-red-800' },
-  suspensa: { texto: 'Suspensa', classe: 'bg-red-100 text-red-800' },
-  cancelada: { texto: 'Cancelada', classe: 'bg-slate-200 text-slate-700' },
+  ativa: { texto: 'Em dia', classe: 'bg-sucesso-fundo text-marca-escura' },
+  atrasada: { texto: 'Em atraso (carência)', classe: 'bg-alerta-fundo text-alerta' },
+  somente_leitura: { texto: 'Vencida: somente consulta', classe: 'bg-erro-fundo text-erro' },
+  suspensa: { texto: 'Suspensa', classe: 'bg-erro-fundo text-erro' },
+  cancelada: { texto: 'Cancelada', classe: 'bg-borda text-texto' },
 }
 
 /** Grupos da tela (ordem = ordem visual e da navegação): âncoras de rolagem, nunca abas. */
@@ -44,12 +44,12 @@ type GrupoId = (typeof GRUPOS)[number]['id']
 const OPCOES_GRUPOS = GRUPOS.map(g => ({ valor: g.id, rotulo: g.rotulo }))
 
 const CLASSE_GRUPO =
-  'scroll-mt-28 space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-letreiro focus-visible:ring-offset-2'
+  'scroll-mt-28 space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-sinal focus-visible:ring-offset-2'
 
 const CLASSE_TOM_CHIP: Record<ChipResumo['tom'], string> = {
   neutro: '',
-  verde: 'border-emerald-200 bg-emerald-50 text-marca-escura hover:bg-emerald-50',
-  ambar: 'border-amber-200 bg-amber-100 text-amber-900 hover:bg-amber-100',
+  verde: 'border-marca/25 bg-sucesso-fundo text-marca-escura hover:bg-sucesso-fundo',
+  ambar: 'border-alerta/25 bg-alerta-fundo text-alerta hover:bg-alerta-fundo',
 }
 
 function IconeDoChip({ chip }: { chip: ChipResumo }) {
@@ -266,15 +266,15 @@ export function EmpresaConfig() {
         </div>
       </section>
 
-      <nav aria-label="Seções da empresa" className="z-30 rounded-2xl bg-white/95 p-1 backdrop-blur lg:sticky lg:top-4">
+      <nav aria-label="Seções da empresa" className="z-30 rounded-2xl bg-papel/95 p-1 backdrop-blur lg:sticky lg:top-4">
         <Segmentado opcoes={OPCOES_GRUPOS} valor={grupoAtivo} aoMudar={irParaGrupo} rolavel />
       </nav>
 
       <section id="grupo-empresa" aria-labelledby="grupo-empresa-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
-        <p id="grupo-empresa-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Empresa e dados</p>
+        <p id="grupo-empresa-titulo" className="text-xs font-semibold uppercase tracking-wide text-texto-2">Empresa e dados</p>
         <div className="space-y-4">
           <section className="cartao p-4">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><Building2 className="size-5 text-marca" /> Dados da empresa</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta"><Building2 className="size-5 text-marca" /> Dados da empresa</h2>
             {!dados ? (
               <Carregando />
             ) : (
@@ -298,7 +298,7 @@ export function EmpresaConfig() {
                 {pode.gerenciarEmpresa ? (
                   <button className="btn btn-primario" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar dados'}</button>
                 ) : (
-                  <p className="text-xs text-slate-500">Somente o dono altera os dados da empresa.</p>
+                  <p className="text-xs text-texto-2">Somente o dono altera os dados da empresa.</p>
                 )}
               </form>
             )}
@@ -307,11 +307,11 @@ export function EmpresaConfig() {
       </section>
 
       <section id="grupo-lojas" aria-labelledby="grupo-lojas-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
-        <p id="grupo-lojas-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lojas e fiscal</p>
+        <p id="grupo-lojas-titulo" className="text-xs font-semibold uppercase tracking-wide text-texto-2">Lojas e fiscal</p>
         <div className="space-y-4">
           <section className="cartao p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Store className="size-5 text-marca" /> Lojas</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-tinta"><Store className="size-5 text-marca" /> Lojas</h2>
               {pode.gerenciarEmpresa && pode.gravavel && (
                 <button className="btn btn-secundario px-3 py-1.5 text-sm" onClick={() => setLojaEditando({ nome: '', ativo: true })}>
                   <Plus className="size-4" /> Nova loja
@@ -321,16 +321,16 @@ export function EmpresaConfig() {
             {!todasLojas ? (
               <Carregando />
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-borda">
                 {todasLojas.map(l => (
                   <li key={l.id} className={cx('flex items-center gap-3 py-2.5', !l.ativo && 'opacity-55')}>
-                    <Store className="size-4.5 text-slate-400" />
+                    <Store className="size-4.5 text-texto-3" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-800">
-                        {l.nome} {!l.ativo && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-600">inativa</span>}
+                      <p className="text-sm font-medium text-tinta">
+                        {l.nome} {!l.ativo && <span className="ml-1 rounded bg-borda px-1.5 py-0.5 text-xs text-texto-2">inativa</span>}
                       </p>
                       {(l.endereco || l.uf || l.cnpj) && (
-                        <p className="truncate text-xs text-slate-500">
+                        <p className="truncate text-xs text-texto-2">
                           {[l.cnpj ? `CNPJ ${l.cnpj}` : null, l.endereco, l.uf].filter(Boolean).join(' · ')}
                         </p>
                       )}
@@ -371,10 +371,10 @@ export function EmpresaConfig() {
       </section>
 
       <section id="grupo-operacao" aria-labelledby="grupo-operacao-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
-        <p id="grupo-operacao-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Operação</p>
+        <p id="grupo-operacao-titulo" className="text-xs font-semibold uppercase tracking-wide text-texto-2">Operação</p>
         <div className="space-y-4">
           <section className="cartao p-4">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><SlidersHorizontal className="size-5 text-marca" /> Regras de operação e balança</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta"><SlidersHorizontal className="size-5 text-marca" /> Regras de operação e balança</h2>
             {!dados ? (
               <Carregando />
             ) : (
@@ -397,32 +397,32 @@ export function EmpresaConfig() {
       </section>
 
       <section id="grupo-conta" aria-labelledby="grupo-conta-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
-        <p id="grupo-conta-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Plano e conta</p>
+        <p id="grupo-conta-titulo" className="text-xs font-semibold uppercase tracking-wide text-texto-2">Plano e conta</p>
         <div className="space-y-4">
           <section className="cartao p-4">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><CreditCard className="size-5 text-marca" /> Assinatura</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta"><CreditCard className="size-5 text-marca" /> Assinatura</h2>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="font-semibold text-slate-900">{empresa.plano_nome ?? '—'}</span>
+              <span className="font-semibold text-tinta">{empresa.plano_nome ?? '—'}</span>
               <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', ESTADO[empresa.estado].classe)}>{ESTADO[empresa.estado].texto}</span>
               {empresa.status === 'cortesia' ? (
-                <span className="text-slate-500">Conta cortesia, sem mensalidade.</span>
+                <span className="text-texto-2">Conta cortesia, sem mensalidade.</span>
               ) : (
                 limite && (
-                  <span className="text-slate-500">
-                    {empresa.status === 'trial' ? 'Teste grátis até' : 'Pago até'} <strong className="text-slate-700">{formatarData(limite)}</strong>
+                  <span className="text-texto-2">
+                    {empresa.status === 'trial' ? 'Teste grátis até' : 'Pago até'} <strong className="text-texto">{formatarData(limite)}</strong>
                   </span>
                 )
               )}
             </div>
             {empresa.papel === 'dono' && empresa.status !== 'cortesia' && (
-              <p className="mt-3 text-xs text-slate-500">Para assinar, mudar de plano ou pedir a segunda via, fale com o suporte. Seus dados nunca são apagados por atraso.</p>
+              <p className="mt-3 text-xs text-texto-2">Para assinar, mudar de plano ou pedir a segunda via, fale com o suporte. Seus dados nunca são apagados por atraso.</p>
             )}
           </section>
 
           {pode.gerenciarEmpresa && (
             <section className="cartao p-4">
-              <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><ShieldCheck className="size-5 text-marca" /> Privacidade e seus dados</h2>
-              <p className="text-sm text-slate-600">
+              <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta"><ShieldCheck className="size-5 text-marca" /> Privacidade e seus dados</h2>
+              <p className="text-sm text-texto-2">
                 Baixe uma cópia dos dados da empresa (catálogo, estoque, movimentações, vendas, equipe e configurações) em JSON.
                 O arquivo contém dados pessoais: guarde com segurança.
               </p>
@@ -433,7 +433,7 @@ export function EmpresaConfig() {
                 <a className="btn btn-fantasma text-sm" href="/privacidade.html" target="_blank" rel="noreferrer">Política de Privacidade</a>
                 <a className="btn btn-fantasma text-sm" href="/termos.html" target="_blank" rel="noreferrer">Termos de Uso</a>
               </div>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-texto-2">
                 Para correção ou exclusão de dados pessoais, use o canal de suporte do piloto descrito na Política de Privacidade.
               </p>
             </section>
@@ -538,8 +538,8 @@ function RegrasOperacao({
           </div>
         </div>
 
-        <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-          <label className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
+        <div className="space-y-3 rounded-xl border border-borda p-3">
+          <label className="flex items-center gap-2.5 text-sm font-medium text-tinta">
             <input type="checkbox" className="size-4.5 accent-ponto" checked={usarBalanca} onChange={e => setUsarBalanca(e.target.checked)} />
             Etiqueta de balança no caixa (EAN-13)
           </label>
@@ -663,7 +663,7 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
                 <input id="loja-uf" className="campo uppercase" maxLength={2} value={uf} onChange={e => setUf(e.target.value)} placeholder="SP" />
               </div>
             </div>
-            <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
               <input type="checkbox" className="size-4.5 accent-ponto" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
               Loja ativa (desmarque para esconder sem apagar o histórico)
             </label>
@@ -816,7 +816,7 @@ function CadastroFiscalLoja({
 
   return (
     <section className="cartao p-4 scroll-mt-28" id="cadastro-fiscal">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta">
         <ShieldCheck className="size-5 text-marca" /> Cadastro fiscal da loja
       </h2>
       <Nota>Esses dados vêm do contador ou do cartão CNPJ. O sistema não adivinha nada: enquanto faltar um campo, as obrigações fiscais ficam desligadas.</Nota>
@@ -847,11 +847,11 @@ function CadastroFiscalLoja({
 
           <div aria-live="polite" className="space-y-2">
             {cadastro.situacao === 'completo' ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-marca-escura ring-1 ring-emerald-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-sucesso-fundo px-2.5 py-1 text-xs font-semibold text-marca-escura ring-1 ring-marca/25">
                 <CircleCheck className="size-4" aria-hidden /> Cadastro completo
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-alerta-fundo px-2.5 py-1 text-xs font-semibold text-alerta ring-1 ring-alerta/25">
                 <OctagonAlert className="size-4" aria-hidden /> Cadastro incompleto ({pendencias.length})
               </span>
             )}
@@ -950,7 +950,7 @@ function CadastroFiscalLoja({
                   {salvando ? 'Salvando...' : 'Salvar cadastro fiscal'}
                 </button>
               ) : (
-                <p className="text-xs text-slate-500">Somente o dono preenche o cadastro fiscal da loja.</p>
+                <p className="text-xs text-texto-2">Somente o dono preenche o cadastro fiscal da loja.</p>
               )}
             </div>
           </form>
@@ -1011,10 +1011,10 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
 
   return (
     <section className="cartao p-4 scroll-mt-28" id="fiscal">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta">
         <ShieldCheck className="size-5 text-marca" /> Conferência fiscal
       </h2>
-      <p className="mb-3 text-sm text-slate-500">
+      <p className="mb-3 text-sm text-texto-2">
         O sistema prepara e confere a nota de cada venda. A decisão de emitir é da loja — nada é enviado à SEFAZ nesta fase.
       </p>
 
@@ -1037,17 +1037,17 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
             </div>
           )}
 
-          <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm font-medium text-slate-800">
+          <label className="flex items-start gap-2.5 rounded-xl border border-borda p-3 text-sm font-medium text-tinta">
             <input type="checkbox" className="mt-0.5 size-4.5 accent-ponto" checked={modo} onChange={e => setModo(e.target.checked)} />
             <span>
               Conferir a nota de cada venda (recomendado)
-              <span className="mt-0.5 block text-xs font-normal text-slate-500">
+              <span className="mt-0.5 block text-xs font-normal text-texto-2">
                 Não trava o caixa: se faltar um dado fiscal, a venda é registrada normalmente e aparece na conferência.
               </span>
             </span>
           </label>
 
-          <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+          <div className="space-y-3 rounded-xl border border-borda p-3">
             <div>
               <label className="rotulo" htmlFor="fiscal-politica">Quem decide emitir</label>
               <select
@@ -1082,15 +1082,15 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-500">
-              Hoje: <strong className="text-slate-700">{nomeRegime(loja.crt)}</strong> ·{' '}
+            <p className="text-xs text-texto-2">
+              Hoje: <strong className="text-texto">{nomeRegime(loja.crt)}</strong> ·{' '}
               {loja.politica_emissao === 'automatica' ? 'emissão automática' : 'a loja decide'} ·{' '}
               {loja.ambiente_fiscal === 'producao' ? 'produção' : 'teste'}
             </p>
             {pode.gerenciarEmpresa ? (
               <button className="btn btn-primario" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar configuração fiscal'}</button>
             ) : (
-              <span className="text-xs text-slate-500">Somente o dono altera a configuração fiscal.</span>
+              <span className="text-xs text-texto-2">Somente o dono altera a configuração fiscal.</span>
             )}
           </div>
         </form>
@@ -1133,7 +1133,7 @@ function Caixas({
   const mensagemErro = erro || erroCarga
   return (
     <section className="cartao p-4">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><Monitor className="size-5 text-marca" /> Caixas (PDV)</h2>
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-tinta"><Monitor className="size-5 text-marca" /> Caixas (PDV)</h2>
       {mensagemErro && !editando && <Aviso tom="erro">{mensagemErro}</Aviso>}
       {!caixas ? (
         <Carregando />
@@ -1141,14 +1141,14 @@ function Caixas({
         <div className="space-y-3">
           {ativas.map(l => (
             <div key={l.id}>
-              {ativas.length > 1 && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{l.nome}</p>}
-              <ul className="divide-y divide-slate-100">
+              {ativas.length > 1 && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-texto-2">{l.nome}</p>}
+              <ul className="divide-y divide-borda">
                 {caixas.filter(c => c.loja_id === l.id).map(c => (
                   <li key={c.id} className={cx('flex items-center gap-3 py-2', !c.ativo && 'opacity-55')} data-caixa={c.nome}>
-                    <Monitor className="size-4.5 text-slate-400" />
-                    <span className="flex-1 text-sm font-medium text-slate-800">
-                      {c.nome} <span className="text-xs font-normal text-slate-500">nº {String(c.numero).padStart(2, '0')}</span>
-                      {!c.ativo && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-600">inativo</span>}
+                    <Monitor className="size-4.5 text-texto-3" />
+                    <span className="flex-1 text-sm font-medium text-tinta">
+                      {c.nome} <span className="text-xs font-normal text-texto-2">nº {String(c.numero).padStart(2, '0')}</span>
+                      {!c.ativo && <span className="ml-1 rounded bg-borda px-1.5 py-0.5 text-xs text-texto-2">inativo</span>}
                     </span>
                     {pode.gerenciarCaixas && (
                       <button className="btn btn-fantasma p-1.5" onClick={() => setEditando({ id: c.id, loja_id: c.loja_id, nome: c.nome, ativo: c.ativo })} aria-label={`Editar ${c.nome}`}>
@@ -1185,7 +1185,7 @@ function Caixas({
             <input id="caixa-nome" className="campo" value={editando?.nome ?? ''} onChange={e => setEditando(c => c && { ...c, nome: e.target.value })} autoFocus />
           </div>
           {editando?.id && (
-            <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
               <input type="checkbox" className="size-4.5 accent-ponto" checked={editando.ativo} onChange={e => setEditando(c => c && { ...c, ativo: e.target.checked })} />
               Caixa ativo
             </label>

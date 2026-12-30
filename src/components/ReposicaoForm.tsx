@@ -93,16 +93,16 @@ function Formulario({ produto, aoFechar }: ReposicaoFormProps & { produto: Produ
             permitirZero
             autoFocus
           />
-          <p className="mt-1.5 text-xs text-slate-500">
+          <p className="mt-1.5 text-xs text-texto-2">
             {ligado
               ? `Quando o saldo total chegar em ${formatarNumero(minimo)} ${produto.unidade}, o produto aparece em “Repor”.`
               : 'Sem mínimo definido: este produto não aparece em “Repor”.'}{' '}
             Deixe vazio (ou 0) para desligar.
           </p>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-texto-2">
           Mínimo atual:{' '}
-          <strong className="tabular-nums text-slate-700">
+          <strong className="tabular-nums text-texto">
             {produto.estoque_minimo === null ? 'desligado' : `${formatarNumero(produto.estoque_minimo)} ${produto.unidade}`}
           </strong>
           {produto.conteudo_embalagem ? ` · embalagem de ${formatarNumero(produto.conteudo_embalagem)} ${produto.unidade}` : ''}

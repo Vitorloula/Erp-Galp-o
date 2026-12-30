@@ -82,10 +82,10 @@ export function ConvitePendente({ token, limpar }: { token: string | null; limpa
   return (
     <TelaCheia>
       <div className="space-y-4 text-center">
-        <MailOpen className="mx-auto size-10 text-emerald-600" />
-        <h1 className="text-lg font-bold text-slate-900">Convite para a equipe</h1>
+        <MailOpen className="mx-auto size-10 text-marca-escura" />
+        <h1 className="text-lg font-bold text-tinta">Convite para a equipe</h1>
         {!info && !carregou ? (
-          <LoaderCircle className="mx-auto size-6 animate-spin text-slate-400" />
+          <LoaderCircle className="mx-auto size-6 animate-spin text-texto-3" />
         ) : !info ? (
           <Aviso tom="erro">Convite não encontrado. Confira o link ou peça um novo convite.</Aviso>
         ) : invalido ? (
@@ -93,7 +93,7 @@ export function ConvitePendente({ token, limpar }: { token: string | null; limpa
             Este convite para <strong>{info.empresa}</strong> {info.situacao === 'expirado' ? 'expirou' : 'já foi usado'}. Peça um novo convite.
           </Aviso>
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-texto-2">
             Você foi convidado para trabalhar em <strong>{info.empresa}</strong> como <strong>{NOME_PAPEL[info.papel]}</strong>.
           </p>
         )}

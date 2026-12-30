@@ -39,28 +39,28 @@ type Conferida = LinhaConferencia & ResultadoConferencia
 const SITUACAO: Record<SituacaoConferencia, { rotulo: string; classe: string; icone: typeof CircleCheck }> = {
   pronta: {
     rotulo: 'Pronta',
-    classe: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
+    classe: 'bg-sucesso-fundo text-marca-escura ring-marca/25',
     icone: CircleCheck,
   },
   pendente: {
     rotulo: 'Precisa de ajuste',
-    classe: 'bg-amber-100 text-amber-800 ring-amber-200',
+    classe: 'bg-alerta-fundo text-alerta ring-alerta/25',
     icone: TriangleAlert,
   },
   bloqueada: {
     rotulo: 'Bloqueada',
-    classe: 'bg-red-100 text-red-800 ring-red-200',
+    classe: 'bg-erro-fundo text-erro ring-erro/25',
     icone: CircleX,
   },
 }
 
 function Etiqueta({ children, tom }: { children: React.ReactNode; tom: 'verde' | 'ambar' | 'vermelho' | 'cinza' | 'azul' }) {
   const cores = {
-    verde: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
-    ambar: 'bg-amber-100 text-amber-800 ring-amber-200',
-    vermelho: 'bg-red-100 text-red-800 ring-red-200',
-    cinza: 'bg-slate-100 text-slate-600 ring-slate-200',
-    azul: 'bg-sky-100 text-sky-800 ring-sky-200',
+    verde: 'bg-sucesso-fundo text-marca-escura ring-marca/25',
+    ambar: 'bg-alerta-fundo text-alerta ring-alerta/25',
+    vermelho: 'bg-erro-fundo text-erro ring-erro/25',
+    cinza: 'bg-chao text-texto-2 ring-borda',
+    azul: 'bg-info-fundo text-info ring-info/25',
   }
   return <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', cores[tom])}>{children}</span>
 }
@@ -86,10 +86,10 @@ function DecisaoEtiqueta({ linha }: { linha: Conferida }) {
 
 function Valor({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe?: string }) {
   return (
-    <div className="rounded-xl border border-borda-loja bg-white px-3 py-2.5">
-      <p className="text-[11px] font-medium text-texto-secundario">{rotulo}</p>
-      <p className="mt-0.5 text-sm font-semibold text-ponto">{valor}</p>
-      {detalhe && <p className="text-[11px] leading-4 text-texto-secundario">{detalhe}</p>}
+    <div className="rounded-xl border border-borda bg-papel px-3 py-2.5">
+      <p className="text-[11px] font-medium text-texto-2">{rotulo}</p>
+      <p className="mt-0.5 text-sm font-semibold text-tinta">{valor}</p>
+      {detalhe && <p className="text-[11px] leading-4 text-texto-2">{detalhe}</p>}
     </div>
   )
 }
@@ -346,12 +346,12 @@ export function Fiscal() {
       </div>
 
       <section className="cartao rounded-2xl p-4 sm:p-5" aria-labelledby="conferencia-dia">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-borda-loja pb-3">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-borda pb-3">
           <div className="min-w-0">
-            <h2 id="conferencia-dia" className="text-sm font-semibold text-ponto">
+            <h2 id="conferencia-dia" className="text-sm font-semibold text-tinta">
               Conferência de {rotuloDia}
             </h2>
-            <p className="mt-0.5 text-xs text-texto-secundario">
+            <p className="mt-0.5 text-xs text-texto-2">
               {ehHoje
                 ? 'Confira e decida até o fim do dia. Depois disso a venda não pode mais ser emitida por aqui.'
                 : 'Este dia já passou: as vendas sem decisão continuam pendentes, não podem mais ser emitidas por aqui — fale com o contador.'}
@@ -375,7 +375,7 @@ export function Fiscal() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-texto-2">
             <Etiqueta tom="verde">{resumo.prontas} prontas</Etiqueta>
             <Etiqueta tom="ambar">{resumo.pendentes} com ajuste</Etiqueta>
             <Etiqueta tom="vermelho">{resumo.bloqueadas} bloqueadas</Etiqueta>
@@ -397,7 +397,7 @@ export function Fiscal() {
             texto="Quando o caixa finalizar uma venda, ela aparece aqui para a conferência fiscal."
           />
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-borda">
             {conferidas.map(l => {
               const processando = ocupado === l.venda_id
               const podeAqui =
@@ -407,13 +407,13 @@ export function Fiscal() {
                   <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm font-semibold text-slate-900">Venda {numeroVenda(l.caixa_numero, l.numero)}</span>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-sm font-semibold text-tinta">Venda {numeroVenda(l.caixa_numero, l.numero)}</span>
+                        <span className="text-xs text-texto-2">
                           {ehHoje ? formatarHora(l.ocorrido_em) : formatarData(l.ocorrido_em)} · {l.caixa_nome}
                           {l.operador_nome ? ` · ${l.operador_nome}` : ''}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-texto-2">
                         {l.itens} {l.itens === 1 ? 'item' : 'itens'} · {formatarMoeda(l.total)}
                         {l.cliente_cpf ? ` · CPF ${l.cliente_cpf}` : ''}
                       </p>
@@ -421,11 +421,11 @@ export function Fiscal() {
                       {l.pendencias.length > 0 && (
                         <ul className="mt-1.5 space-y-1">
                           {l.pendencias.map((p, i) => (
-                            <li key={`${p.tipo}-${i}`} className="flex items-start gap-1.5 text-xs leading-4 text-slate-600">
+                            <li key={`${p.tipo}-${i}`} className="flex items-start gap-1.5 text-xs leading-4 text-texto-2">
                               <CircleAlert
                                 className={cx(
                                   'mt-px size-3.5 shrink-0',
-                                  l.situacao === 'bloqueada' ? 'text-red-500' : 'text-amber-500',
+                                  l.situacao === 'bloqueada' ? 'text-erro' : 'text-alerta',
                                 )}
                                 aria-hidden
                               />
@@ -436,13 +436,13 @@ export function Fiscal() {
                       )}
 
                       {l.nfce_decisao === 'sem_nota' && l.nfce_motivo && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-texto-2">
                           Motivo: {l.nfce_motivo}
                           {l.nfce_decidido_em ? ` · ${formatarHora(l.nfce_decidido_em)}` : ''}
                         </p>
                       )}
                       {!l.nfce_decisao && !ehHoje && l.nfce_status !== 'emitida' && l.nfce_status !== 'cancelada' && (
-                        <p className="mt-1 text-xs font-medium text-amber-800">
+                        <p className="mt-1 text-xs font-medium text-alerta">
                           Ficou sem decisão no dia: pendência em aberto, não foi marcada como sem nota.
                         </p>
                       )}
@@ -526,14 +526,14 @@ export function Fiscal() {
             </Link>
           )}
         </div>
-        <details className="mt-3 rounded-xl bg-superficie px-3 py-2">
-          <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+        <details className="mt-3 rounded-xl bg-chao px-3 py-2">
+          <summary className="cursor-pointer text-xs font-semibold text-texto">
             Como sei qual é o meu regime? ({REGIMES.length} opções)
           </summary>
           <ul className="mt-2 space-y-1.5">
             {REGIMES.map(r => (
-              <li key={r.crt} className="text-xs leading-4 text-slate-600">
-                <strong className="text-slate-800">{r.nome}:</strong> {r.resumo}
+              <li key={r.crt} className="text-xs leading-4 text-texto-2">
+                <strong className="text-tinta">{r.nome}:</strong> {r.resumo}
               </li>
             ))}
           </ul>
@@ -566,7 +566,7 @@ export function Fiscal() {
         }
       >
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-texto-2">
             A venda continua registrada no caixa normalmente — só não será emitida nota fiscal. O motivo fica guardado com
             seu nome e a hora, e <strong>esta decisão não pode ser desfeita</strong>.
           </p>
@@ -612,7 +612,7 @@ export function Fiscal() {
           {erroFechamento && <Aviso tom="erro">{erroFechamento}</Aviso>}
           {fechamento === 'anteriores' ? (
             <>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-texto-2">
                 Existem <strong>{anteriores.quantidade} venda(s)</strong> de dias anteriores sem decisão. Elas continuam como{' '}
                 <strong>pendência explícita</strong> e não são marcadas como sem nota automaticamente.
               </p>
@@ -623,11 +623,11 @@ export function Fiscal() {
             </>
           ) : (
             <>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-texto-2">
                 Ao fechar {ehHoje ? 'o dia de hoje' : 'este dia'}, as vendas que ainda estão sem decisão continuam como{' '}
                 <strong>pendência explícita</strong> — o sistema não marca nenhuma venda como sem nota automaticamente.
               </p>
-              <ul className="space-y-1.5 rounded-xl bg-superficie px-3 py-2.5 text-sm text-slate-700">
+              <ul className="space-y-1.5 rounded-xl bg-chao px-3 py-2.5 text-sm text-texto">
                 <li className="flex items-center justify-between gap-2">
                   <span>Prontas para emitir</span>
                   <strong>{aEmitir.length}</strong>
@@ -642,7 +642,7 @@ export function Fiscal() {
                 </li>
               </ul>
               {ehHoje && aEmitir.length > 0 && (
-                <label className="flex items-start gap-2.5 text-sm font-medium text-slate-700">
+                <label className="flex items-start gap-2.5 text-sm font-medium text-texto">
                   <input
                     type="checkbox"
                     className="mt-0.5 size-4.5 accent-ponto"

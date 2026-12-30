@@ -93,7 +93,7 @@ test.describe('Cadastro e primeira empresa', () => {
     await page.getByText('Loja de varejo').click()
     await page.getByLabel('Nome da loja').fill('Loja 1')
     await page.getByRole('button', { name: /Criar empresa/ }).click()
-    await expect(toast(page, 'Empresa Agro Santa Rita criada. Bom trabalho!')).toBeVisible()
+    await expect(toast(page, 'Empresa Agro Santa Rita criada.')).toBeVisible()
     await expect(page.getByRole('heading', { name: /Maria/ })).toBeVisible()
     await expect(page.locator('aside').getByText('Agro Santa Rita')).toBeVisible()
     await expect(page.getByText(/Teste grátis/)).toHaveCount(0) // sem aviso enquanto está em dia
@@ -109,7 +109,7 @@ test.describe('Cadastro e primeira empresa', () => {
     await criarConta(page, 'Rui Curioso', 'rui@teste.local')
     await page.goto(servidor.emails.find(e => e.para === 'rui@teste.local')!.link)
     await page.getByRole('button', { name: 'Conhecer com dados de exemplo' }).click()
-    await expect(toast(page, 'Empresa de exemplo criada. Explore à vontade!')).toBeVisible()
+    await expect(toast(page, 'Empresa de exemplo criada. Os dados são fictícios, pode mexer.')).toBeVisible()
     await expect(page.getByText('Empresa de exemplo:')).toBeVisible()
     await expect(page.getByRole('button', { name: /Vencidos/ })).toContainText('2')
   })

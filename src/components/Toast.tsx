@@ -42,13 +42,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={m.id}
             className={cx(
-              'pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium shadow-lg ring-1',
-              m.tipo === 'sucesso' ? 'bg-marca text-white ring-marca-escura' : 'bg-red-600 text-white ring-red-700',
+              'pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-cartao border border-borda bg-papel px-4 py-3 text-sm font-medium text-texto shadow-camada ring-1',
+              m.tipo === 'sucesso' ? 'ring-marca/30' : 'ring-erro/30',
             )}
           >
-            {m.tipo === 'sucesso' ? <CircleCheck className="mt-0.5 size-4.5 shrink-0" /> : <CircleAlert className="mt-0.5 size-4.5 shrink-0" />}
+            {m.tipo === 'sucesso' ? (
+              <CircleCheck className="mt-0.5 size-4.5 shrink-0 text-marca" />
+            ) : (
+              <CircleAlert className="mt-0.5 size-4.5 shrink-0 text-erro" />
+            )}
             <span className="flex-1">{m.texto}</span>
-            <button onClick={() => remover(m.id)} className="-m-1 rounded p-1 opacity-80 hover:opacity-100" aria-label="Fechar aviso">
+            <button onClick={() => remover(m.id)} className="-m-1 grid min-h-11 min-w-11 place-items-center rounded p-1 opacity-80 hover:opacity-100" aria-label="Fechar aviso">
               <X className="size-4" />
             </button>
           </div>

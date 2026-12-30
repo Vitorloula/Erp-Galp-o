@@ -16,8 +16,11 @@ export const configurado = !!(url && chave)
  */
 export const veioDaRecuperacaoDeSenha = /(^#|&)type=recovery(&|$)/.test(window.location.hash)
 
+/** Chave do localStorage onde o cliente guarda a sessão do usuário. */
+export const CHAVE_SESSAO = 'galpao-sessao'
+
 export const sb = createClient(url || 'http://nao-configurado.invalid', chave || 'nao-configurado', {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'galpao-sessao' },
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: CHAVE_SESSAO },
 })
 
 export interface ErroBanco {

@@ -174,7 +174,7 @@ export function Turnstile({ aoMudarToken, ref }: { aoMudarToken: (token: string 
       {expirou && !falhou && (
         <Aviso tom="alerta">A verificação de segurança expirou. Ela foi renovada — confirme o quadro acima e tente novamente.</Aviso>
       )}
-      <div role="region" aria-label="Verificação de segurança" className="min-h-[72px] w-full">
+      <div role="region" aria-label="Verificação de segurança" className="min-h-[72px] w-full overflow-hidden rounded-botao bg-papel">
         <div ref={caixa} className="w-full" />
       </div>
     </div>

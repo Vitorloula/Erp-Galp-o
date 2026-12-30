@@ -13,17 +13,17 @@ const PRIORIDADES = ['baixa', 'media', 'alta', 'critica'] as const
 const SITUACOES = ['aberto', 'em_analise', 'resolvido', 'cancelado'] as const
 
 const COR_PRIORIDADE: Record<string, string> = {
-  baixa: 'bg-slate-100 text-slate-700',
-  media: 'bg-sky-100 text-sky-800',
-  alta: 'bg-amber-100 text-amber-800',
-  critica: 'bg-red-100 text-red-800 font-bold',
+  baixa: 'bg-chao text-texto',
+  media: 'bg-info-fundo text-info',
+  alta: 'bg-alerta-fundo text-alerta',
+  critica: 'bg-erro-fundo text-erro font-bold',
 }
 
 const COR_SITUACAO: Record<string, string> = {
-  aberto: 'bg-red-100 text-red-800',
-  em_analise: 'bg-amber-100 text-amber-800',
-  resolvido: 'bg-emerald-100 text-emerald-800',
-  cancelado: 'bg-slate-100 text-slate-600',
+  aberto: 'bg-erro-fundo text-erro',
+  em_analise: 'bg-alerta-fundo text-alerta',
+  resolvido: 'bg-sucesso-fundo text-marca-escura',
+  cancelado: 'bg-chao text-texto-2',
 }
 
 export function AdminIncidentes() {
@@ -94,7 +94,7 @@ export function AdminIncidentes() {
     <div className="space-y-4">
       <Cabecalho titulo="Incidentes" subtitulo="Problemas acompanhados até a resolução." />
 
-      {erro && <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">{erro}</div>}
+      {erro && <div className="rounded-xl border border-erro/25 bg-erro-fundo px-3.5 py-2.5 text-sm text-erro">{erro}</div>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Kpi titulo="Total" valor={incidentes.length} icone={Siren} detalhe="incidentes registrados" />
@@ -127,17 +127,17 @@ export function AdminIncidentes() {
         <Vazio icone={Siren} titulo="Nenhum incidente registrado" texto="Incidentes são criados a partir dos grupos de erro na tela de Logs." />
       )}
       {!carregando && incidentes.length > 0 && (
-        <div className="cartao divide-y divide-slate-100 overflow-hidden">
+        <div className="cartao divide-y divide-borda overflow-hidden">
           {incidentes.map(inc => (
-            <button key={inc.id} type="button" onClick={() => abrir(inc.id)} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+            <button key={inc.id} type="button" onClick={() => abrir(inc.id)} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-chao">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-slate-900">{inc.titulo}</p>
-                <p className="text-xs text-slate-500">
+                <p className="font-semibold text-tinta">{inc.titulo}</p>
+                <p className="text-xs text-texto-2">
                   {inc.prioridade} · {inc.situacao} · {inc.usuarios_impactados} impactado(s) · {inc.primeira_em ? formatarDataHora(inc.primeira_em) : '—'}
                 </p>
               </div>
-              <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_PRIORIDADE[inc.prioridade] ?? 'bg-slate-100 text-slate-700')}>{inc.prioridade}</span>
-              <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_SITUACAO[inc.situacao] ?? 'bg-slate-100 text-slate-700')}>{inc.situacao}</span>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_PRIORIDADE[inc.prioridade] ?? 'bg-chao text-texto')}>{inc.prioridade}</span>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', COR_SITUACAO[inc.situacao] ?? 'bg-chao text-texto')}>{inc.situacao}</span>
             </button>
           ))}
         </div>
@@ -147,7 +147,7 @@ export function AdminIncidentes() {
       {detalhe && idDetalhe && editando && (
         <div className="cartao space-y-4 p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-ponto">{(detalhe.incidente as any)?.titulo}</h2>
+            <h2 className="text-sm font-semibold text-tinta">{(detalhe.incidente as any)?.titulo}</h2>
             <button type="button" className="btn btn-fantasma text-xs" onClick={() => { setDetalhe(null); setIdDetalhe(null); setEditando(null) }}>Fechar</button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -176,12 +176,12 @@ export function AdminIncidentes() {
             <button type="button" className="btn btn-primario" onClick={salvar}>Salvar</button>
             <button type="button" className="btn btn-fantasma" onClick={() => adminIncidenteRecontar(idDetalhe).then(() => abrir(idDetalhe!))}>Recontar</button>
           </div>
-          <div className="border-t border-slate-200 pt-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Histórico de ações</h3>
+          <div className="border-t border-borda pt-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-texto-2">Histórico de ações</h3>
             <div className="mt-2 space-y-1">
               {((detalhe.acoes as any[]) ?? []).map((a: any) => (
-                <div key={a.id} className="text-xs text-slate-600">
-                  <span className="font-mono text-slate-400">{formatarDataHora(a.criado_em)}</span> · {a.acao} · {a.detalhe ?? ''}
+                <div key={a.id} className="text-xs text-texto-2">
+                  <span className="font-mono text-texto-3">{formatarDataHora(a.criado_em)}</span> · {a.acao} · {a.detalhe ?? ''}
                 </div>
               ))}
             </div>

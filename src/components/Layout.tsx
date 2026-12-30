@@ -76,10 +76,17 @@ function useOnline() {
 export function Marca({ claro, titulo = NOME_SISTEMA, subtitulo = 'gestão de loja' }: { claro?: boolean; titulo?: string; subtitulo?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <img src="/icone.svg" alt="" className="size-8 shrink-0 rounded-[9px]" />
+      <img src="/icone.svg" alt="" className="size-8 shrink-0 rounded-botao" />
       <div className="min-w-0 leading-tight">
-        <p className={cx('truncate text-[17px] font-bold tracking-[-.5px]', claro ? 'text-white' : 'text-ponto')}>{titulo}</p>
-        <p className={cx('truncate text-[11px]', claro ? 'text-slate-300' : 'text-texto-secundario')}>{subtitulo}</p>
+        <p
+          className={cx(
+            "truncate text-[17px] font-bold tracking-[-.5px] after:content-['.']",
+            claro ? 'marca-clara after:text-sinal' : 'text-tinta after:text-sinal-escura',
+          )}
+        >
+          {titulo}
+        </p>
+        <p className={cx('truncate text-[11px]', claro ? 'marca-clara' : 'text-texto-2')}>{subtitulo}</p>
       </div>
     </div>
   )
@@ -169,12 +176,12 @@ export function Layout() {
   const variasLojas = (lojas?.length ?? 0) > 1
 
   return (
-    <div className={cx('min-h-dvh transition-[padding-left] duration-200 ease-out motion-reduce:transition-none', menuAberto ? 'lg:pl-[236px]' : 'lg:pl-[76px]')}>
+    <div className={cx('min-h-dvh bg-chao transition-[padding-left] duration-200 ease-out motion-reduce:transition-none', menuAberto ? 'lg:pl-[236px]' : 'lg:pl-[76px]')}>
       {/* Menu lateral (computador) */}
       <aside
         id="menu-lateral"
         className={cx(
-          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-borda-loja bg-superficie transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex',
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-borda bg-papel transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex',
           menuAberto ? 'w-[236px]' : 'w-[76px]',
         )}
       >
@@ -183,11 +190,11 @@ export function Layout() {
             {menuAberto ? (
               <Marca />
             ) : (
-              <img src="/icone.svg" alt={NOME_SISTEMA} className="size-8 shrink-0 rounded-[9px]" />
+              <img src="/icone.svg" alt={NOME_SISTEMA} className="size-8 shrink-0 rounded-botao" />
             )}
             <button
               type="button"
-              className="btn btn-fantasma shrink-0 p-2"
+              className="btn btn-fantasma min-h-11 min-w-11 shrink-0 p-2"
               onClick={alternarMenu}
               aria-expanded={menuAberto}
               aria-controls="menu-lateral"
@@ -199,37 +206,37 @@ export function Layout() {
           </div>
           <button
             className={cx(
-              'flex w-full items-center gap-2.5 rounded-xl border border-borda-loja bg-white py-2.5 text-left transition hover:bg-white',
+              'flex min-h-11 w-full items-center gap-2.5 rounded-botao border border-borda bg-papel py-2.5 text-left transition duration-150 hover:border-borda-forte',
               menuAberto ? 'px-3' : 'justify-center px-2',
             )}
             onClick={() => setEscolhendo(true)}
             title="Trocar de empresa"
             aria-label={`Trocar de empresa: ${empresa.nome}`}
           >
-            <Store className="size-4 shrink-0 text-texto-secundario" />
+            <Store className="size-4 shrink-0 text-texto-2" />
             {menuAberto && (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold text-slate-900">{empresa.nome}</span>
-                <span className="block truncate text-[11px] text-texto-secundario">Empresa ativa</span>
+                <span className="block truncate text-xs font-semibold text-tinta">{empresa.nome}</span>
+                <span className="block truncate text-[11px] text-texto-2">Empresa ativa</span>
               </span>
             )}
-            {menuAberto && <ChevronsUpDown className="size-4 shrink-0 text-slate-400" />}
+            {menuAberto && <ChevronsUpDown className="size-4 shrink-0 text-texto-3" />}
           </button>
           {variasLojas && menuAberto && <SeletorLoja />}
         </div>
         <nav className={cx('flex-1 space-y-1 overflow-y-auto pt-1', menuAberto ? 'px-3' : 'px-2')}>
-          {menuAberto && <p className="px-3 pb-2 text-[10px] font-semibold tracking-[1.1px] text-slate-400">MENU</p>}
+          {menuAberto && <p className="px-3 pb-2 text-[10px] font-semibold tracking-[1.1px] text-texto-3">MENU</p>}
           {pode.vender && (
             <Link
               to="/pdv"
               aria-label="Abrir o caixa (PDV)"
               title={menuAberto ? undefined : 'Abrir o caixa (PDV)'}
               className={cx(
-                'mb-2 flex items-center rounded-[9px] bg-ponto text-sm font-semibold text-white hover:bg-neutral-800',
+                'mb-2 flex min-h-11 items-center rounded-botao bg-tinta text-sm font-semibold text-papel transition duration-150 hover:bg-tinta/86',
                 menuAberto ? 'gap-3 px-3 py-2.5' : 'justify-center py-2.5',
               )}
             >
-              <ShoppingCart className="size-5 shrink-0 text-letreiro" />
+              <ShoppingCart className="size-5 shrink-0 icone-em-tinta" />
               {menuAberto && 'Abrir o caixa (PDV)'}
             </Link>
           )}
@@ -241,9 +248,9 @@ export function Layout() {
               title={menuAberto ? undefined : item.rotulo}
               className={({ isActive }) =>
                 cx(
-                  'relative flex items-center rounded-[9px] text-sm font-medium transition',
+                  'relative flex min-h-11 items-center rounded-botao text-sm transition duration-150',
                   menuAberto ? 'gap-3 px-3 py-2.5' : 'justify-center py-2.5',
-                  isActive ? 'bg-letreiro text-ponto' : 'text-slate-600 hover:bg-white hover:text-ponto',
+                  isActive ? 'bg-sinal font-semibold text-sobre-sinal' : 'font-medium text-texto-2 hover:bg-chao hover:text-tinta',
                 )
               }
             >
@@ -251,29 +258,29 @@ export function Layout() {
               <span className={cx('flex-1', !menuAberto && 'sr-only')}>{item.rotulo}</span>
               {!!item.contador && (
                 menuAberto
-                  ? <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{item.contador}</span>
-                  : <span className="absolute right-2 top-1.5 rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white">{item.contador}</span>
+                  ? <span className="ml-auto rounded-full bg-erro px-1.5 text-xs font-bold text-papel tabular-nums">{item.contador}</span>
+                  : <span className="absolute right-2 top-1.5 rounded-full bg-erro px-1 text-[10px] font-bold leading-4 text-papel tabular-nums">{item.contador}</span>
               )}
             </NavLink>
           ))}
         </nav>
-        <div className={cx('border-t border-borda-loja', menuAberto ? 'p-3' : 'flex flex-col items-center gap-2 p-2')}>
+        <div className={cx('border-t border-borda', menuAberto ? 'p-3' : 'flex flex-col items-center gap-2 p-2')}>
           {menuAberto && !variasLojas && (
-            <div className="mb-2 rounded-xl border border-borda-loja bg-white p-3">
-              <p className="text-[10px] font-medium tracking-[.8px] text-slate-400">LOJA ATIVA</p>
-              <p className="mt-1 truncate text-xs font-semibold text-slate-900">{loja.nome}</p>
-              <p className="mt-0.5 truncate text-[11px] text-texto-secundario">Ponto de venda</p>
+            <div className="mb-2 rounded-cartao border border-borda bg-papel p-3">
+              <p className="text-[10px] font-medium tracking-[.8px] text-texto-3">LOJA ATIVA</p>
+              <p className="mt-1 truncate text-xs font-semibold text-tinta">{loja.nome}</p>
+              <p className="mt-0.5 truncate text-[11px] text-texto-2">Ponto de venda</p>
             </div>
           )}
           <div className={cx('flex items-center rounded-xl', menuAberto ? 'gap-3 px-2 py-2' : 'flex-col gap-1 py-1')}>
-            <Avatar nome={usuario?.nome} tamanho="sm" className="bg-letreiro text-ponto" />
+            <Avatar nome={usuario?.nome} tamanho="sm" className="bg-sinal text-sobre-sinal" />
             {menuAberto && (
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-800">{usuario?.nome}</p>
-                <p className="text-xs text-slate-500">{NOME_PAPEL[empresa.papel]}</p>
+                <p className="truncate text-sm font-semibold text-tinta">{usuario?.nome}</p>
+                <p className="text-xs text-texto-2">{NOME_PAPEL[empresa.papel]}</p>
               </div>
             )}
-            <button onClick={sair} className="btn btn-fantasma p-2" aria-label="Sair" title="Sair">
+            <button onClick={sair} className="btn btn-fantasma min-h-11 min-w-11 p-2" aria-label="Sair" title="Sair">
               <LogOut className="size-4.5" />
             </button>
           </div>
@@ -281,18 +288,18 @@ export function Layout() {
       </aside>
 
       {/* Barra superior (celular) */}
-      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-borda-loja bg-white px-4 py-2.5 lg:hidden">
-        <button className="min-w-0 flex-1 text-left" onClick={() => setEscolhendo(true)} aria-label="Trocar de empresa ou loja">
+      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-borda bg-papel px-4 py-2.5 lg:hidden">
+        <button className="flex min-h-11 min-w-0 flex-1 items-center text-left" onClick={() => setEscolhendo(true)} aria-label="Trocar de empresa ou loja">
           <Marca subtitulo={`${empresa.nome} · ${loja.nome}`} />
         </button>
-        {(variasLojas || (vinculos?.length ?? 0) > 1) && <ChevronsUpDown className="size-4 shrink-0 text-slate-500" />}
+        {(variasLojas || (vinculos?.length ?? 0) > 1) && <ChevronsUpDown className="size-4 shrink-0 text-texto-2" />}
       </header>
 
       <div className="space-y-2 px-4 pt-3 empty:hidden sm:px-6 lg:px-10">
         {!online && (
           <Aviso tom="erro">
             <span className="flex items-center gap-2">
-              <WifiOff className="size-4" /> Sem internet. Os lançamentos só serão salvos quando a conexão voltar.
+              <WifiOff className="size-4.5" /> Sem internet. Os lançamentos só serão salvos quando a conexão voltar.
             </span>
           </Aviso>
         )}
@@ -325,7 +332,7 @@ export function Layout() {
         )}
         <AvisoAssinatura empresa={empresa} />
         {empresa.config.exemplo && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-900">
+          <div className="flex flex-wrap items-center gap-2 rounded-cartao border border-info/25 bg-info-fundo px-4 py-2 text-xs text-info">
             <strong>Empresa de exemplo:</strong> os dados são fictícios, para você conhecer o sistema.{' '}
             <Link to="/empresas/nova" className="font-semibold underline underline-offset-2">Cadastrar minha empresa</Link>
           </div>
@@ -339,23 +346,18 @@ export function Layout() {
       </main>
 
       {/* Navegação inferior (celular) */}
-      <nav className="pb-seguro fixed inset-x-0 bottom-0 z-30 border-t border-borda-loja bg-white/95 backdrop-blur lg:hidden">
+      <nav className="pb-seguro fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-papel/95 backdrop-blur lg:hidden">
         <div className={cx('mx-auto grid max-w-md items-end px-2', pode.movimentar ? 'grid-cols-5' : 'grid-cols-4')}>
           <ItemInferior para="/painel" rotulo="Painel" icone={LayoutDashboard} />
           <ItemInferior para="/estoque" rotulo="Estoque" icone={Boxes} />
           {pode.movimentar && (
-            <NavLink to="/movimentar" className="-mt-5 flex flex-col items-center gap-1 pb-2">
+            <NavLink to="/movimentar" className="-mt-5 flex min-h-11 flex-col items-center gap-1 pb-2">
               {({ isActive }) => (
                 <>
-                  <span
-                    className={cx(
-                      'grid size-14 place-items-center rounded-2xl text-letreiro shadow-sm ring-4 ring-white transition',
-                      isActive ? 'bg-ponto' : 'bg-ponto',
-                    )}
-                  >
+                  <span className="fab-movimentar grid size-14 place-items-center rounded-2xl shadow-sm ring-4 ring-papel transition">
                     <ScanBarcode className="size-7" />
                   </span>
-                  <span className={cx('text-[11px] font-semibold', isActive ? 'text-ponto' : 'text-slate-600')}>Movimentar</span>
+                  <span className={cx('text-[11px] font-semibold', isActive ? 'text-tinta' : 'text-texto-2')}>Movimentar</span>
                 </>
               )}
             </NavLink>
@@ -379,10 +381,10 @@ export function Layout() {
 function SeletorLoja() {
   const { loja, lojas, trocarLoja } = useAtiva()
   return (
-    <label className="flex items-center gap-2 rounded-xl border border-borda-loja bg-white px-2.5 py-2">
-      <Store className="size-4 shrink-0 text-slate-500" />
+    <label className="flex min-h-11 items-center gap-2 rounded-botao border border-borda bg-papel px-2.5 py-2">
+      <Store className="size-4 shrink-0 text-texto-2" />
       <span className="sr-only">Loja</span>
-      <select className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none" value={loja.id} onChange={e => trocarLoja(e.target.value)} aria-label="Loja">
+      <select className="w-full bg-transparent text-xs font-semibold text-tinta outline-none" value={loja.id} onChange={e => trocarLoja(e.target.value)} aria-label="Loja">
         {lojas!.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
       </select>
     </label>
@@ -398,11 +400,11 @@ function EscolherEmpresa({ aberto, aoFechar, trocarLoja }: { aberto: boolean; ao
         {(lojas?.length ?? 0) > 1 && (
           <section>
             <h3 className="rotulo">Loja</h3>
-            <div className="cartao divide-y divide-slate-100 overflow-hidden">
+            <div className="cartao divide-y divide-borda overflow-hidden">
               {lojas!.map(l => (
-                <button key={l.id} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50" onClick={() => { trocarLoja(l.id); aoFechar() }}>
-                  <Store className="size-4.5 text-slate-400" />
-                  <span className="flex-1 font-medium text-slate-800">{l.nome}</span>
+                <button key={l.id} className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-chao" onClick={() => { trocarLoja(l.id); aoFechar() }}>
+                  <Store className="size-4.5 text-texto-3" />
+                  <span className="flex-1 font-medium text-texto">{l.nome}</span>
                   {l.id === loja.id && <Check className="size-4.5 text-marca" />}
                 </button>
               ))}
@@ -411,22 +413,22 @@ function EscolherEmpresa({ aberto, aoFechar, trocarLoja }: { aberto: boolean; ao
         )}
         <section>
           <h3 className="rotulo">Empresa</h3>
-          <div className="cartao divide-y divide-slate-100 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {(vinculos ?? []).map(v => (
               <button
                 key={v.empresa_id}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50"
+                className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-chao"
                 onClick={() => { trocarEmpresa(v.empresa_id); aoFechar() }}
               >
-                <Building2 className="size-4.5 text-slate-400" />
+                <Building2 className="size-4.5 text-texto-3" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-slate-800">{v.nome}</span>
-                  <span className="block text-xs text-slate-500">{NOME_PAPEL[v.papel]}</span>
+                  <span className="block truncate font-medium text-texto">{v.nome}</span>
+                  <span className="block text-xs text-texto-2">{NOME_PAPEL[v.papel]}</span>
                 </span>
                 {v.empresa_id === empresa.empresa_id && <Check className="size-4.5 text-marca" />}
               </button>
             ))}
-            <Link to="/empresas/nova" onClick={aoFechar} className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-marca-escura hover:bg-slate-50">
+            <Link to="/empresas/nova" onClick={aoFechar} className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm font-semibold text-marca-escura hover:bg-chao">
               <Plus className="size-4.5" /> Cadastrar outra empresa
             </Link>
           </div>
@@ -440,16 +442,17 @@ function ItemInferior({ para, rotulo, icone: Icone, ativoEm, contador }: { para:
   const { pathname } = useLocation()
   const ativo = (ativoEm ?? [para]).some(p => pathname.startsWith(p))
   return (
-    <NavLink to={para} aria-label={rotulo} className={cx('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', ativo ? 'text-ponto' : 'text-slate-500')}>
+    <NavLink to={para} aria-label={rotulo} className={cx('relative flex min-h-11 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', ativo ? 'text-tinta' : 'text-texto-2')}>
       <span className="relative">
         <Icone className="size-6" strokeWidth={ativo ? 2.25 : 1.75} />
         {!!contador && (
-          <span aria-hidden="true" className="absolute -right-2 -top-1 rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white">
+          <span aria-hidden="true" className="absolute -right-2 -top-1 rounded-full bg-erro px-1 text-[10px] font-bold leading-4 text-papel tabular-nums">
             {contador}
           </span>
         )}
       </span>
       {rotulo}
+      <span aria-hidden="true" className={cx('h-[3px] w-[18px] rounded-full', ativo ? 'bg-sinal' : 'bg-transparent')} />
     </NavLink>
   )
 }

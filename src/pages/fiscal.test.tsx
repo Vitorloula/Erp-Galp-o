@@ -103,7 +103,7 @@ const cartaoKpi = (titulo: string) => {
   return cartao as HTMLElement
 }
 
-const valorKpi = (titulo: string) => cartaoKpi(titulo).querySelector('span.text-2xl')?.textContent?.trim()
+const valorKpi = (titulo: string) => cartaoKpi(titulo).querySelector('span.text-2xl, span.text-xl')?.textContent?.trim()
 
 const linhaDaVenda = (numero: string) => {
   const item = screen.getByText(`Venda ${numero}`).closest('li')

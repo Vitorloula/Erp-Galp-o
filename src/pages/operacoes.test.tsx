@@ -935,6 +935,16 @@ describe('Vendas', () => {
     expect(h.vendas.pagamentosDasVendas).toHaveBeenCalledWith([])
   })
 
+  it('oferece abrir o caixa nos vazios quando quem vê pode vender', async () => {
+    h.ativa.pode = { ...h.ativa.pode, vender: true }
+    h.vendas.listarCaixas.mockResolvedValue([])
+    render(<MemoryRouter><Vendas /></MemoryRouter>)
+    await waitFor(() => expect(screen.queryByText('Carregando...')).toBeNull())
+    expect(screen.getByRole('link', { name: 'Abrir o caixa' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Caixas' }))
+    expect(screen.getByRole('link', { name: 'Abrir o caixa' })).toBeTruthy()
+  })
+
   it('calcula KPIs, lista vendas e resume as formas de pagamento', async () => {
     h.vendas.listarCaixas.mockResolvedValue(caixasPadrao())
     h.vendas.listarVendas.mockResolvedValue(vendasPadrao())
@@ -1219,6 +1229,46 @@ describe('Vendas com fiscal ativo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Emitir notas pendentes' }))
     expect(await screen.findByText('Emissor indisponível')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Emitir notas pendentes' })).toBeTruthy()
+  })
+
+  it('botão global respeita papel/assinatura e resume pendentes, erros e emissor desligado', async () => {
+    // Caixa/estoquista (sem cancelarVenda) não vê o botão de gestão.
+    h.ativa.pode = { movimentar: true, gravavel: true, cancelarVenda: false }
+    const { unmount } = render(<Vendas />)
+    await screen.findByText('Nenhuma venda no período')
+    expect(screen.queryByRole('button', { name: 'Emitir notas pendentes' })).toBeNull()
+    unmount()
+
+    // Dono/gerente com assinatura suspensa também não vê.
+    h.ativa.pode = { movimentar: true, gravavel: false, cancelarVenda: true }
+    const suspensa = render(<Vendas />)
+    await screen.findByText('Nenhuma venda no período')
+    expect(screen.queryByRole('button', { name: 'Emitir notas pendentes' })).toBeNull()
+    suspensa.unmount()
+
+    // Dono/gerente gravável: o resumo separa emitidas, pendentes e erros e a tela relê os dados.
+    h.ativa.pode = { movimentar: true, gravavel: true, cancelarVenda: true }
+    h.emissao.emitirVendasPendentes.mockResolvedValueOnce([
+      { vendaId: 'v1', status: 'emitida' },
+      { vendaId: 'v2', status: 'pendente', mensagem: 'Aguardando a SEFAZ.' },
+      { vendaId: 'v3', status: 'erro', mensagem: 'Rejeição' },
+    ])
+    render(<Vendas />)
+    await screen.findByText('Nenhuma venda no período')
+    fireEvent.click(screen.getByRole('button', { name: 'Emitir notas pendentes' }))
+    expect(await screen.findByText('1 nota(s) emitida(s), 1 em processamento, 1 com erro.')).toBeTruthy()
+    await waitFor(() => expect(h.dados.recarregar).toHaveBeenCalled())
+
+    // Fila vazia e emissor desligado no servidor também têm mensagem clara.
+    h.emissao.emitirVendasPendentes.mockResolvedValueOnce([])
+    fireEvent.click(screen.getByRole('button', { name: 'Emitir notas pendentes' }))
+    expect(await screen.findByText('Nenhuma nota pendente para emitir.')).toBeTruthy()
+
+    h.emissao.emitirVendasPendentes.mockResolvedValueOnce([
+      { vendaId: 'v4', status: 'nao_configurado', mensagem: 'Emissão fiscal não configurada no servidor.' },
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Emitir notas pendentes' }))
+    expect(await screen.findByText('Emissão fiscal não configurada no servidor.')).toBeTruthy()
   })
 
   it('cancela a NFC-e junto com a venda e segue quando a nota falha', async () => {

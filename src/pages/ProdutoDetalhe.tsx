@@ -48,16 +48,16 @@ export function ProdutoDetalhe() {
 
   return (
     <div className="space-y-5">
-      <Link to="/produtos" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+      <Link to="/produtos" className="inline-flex items-center gap-1 text-sm font-medium text-texto-2 hover:text-tinta">
         <ArrowLeft className="size-4" /> Produtos
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{produto.nome}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+          <h1 className="text-xl font-bold tracking-tight text-tinta sm:text-2xl">{produto.nome}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-texto-2">
             <span>{produto.codigo_interno}</span>·<span>{nomeCategoria(produto.categoria_id)}</span>
-            {!produto.ativo && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-600">inativo</span>}
+            {!produto.ativo && <span className="rounded bg-borda px-1.5 py-0.5 text-xs font-medium text-texto-2">inativo</span>}
           </div>
         </div>
         {pode.cadastrarProduto && (
@@ -76,7 +76,7 @@ export function ProdutoDetalhe() {
           <ArrowUpFromLine className="size-5" /> Saída
         </Link>
         <Link to={`/movimentar?tipo=ajuste&produto=${produto.id}`} className="btn btn-secundario flex-col gap-1 py-3 sm:flex-row">
-          <SlidersHorizontal className="size-5 text-violet-700" /> Ajuste
+          <SlidersHorizontal className="size-5 text-info" /> Ajuste
         </Link>
       </div>
       )}
@@ -110,8 +110,8 @@ export function ProdutoDetalhe() {
 
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="font-semibold text-slate-900">Lotes</h2>
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <h2 className="font-semibold text-tinta">Lotes</h2>
+          <label className="flex items-center gap-2 text-sm text-texto-2">
             <input type="checkbox" className="size-4 accent-ponto" checked={mostrarZerados} onChange={e => setMostrarZerados(e.target.checked)} />
             Mostrar lotes zerados
           </label>
@@ -119,7 +119,7 @@ export function ProdutoDetalhe() {
         {visiveis.length === 0 ? (
           <div className="cartao linha-zerado p-4 text-sm font-medium">Nenhum lote com saldo. Produto sem estoque.</div>
         ) : (
-          <div className="cartao divide-y divide-slate-200/70 overflow-hidden">
+          <div className="cartao divide-y divide-borda overflow-hidden">
             {visiveis.map(l => {
               const sit = situacaoLote(l, undefined, diasAlerta)
               return (
@@ -149,9 +149,9 @@ export function ProdutoDetalhe() {
       </section>
 
       <section>
-        <h2 className="mb-2 font-semibold text-slate-900">Movimentações recentes</h2>
+        <h2 className="mb-2 font-semibold text-tinta">Movimentações recentes</h2>
         {movs === null ? <Carregando /> : movs.length === 0 ? (
-          <div className="cartao p-6 text-center text-sm text-slate-500">Nenhuma movimentação para este produto.</div>
+          <div className="cartao p-6 text-center text-sm text-texto-2">Nenhuma movimentação para este produto.</div>
         ) : (
           <ListaMovimentacoes movimentacoes={movs} mostrarProduto={false} aoCorrigir={pode.movimentar ? setCorrigindo : undefined} />
         )}
@@ -167,8 +167,8 @@ export function ProdutoDetalhe() {
 function Info({ rotulo, valor, mono }: { rotulo: string; valor: string; mono?: boolean }) {
   return (
     <div>
-      <dt className="text-xs font-medium text-slate-500">{rotulo}</dt>
-      <dd className={cx('font-medium text-slate-800', mono && 'font-mono')}>{valor}</dd>
+      <dt className="text-xs font-medium text-texto-2">{rotulo}</dt>
+      <dd className={cx('font-medium text-tinta', mono && 'font-mono')}>{valor}</dd>
     </div>
   )
 }

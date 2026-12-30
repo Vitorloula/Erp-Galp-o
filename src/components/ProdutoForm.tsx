@@ -290,9 +290,9 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
               {codigos.length > 0 && (
                 <ul className="mb-2 space-y-1.5">
                   {codigos.map(c => (
-                    <li key={c.codigo} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5" data-codigo={exibirCodigo(c.codigo)}>
-                      <span className="flex-1 font-mono text-sm text-slate-800">{exibirCodigo(c.codigo)}</span>
-                      <label className="flex items-center gap-1 text-xs text-slate-500">
+                    <li key={c.codigo} className="flex items-center gap-2 rounded-xl border border-borda px-3 py-1.5" data-codigo={exibirCodigo(c.codigo)}>
+                      <span className="flex-1 font-mono text-sm text-tinta">{exibirCodigo(c.codigo)}</span>
+                      <label className="flex items-center gap-1 text-xs text-texto-2">
                         cada leitura =
                         <input
                           className="campo w-16 px-2 py-1 text-xs"
@@ -336,7 +336,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                   <ScanBarcode className="size-5" />
                 </button>
               </div>
-              <p className="mt-1 text-xs text-slate-500">Um produto pode ter vários códigos (unidade, caixa fechada, fornecedor diferente).</p>
+              <p className="mt-1 text-xs text-texto-2">Um produto pode ter vários códigos (unidade, caixa fechada, fornecedor diferente).</p>
             </fieldset>
 
             <div>
@@ -345,7 +345,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
             </div>
 
             {produto && (
-              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+              <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
                 <input type="checkbox" className="size-4.5 accent-ponto" checked={dados.ativo} onChange={e => muda('ativo', e.target.checked)} />
                 Produto ativo (desmarque para ocultar das listas sem apagar o histórico)
               </label>
@@ -365,27 +365,27 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                 <input id="p-custo" className="campo" inputMode="decimal" value={custoTxt} onChange={e => setCustoTxt(e.target.value)} placeholder="Opcional" aria-describedby="p-custo-dica" />
               </div>
             </div>
-            <p id="p-custo-dica" className="-mt-2 text-xs text-slate-500">Atualizado sozinho quando você lança uma entrada com custo.</p>
+            <p id="p-custo-dica" className="-mt-2 text-xs text-texto-2">Atualizado sozinho quando você lança uma entrada com custo.</p>
             <div>
               <label className="rotulo" htmlFor="p-emb">Conteúdo por embalagem ({dados.unidade})</label>
               <input id="p-emb" className="campo" inputMode="decimal" value={embalagemTxt} onChange={e => setEmbalagemTxt(e.target.value)} placeholder={`Ex.: galão de 20 ${dados.unidade} → 20`} />
             </div>
-            <p className="-mt-2 text-xs text-slate-500">Conteúdo por embalagem é opcional: permite lançar por embalagem (ex.: 3 galões = 60 L).</p>
+            <p className="-mt-2 text-xs text-texto-2">Conteúdo por embalagem é opcional: permite lançar por embalagem (ex.: 3 galões = 60 L).</p>
           </div>
         )}
 
         {etapa === 'estoque' && (
           <div className="space-y-4">
-            <label className="flex items-start gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-start gap-2.5 text-sm font-medium text-texto">
               <input type="checkbox" className="mt-0.5 size-4.5 accent-ponto" checked={dados.controla_estoque} onChange={e => muda('controla_estoque', e.target.checked)} />
               <span>
                 Controlar estoque
-                <span className="block text-xs font-normal text-slate-500">Desmarque para serviços e itens avulsos (não aparecem no estoque).</span>
+                <span className="block text-xs font-normal text-texto-2">Desmarque para serviços e itens avulsos (não aparecem no estoque).</span>
               </span>
             </label>
 
             {dados.controla_estoque && (
-              <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+              <div className="space-y-3 rounded-xl border border-borda p-3">
                 <div>
                   <label className="rotulo" htmlFor="p-minimo">Estoque mínimo ({dados.unidade})</label>
                   <input
@@ -398,13 +398,13 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                     aria-describedby="p-minimo-dica"
                   />
                 </div>
-                <p id="p-minimo-dica" className="text-xs text-slate-500">
+                <p id="p-minimo-dica" className="text-xs text-texto-2">
                   Ponto de pedido: quando o saldo chegar nesse mínimo, o produto aparece em "Repor" e no alerta do painel. Deixe em branco para não acompanhar.
                 </p>
               </div>
             )}
 
-            <label className="flex items-start gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-start gap-2.5 text-sm font-medium text-texto">
               <input
                 type="checkbox"
                 className="mt-0.5 size-4.5 accent-ponto"
@@ -413,11 +413,11 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
               />
               <span>
                 Controlar lote e validade
-                <span className="block text-xs font-normal text-slate-500">Alertas de vencimento e saída pelo lote que vence primeiro.</span>
+                <span className="block text-xs font-normal text-texto-2">Alertas de vencimento e saída pelo lote que vence primeiro.</span>
               </span>
             </label>
 
-            <label className="flex items-start gap-2.5 text-sm font-medium text-slate-700">
+            <label className="flex items-start gap-2.5 text-sm font-medium text-texto">
               <input
                 type="checkbox"
                 className="mt-0.5 size-4.5 accent-ponto"
@@ -426,7 +426,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
               />
               <span>
                 Vendido por peso (balança)
-                <span className="block text-xs font-normal text-slate-500">O caixa lê a etiqueta impressa pela balança (preço ou peso).</span>
+                <span className="block text-xs font-normal text-texto-2">O caixa lê a etiqueta impressa pela balança (preço ou peso).</span>
               </span>
             </label>
 
@@ -448,14 +448,14 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                 placeholder="Opcional"
                 aria-describedby="p-garantia-dica"
               />
-              <p id="p-garantia-dica" className="mt-1 text-xs text-slate-500">Usada para sugerir a garantia nas ordens de serviço.</p>
+              <p id="p-garantia-dica" className="mt-1 text-xs text-texto-2">Usada para sugerir a garantia nas ordens de serviço.</p>
             </div>
           </div>
         )}
 
         {FISCAL_ATIVO && etapa === 'fiscal' && (
-          <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-            <p className="text-sm font-semibold text-slate-800">Fiscal (NFC-e) — opcional</p>
+          <div className="space-y-3 rounded-xl border border-borda p-3">
+            <p className="text-sm font-semibold text-tinta">Fiscal (NFC-e) — opcional</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="rotulo" htmlFor="p-ncm">NCM</label>
@@ -486,7 +486,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
                 <input id="p-utrib" className="campo" value={dados.unidade_tributavel ?? ''} onChange={e => muda('unidade_tributavel', e.target.value)} placeholder="Opcional" />
               </div>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-texto-2">
               IBS/CBS não são digitados como número livre: vêm da classificação fiscal versionada aprovada pelo contador/matriz (NCM, CFOP, CST/CSOSN, CST IBS/CBS e cClassTrib). Sem classificação válida, o fiscal segue pendente e não bloqueia a conclusão do cadastro.
             </p>
           </div>

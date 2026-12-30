@@ -39,17 +39,17 @@ export function Passos<T extends string>({
                 aria-label={`Etapa ${i + 1}: ${passo.rotulo}${concluida ? ' (concluída)' : ''}`}
                 className={cx(
                   'flex shrink-0 items-center gap-1.5 rounded-lg px-1 py-1 text-left transition',
-                  concluida && aoVoltar && 'hover:bg-superficie',
+                  concluida && aoVoltar && 'hover:bg-chao',
                 )}
               >
                 <span
                   className={cx(
                     'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ring-1',
                     atualAgora
-                      ? 'bg-ponto text-white ring-ponto'
+                      ? 'bg-tinta text-papel ring-tinta'
                       : concluida
-                        ? 'bg-emerald-50 text-marca-escura ring-emerald-200'
-                        : 'bg-slate-100 text-slate-500 ring-slate-200',
+                        ? 'bg-sucesso-fundo text-marca-escura ring-marca/25'
+                        : 'bg-chao text-texto-2 ring-borda',
                   )}
                 >
                   {concluida ? <Check className="size-3.5" /> : i + 1}
@@ -57,18 +57,18 @@ export function Passos<T extends string>({
                 <span
                   className={cx(
                     'hidden whitespace-nowrap text-[11px] font-semibold sm:inline sm:text-xs',
-                    atualAgora ? 'text-slate-900' : concluida ? 'text-marca-escura' : 'text-slate-500',
+                    atualAgora ? 'text-tinta' : concluida ? 'text-marca-escura' : 'text-texto-2',
                   )}
                 >
                   {passo.rotulo}
                 </span>
               </button>
-              {i < passos.length - 1 && <span className="h-px w-3 shrink-0 bg-slate-200 sm:w-auto sm:flex-1" aria-hidden="true" />}
+              {i < passos.length - 1 && <span className="h-px w-3 shrink-0 bg-borda sm:w-auto sm:flex-1" aria-hidden="true" />}
             </li>
           )
         })}
       </ol>
-      <p className="mt-1 text-center text-[11px] font-semibold text-slate-500 sm:hidden" aria-hidden="true">
+      <p className="mt-1 text-center text-[11px] font-semibold text-texto-2 sm:hidden" aria-hidden="true">
         Etapa {indice + 1} de {passos.length} · {atualPasso.rotulo}
       </p>
     </div>

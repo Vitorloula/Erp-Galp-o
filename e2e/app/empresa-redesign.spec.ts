@@ -46,7 +46,7 @@ test.describe('Redesign da tela Empresa (T-060)', () => {
     await page.getByLabel('Nome da empresa *').fill('Empresa Resumo')
     await page.getByText('Mercadinho / conveniência').click()
     await page.getByRole('button', { name: /Criar empresa/ }).click()
-    await expect(toast(page, 'Empresa Empresa Resumo criada. Bom trabalho!')).toBeVisible()
+    await expect(toast(page, 'Empresa Empresa Resumo criada.')).toBeVisible()
 
     // Deixa o app assentar o contexto da empresa nova antes de desativar a loja:
     // em CI lento, o SQL chegava enquanto o app ainda resolvia o acesso e a tela

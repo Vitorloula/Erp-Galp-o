@@ -33,11 +33,11 @@ type Ordem = 'nome' | 'validade' | 'situacao'
 
 const FILTROS: { valor: Filtro; nome: string; ponto?: string }[] = [
   { valor: 'todos', nome: 'Todos' },
-  { valor: 'vencido', nome: 'Vencidos', ponto: 'bg-red-500' },
-  { valor: 'zerado', nome: 'Zerados', ponto: 'bg-red-500' },
-  { valor: 'vencendo', nome: `Vencem em ${DIAS_ALERTA} dias`, ponto: 'bg-amber-400' },
-  { valor: 'abaixo', nome: 'Repor', ponto: 'bg-amber-400' },
-  { valor: 'ok', nome: 'Em dia', ponto: 'bg-emerald-500' },
+  { valor: 'vencido', nome: 'Vencidos', ponto: 'bg-erro' },
+  { valor: 'zerado', nome: 'Zerados', ponto: 'bg-erro' },
+  { valor: 'vencendo', nome: `Vencem em ${DIAS_ALERTA} dias`, ponto: 'bg-alerta' },
+  { valor: 'abaixo', nome: 'Repor', ponto: 'bg-alerta' },
+  { valor: 'ok', nome: 'Em dia', ponto: 'bg-marca' },
 ]
 
 /** Chave do aviso "como usar" — aparece só na primeira visita à lista de compras. */
@@ -224,7 +224,7 @@ export function Estoque() {
       <div className="mb-4 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-texto-3" />
             <input className="campo pl-10" placeholder="Buscar produto, código ou fabricante" value={termo} onChange={e => setTermo(e.target.value)} aria-label="Buscar" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -250,7 +250,7 @@ export function Estoque() {
             >
               {f.ponto && <span className={cx('size-2 rounded-full', f.ponto)} />}
               {f.nome}
-              <span className={cx('rounded-full px-1.5 text-xs', filtro === f.valor ? 'bg-white/20' : 'bg-slate-100')}>{contagem[f.valor]}</span>
+              <span className={cx('rounded-full px-1.5 text-xs tabular-nums', filtro === f.valor ? 'bg-papel/20' : 'bg-chao')}>{contagem[f.valor]}</span>
             </button>
           ))}
         </div>
@@ -313,8 +313,8 @@ export function Estoque() {
 
           {itensRepor.length > 0 && (
             <div role="region" aria-label="Ações da lista de compras" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-0">
-              <div className="cartao flex flex-wrap items-center gap-x-3 gap-y-2 border-letreiro bg-white/95 p-3 shadow-lg backdrop-blur">
-                <p className="text-sm font-semibold text-slate-700" aria-live="polite" aria-atomic="true" data-selecao>
+              <div className="cartao flex flex-wrap items-center gap-x-3 gap-y-2 border-sinal bg-papel/95 p-3 shadow-lg backdrop-blur">
+                <p className="text-sm font-semibold text-texto" aria-live="polite" aria-atomic="true" data-selecao>
                   {marcadosVisiveis === 0 ? (
                     <>Selecione produtos para baixar a lista</>
                   ) : (
@@ -353,7 +353,7 @@ export function Estoque() {
                     disabled={!!gerando || itensSelecionados.length === 0}
                     title={itensSelecionados.length === 0 ? 'Marque ao menos um produto para baixar' : undefined}
                   >
-                    {gerando === 'pdf' ? <LoaderCircle className="size-4.5 animate-spin" /> : <FileText className="size-4.5 text-red-600" />}
+                    {gerando === 'pdf' ? <LoaderCircle className="size-4.5 animate-spin" /> : <FileText className="size-4.5 text-erro" />}
                     <span>Baixar PDF</span>
                     {itensSelecionados.length === 0 && <span className="sr-only">Marque ao menos um produto para baixar</span>}
                     {gerando === 'pdf' && <span className="sr-only">Gerando arquivo…</span>}
@@ -363,23 +363,25 @@ export function Estoque() {
             </div>
           )}
 
-          <p className="text-xs text-slate-500">
-            <span className="mr-1 inline-block size-2.5 rounded-sm bg-red-500 align-middle" /> Vermelho: vencido ou sem estoque ·{' '}
-            <span className="mx-1 inline-block size-2.5 rounded-sm bg-amber-400 align-middle" /> Amarelo: vence em até {diasAlerta} dias ·{' '}
-            <strong className="font-semibold text-slate-600">Repor</strong>: saldo no estoque mínimo ou abaixo dele. Marque os produtos e baixe a lista para
+          <p className="text-xs text-texto-2">
+            <span className="mr-1 inline-block size-2.5 rounded-sm bg-erro align-middle" /> Vermelho: vencido ou sem estoque ·{' '}
+            <span className="mx-1 inline-block size-2.5 rounded-sm bg-alerta align-middle" /> Amarelo: vence em até {diasAlerta} dias ·{' '}
+            <strong className="font-semibold text-texto-2">Repor</strong>: saldo no estoque mínimo ou abaixo dele. Marque os produtos e baixe a lista para
             levar ao fornecedor.
           </p>
         </div>
       ) : linhas.length === 0 ? (
         <div className="cartao">
-          <Vazio icone={Boxes} titulo="Nada encontrado" texto="Ajuste a busca ou os filtros." />
+          <Vazio icone={Boxes} titulo="Nada encontrado" texto="Ajuste a busca ou os filtros.">
+          <button type="button" className="btn btn-secundario" onClick={() => { setTermo(''); setCategoria(''); setParams({}) }}>Limpar busca e filtros</button>
+        </Vazio>
         </div>
       ) : (
         <>
           {/* Tabela (computador/tablet) */}
           <div className="cartao hidden overflow-hidden md:block">
             <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-borda bg-chao text-left text-xs font-semibold uppercase tracking-wide text-texto-2">
                 <tr>
                   <th className="px-4 py-3">Produto</th>
                   <th className="px-3 py-3">Lote</th>
@@ -389,7 +391,7 @@ export function Estoque() {
                   <th className="px-3 py-3"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/70">
+              <tbody className="divide-y divide-borda">
                 {paginados.itens.map(l => (
                   <tr key={l.chave} data-linha-estoque data-situacao={l.situacao} onClick={() => navegar(`/produtos/${l.produto.id}`)} className={cx('cursor-pointer transition hover:brightness-[.97]', `linha-${l.situacao}`)}>
                     <td className="px-4 py-3">
@@ -429,7 +431,7 @@ export function Estoque() {
           {/* Cartões (celular) */}
           <div className="space-y-2 md:hidden">
             {paginados.itens.map(l => (
-              <Link key={l.chave} data-linha-estoque data-situacao={l.situacao} to={`/produtos/${l.produto.id}`} className={cx('block rounded-2xl border border-slate-200 p-3.5 shadow-sm', `linha-${l.situacao}`)}>
+              <Link key={l.chave} data-linha-estoque data-situacao={l.situacao} to={`/produtos/${l.produto.id}`} className={cx('block rounded-2xl border border-borda p-3.5 shadow-sm', `linha-${l.situacao}`)}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold leading-snug">{l.produto.nome}</p>
@@ -462,10 +464,10 @@ export function Estoque() {
             rotulo="lotes"
             aoMudar={setPagina}
           />
-          <p className="mt-3 text-xs text-slate-500">
-            <span className="mr-1 inline-block size-2.5 rounded-sm bg-red-500 align-middle" /> Vermelho: vencido ou sem estoque ·{' '}
-            <span className="mx-1 inline-block size-2.5 rounded-sm bg-amber-400 align-middle" /> Amarelo: vence em até {diasAlerta} dias ·{' '}
-            <strong className="font-semibold text-slate-600">Repor</strong>: saldo no estoque mínimo ou abaixo dele
+          <p className="mt-3 text-xs text-texto-2">
+            <span className="mr-1 inline-block size-2.5 rounded-sm bg-erro align-middle" /> Vermelho: vencido ou sem estoque ·{' '}
+            <span className="mx-1 inline-block size-2.5 rounded-sm bg-alerta align-middle" /> Amarelo: vence em até {diasAlerta} dias ·{' '}
+            <strong className="font-semibold text-texto-2">Repor</strong>: saldo no estoque mínimo ou abaixo dele
           </p>
         </>
       )}

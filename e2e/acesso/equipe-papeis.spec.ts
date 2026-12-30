@@ -91,6 +91,8 @@ test.describe('Papéis', () => {
     await esperarSincronizado(page)
     await servidor.sql(`update public.vendas set nfce_decisao = 'emitir' where empresa_id = $1 and numero = 1`, [dono.empresaId])
     await page.goto('/vendas')
+    // T-062: o botão global de emitir também é gestão (só dono/gerente).
+    await expect(page.getByRole('button', { name: 'Emitir notas pendentes' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Fila NFC-e' }).click()
     const linha = page.locator('[data-fila-venda="01-000001"]')
     await expect(linha).toContainText('Nota pendente')
@@ -129,6 +131,7 @@ test.describe('Papéis', () => {
     await expect(page.getByText(/Somente o dono ou o gerente decide a nota fiscal/)).toBeVisible()
     await page.goto('/vendas')
     await expect(page.getByRole('button', { name: 'Fila NFC-e' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Emitir notas pendentes' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Fila NFC-e' }).click()
     await expect(page.getByText('Sem vendas na fila da NFC-e')).toBeVisible()
   })
@@ -170,6 +173,7 @@ test.describe('Papéis', () => {
 
     // Na Fila NFC-e o gerente vê as ações de gestão e resolve a venda com motivo.
     await page.goto('/vendas')
+    await expect(page.getByRole('button', { name: 'Emitir notas pendentes' })).toBeVisible()
     await page.getByRole('button', { name: 'Fila NFC-e' }).click()
     const linha = page.locator('[data-fila-venda="01-000001"]')
     await expect(linha).toContainText('Nota pendente')
