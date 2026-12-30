@@ -1,6 +1,7 @@
 /** Acesso à conferência fiscal e às configurações fiscais da loja. */
 import type { Crt, DecisaoNFCe } from '../fiscal'
-import type { CadastroFiscalLoja } from '../tipos'
+import type { RegimeIbsCbs } from '../fiscal-cadastro'
+import type { CadastroFiscalLoja, FiscalClassificacao } from '../tipos'
 import { exigir, num, sb, traduzirErro } from './cliente'
 
 export type PoliticaEmissao = 'assistida' | 'automatica'
@@ -104,6 +105,66 @@ export async function cadastroLoja(empresaId: string): Promise<CadastroFiscalLoj
   return exigir(
     await sb.from('fiscal_cadastro_loja').select('*').eq('empresa_id', empresaId).order('loja_nome'),
   ) as CadastroFiscalLoja[]
+}
+
+/**
+ * Classificações fiscais versionadas da empresa (T-066), mais recente primeiro
+ * dentro de cada família. Leitura permitida a toda a equipe pela RLS.
+ */
+export async function listarClassificacoes(empresaId: string): Promise<FiscalClassificacao[]> {
+  return exigir(
+    await sb
+      .from('fiscal_classificacao')
+      .select(
+        'id, empresa_id, codigo, versao, situacao, crt, regime_ibs_cbs, ncm, cfop, cst_csosn, origem, cst_ibs_cbs, cclass_trib, vigente_de, vigente_ate, fonte, criado_em',
+      )
+      .eq('empresa_id', empresaId)
+      .order('codigo')
+      .order('versao', { ascending: false }),
+  ) as FiscalClassificacao[]
+}
+
+export interface DadosNovaClassificacao {
+  empresa_id: string
+  codigo: string
+  crt: Crt
+  regime_ibs_cbs: RegimeIbsCbs
+  ncm: string
+  cfop: string
+  cst_csosn: string
+  origem: number
+  cst_ibs_cbs: string
+  cclass_trib: string
+  vigente_de: string
+  vigente_ate: string | null
+  fonte: string
+}
+
+/**
+ * Cria uma classificação completa e já ativa (a tabela é imutável; editar é
+ * sempre inserir uma nova versão). A versão é calculada pelo gatilho do banco.
+ */
+export async function criarClassificacao(dados: DadosNovaClassificacao): Promise<string> {
+  const linha = exigir(
+    await sb
+      .from('fiscal_classificacao')
+      .insert({ ...dados, situacao: 'ativa' })
+      .select('id')
+      .single(),
+  ) as { id: string }
+  return linha.id
+}
+
+/** IDs das classificações ligadas a produtos da empresa (para contar usos por família). */
+export async function usosClassificacao(empresaId: string): Promise<string[]> {
+  const linhas = exigir(
+    await sb
+      .from('produtos')
+      .select('classificacao_fiscal_id')
+      .eq('empresa_id', empresaId)
+      .not('classificacao_fiscal_id', 'is', null),
+  ) as { classificacao_fiscal_id: string | null }[]
+  return linhas.map(l => l.classificacao_fiscal_id).filter((id): id is string => !!id)
 }
 
 /** Salva o regime e o modo de conferência da loja (somente dono, pela RLS). */

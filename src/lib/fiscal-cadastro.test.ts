@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MENSAGEM_CEP_INVALIDO,
   MENSAGEM_CNPJ_INVALIDO,
+  MENSAGEM_IBGE_INVALIDO,
   MENSAGEM_SERIE_INVALIDA,
+  MENSAGEM_UF_INVALIDA,
   OPCOES_CERTIFICADO,
   OPCOES_REGIME_IBS_CBS,
   errosCadastroLocal,
+  formatarCep,
   formatarCnpj,
+  ufValida,
 } from './fiscal-cadastro'
 
 describe('formatarCnpj', () => {
@@ -46,7 +51,49 @@ describe('opções do cadastro fiscal', () => {
   })
 })
 
+describe('formatarCep', () => {
+  it('formata 8 dígitos no padrão 00000-000', () => {
+    expect(formatarCep('44750000')).toBe('44750-000')
+    expect(formatarCep('01310100')).toBe('01310-100')
+  })
+
+  it('aceita entrada já mascarada e normaliza de novo', () => {
+    expect(formatarCep('44750-000')).toBe('44750-000')
+    expect(formatarCep(' 44 750 000 ')).toBe('44750-000')
+  })
+
+  it('devolve o texto original quando não tem 8 dígitos (inválido ou incompleto)', () => {
+    expect(formatarCep('12345')).toBe('12345')
+    expect(formatarCep('')).toBe('')
+    expect(formatarCep('abc')).toBe('abc')
+    expect(formatarCep('44750-00')).toBe('44750-00')
+  })
+})
+
+describe('ufValida', () => {
+  it('aceita as 27 UFs canônicas em qualquer caixa e recusa o resto', () => {
+    expect(ufValida('BA')).toBe(true)
+    expect(ufValida(' ba ')).toBe(true)
+    expect(ufValida('XX')).toBe(false)
+    expect(ufValida('')).toBe(false)
+    expect(ufValida('Natal')).toBe(false)
+  })
+})
+
 describe('errosCadastroLocal', () => {
+  it('espelha os textos exatos de UF, IBGE e CEP do banco', () => {
+    expect(errosCadastroLocal({ uf: 'XX' })).toEqual({ uf: MENSAGEM_UF_INVALIDA })
+    expect(errosCadastroLocal({ ibge: '123' })).toEqual({ ibge: MENSAGEM_IBGE_INVALIDO })
+    expect(errosCadastroLocal({ ibge: '12345678' })).toEqual({ ibge: MENSAGEM_IBGE_INVALIDO })
+    expect(errosCadastroLocal({ cep: '12345' })).toEqual({ cep: MENSAGEM_CEP_INVALIDO })
+    expect(errosCadastroLocal({ cep: '44750-00' })).toEqual({ cep: MENSAGEM_CEP_INVALIDO })
+  })
+
+  it('aceita UF, IBGE e CEP preenchidos corretamente e não erra campo vazio', () => {
+    expect(errosCadastroLocal({ uf: 'ba', ibge: '2918357', cep: '44750-000' })).toEqual({})
+    expect(errosCadastroLocal({ uf: '  ', ibge: '', cep: null })).toEqual({})
+  })
+
   it('usa o texto exato do gatilho para CNPJ inválido', () => {
     expect(errosCadastroLocal({ cnpj: '123' })).toEqual({ cnpj: MENSAGEM_CNPJ_INVALIDO })
     expect(errosCadastroLocal({ cnpj: '19.131.243/0001-9' })).toEqual({ cnpj: MENSAGEM_CNPJ_INVALIDO })

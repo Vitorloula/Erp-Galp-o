@@ -1,4 +1,4 @@
-import { AlertOctagon, Banknote, Building2, ChevronRight, ClipboardList, FileSpreadsheet, LogOut, Package, Pencil, Receipt, ShoppingCart, Smartphone, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { AlertOctagon, Banknote, Building2, ChevronRight, CircleHelp, ClipboardList, FileSpreadsheet, LogOut, Package, Pencil, Receipt, ShoppingCart, Smartphone, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
@@ -86,6 +86,7 @@ export function Mais() {
         <Item para="/relatorios" icone={FileSpreadsheet} titulo="Relatórios" texto="Semanais e mensais em Excel ou PDF" />
         {pode.movimentar && <Item para="/inventario" icone={ClipboardList} titulo="Inventário" texto="Conferir o estoque físico sem ver o saldo" />}
         {(pode.convidar || pode.gerenciarEquipe) && <Item para="/equipe" icone={Users} titulo="Equipe" texto="Convidar pessoas e definir o que cada uma faz" />}
+        <Item para="/ajuda" icone={CircleHelp} titulo="Ajuda" texto="Problemas comuns resolvidos passo a passo e contato do suporte" />
         <Item para="/empresa" icone={Building2} titulo="Empresa" texto="Dados, lojas e assinatura" />
       </div>
 

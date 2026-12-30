@@ -141,6 +141,7 @@ describe('projeto NotaaS e fixture de homologação', () => {
       loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 01310-100',
       loja_uf: 'SP',
       loja_cod_municipio_ibge: '3550308',
+      loja_cep: '01310100',
     }
     const projeto = montarProjetoDaLoja(contextoCompleto, SNAPSHOT.cadastro!)
     expect(projeto).toEqual(PROJETO_COM_ENDERECO)
@@ -152,6 +153,84 @@ describe('projeto NotaaS e fixture de homologação', () => {
       uf: 'SP',
       cep: '01310100',
     })
+  })
+
+  it('CEP: coluna lojas.cep vence o texto; texto só quando a coluna está vazia (só 8 dígitos)', () => {
+    const enderecoEsperado = {
+      logradouro: 'Avenida Paulista',
+      numero: '1000',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+      cep: '01310100',
+    }
+    // 1) CEP na coluna, texto sem CEP (bate com o golden file do T-065).
+    const contextoColuna: ContextoEmissao = {
+      ...CONTEXTO,
+      loja_nome: 'Loja Teste',
+      loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP',
+      loja_uf: 'SP',
+      loja_cod_municipio_ibge: '3550308',
+      loja_cep: '01310100',
+    }
+    const projetoColuna = montarProjetoDaLoja(contextoColuna, SNAPSHOT.cadastro!)
+    expect(projetoColuna).toEqual(PROJETO_COM_ENDERECO)
+    expect(montarEnderecoNotaas(contextoColuna)).toEqual(enderecoEsperado)
+
+    // 2) CEP só no texto (coluna vazia/nula).
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 01310-100',
+        loja_uf: 'SP',
+        loja_cep: null,
+      }),
+    ).toEqual(enderecoEsperado)
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 01310-100',
+        loja_uf: 'SP',
+        loja_cep: '   ',
+      }),
+    ).toEqual(enderecoEsperado)
+
+    // 3) Ambos: a coluna vence, e o CEP do texto não vaza para a cidade/bairro.
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 99999-999',
+        loja_uf: 'SP',
+        loja_cep: '01310100',
+      }),
+    ).toEqual(enderecoEsperado)
+
+    // 4) Nenhum: endereco sai sem cep (nada inventado) e coluna inválida não vira dado.
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP',
+        loja_uf: 'SP',
+        loja_cep: null,
+      }),
+    ).toEqual({
+      logradouro: 'Avenida Paulista',
+      numero: '1000',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    })
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP',
+        loja_uf: 'SP',
+        loja_cep: '123',
+      }),
+    ).not.toHaveProperty('cep')
+    // Coluna preenchida (mesmo inválida) não cai no CEP do texto: coluna vence.
+    expect(
+      montarEnderecoNotaas({
+        loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 99999-999',
+        loja_uf: 'SP',
+        loja_cep: '123',
+      }),
+    ).not.toHaveProperty('cep')
   })
 
   it('payload de criação SEM endereço/UF não inclui o campo endereco e bate com o golden file', () => {

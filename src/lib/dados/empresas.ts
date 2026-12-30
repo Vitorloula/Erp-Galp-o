@@ -56,7 +56,7 @@ export async function listarLojas(empresaId: string): Promise<Loja[]> {
     await sb
       .from('lojas')
       .select(
-        'id, nome, cnpj, ie, im, endereco, cod_municipio_ibge, uf, ativo, crt, politica_emissao, politica_vigencia, modo_conferencia, ambiente_fiscal, regime_confirmado_em, serie_fiscal, certificado_ou_procuracao, regime_ibs_cbs',
+        'id, nome, cnpj, ie, im, endereco, cod_municipio_ibge, uf, cep, ativo, crt, politica_emissao, politica_vigencia, modo_conferencia, ambiente_fiscal, regime_confirmado_em, serie_fiscal, certificado_ou_procuracao, regime_ibs_cbs',
       )
       .eq('empresa_id', empresaId)
       .order('criado_em'),
@@ -72,6 +72,7 @@ export interface DadosLoja {
   endereco?: string | null
   cod_municipio_ibge?: string | null
   uf?: string | null
+  cep?: string | null
   ativo?: boolean
   serie_fiscal?: number | null
   certificado_ou_procuracao?: Loja['certificado_ou_procuracao']
@@ -91,6 +92,7 @@ export async function salvarLoja(empresaId: string, dados: DadosLoja, id?: strin
   if (dados.endereco !== undefined) campos.endereco = dados.endereco?.trim() || null
   if (dados.cod_municipio_ibge !== undefined) campos.cod_municipio_ibge = dados.cod_municipio_ibge?.replace(/\D/g, '') || null
   if (dados.uf !== undefined) campos.uf = dados.uf?.trim().toUpperCase().slice(0, 2) || null
+  if (dados.cep !== undefined) campos.cep = dados.cep?.replace(/\D/g, '') || null
   if (dados.serie_fiscal !== undefined) {
     const serie = dados.serie_fiscal === null ? null : Number(dados.serie_fiscal)
     campos.serie_fiscal = serie === null || Number.isFinite(serie) ? serie : null

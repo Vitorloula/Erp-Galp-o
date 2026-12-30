@@ -37,6 +37,7 @@ export interface ContextoEmissao {
   loja_endereco?: string | null
   loja_uf?: string | null
   loja_cod_municipio_ibge?: string | null
+  loja_cep?: string | null
   documento_numero?: number | null
   documento_status?: string | null
   nfce_status?: string | null
@@ -54,6 +55,7 @@ export interface ContextoLoja {
   loja_endereco?: string | null
   loja_uf?: string | null
   loja_cod_municipio_ibge?: string | null
+  loja_cep?: string | null
   cadastro_pendente?: boolean
   pendencias?: string[]
 }
@@ -181,14 +183,21 @@ function extrairCep(partes: string[]): { partes: string[]; cep?: string } {
  * "Rua, número, bairro, cidade") + a coluna `uf`. Cada campo só entra quando é
  * extraído de forma inequívoca: nada é inventado (cidade não sai do IBGE, CEP só
  * com 8 dígitos, UF só com sigla válida) e campo ausente fica fora do payload.
+ *
+ * Fatia 1b (T-064): a coluna lojas.cep tem prioridade sobre o CEP extraído do
+ * texto do endereço; o texto só é usado quando a coluna está vazia. Os dois
+ * caminhos só aceitam 8 dígitos.
  */
 export function montarEnderecoNotaas(
-  contexto: Pick<ContextoEmissao, 'loja_endereco' | 'loja_uf'>,
+  contexto: Pick<ContextoEmissao, 'loja_endereco' | 'loja_uf' | 'loja_cep'>,
 ): EnderecoNotaas | undefined {
   const bruto = limparTextoEndereco(contexto.loja_endereco ?? '')
   const ufColuna = ufBrasileira(contexto.loja_uf)
+  const cepColunaTexto = (contexto.loja_cep ?? '').trim()
+  const cepDigitos = somenteDigitos(cepColunaTexto)
+  const cepColuna = cepDigitos.length === 8 ? cepDigitos : undefined
   let ufTexto: string | undefined
-  let cep: string | undefined
+  let cepTexto: string | undefined
   let partes = bruto
     ? bruto.split(/[,;]+/).map(limparTextoEndereco).filter(Boolean)
     : []
@@ -196,7 +205,7 @@ export function montarEnderecoNotaas(
   if (partes.length > 0) {
     const comCep = extrairCep(partes)
     partes = comCep.partes
-    cep = comCep.cep
+    cepTexto = comCep.cep
 
     // A última parte pode trazer a UF ("Cidade/BA", "Cidade - BA") ou ser só a
     // sigla ("BA"). Sem separador explícito não se adivinha (evita "Natal" -> AL).
@@ -250,6 +259,8 @@ export function montarEnderecoNotaas(
   if (cidade) endereco.cidade = cidade
   const uf = ufColuna ?? ufTexto
   if (uf) endereco.uf = uf
+  // Coluna preenchida vence (mesmo inválida, para não cair no texto); texto só quando a coluna está vazia.
+  const cep = cepColuna ?? (cepColunaTexto === '' ? cepTexto : undefined)
   if (cep) endereco.cep = cep
   return Object.keys(endereco).length > 0 ? endereco : undefined
 }

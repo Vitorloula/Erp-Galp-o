@@ -33,6 +33,20 @@ export const OPCOES_REGIME_IBS_CBS: OpcaoFiscal<RegimeIbsCbs>[] = [
 
 export const MENSAGEM_CNPJ_INVALIDO = 'CNPJ da loja inválido: informe os 14 dígitos.'
 export const MENSAGEM_SERIE_INVALIDA = 'Série fiscal inválida: informe um número de 1 a 999.'
+export const MENSAGEM_UF_INVALIDA = 'UF da loja inválida: use a sigla do estado (ex.: BA).'
+export const MENSAGEM_IBGE_INVALIDO = 'Código IBGE inválido: são 7 dígitos do município.'
+export const MENSAGEM_CEP_INVALIDO = 'CEP da loja inválido: informe os 8 dígitos.'
+
+/** Siglas canônicas das 27 UFs (mesma lista de app.fiscal_cadastro_pendencias). */
+export const UFS_VALIDAS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
+  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const
+
+export function ufValida(valor: string | null | undefined): boolean {
+  const uf = (valor ?? '').trim().toUpperCase()
+  return (UFS_VALIDAS as readonly string[]).includes(uf)
+}
 
 /** Formata 14 dígitos em "00.000.000/0000-00"; se inválido, devolve o texto original. */
 export function formatarCnpj(valor: string): string {
@@ -41,22 +55,35 @@ export function formatarCnpj(valor: string): string {
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`
 }
 
+/** Formata 8 dígitos em "00000-000" (espelho de formatarCnpj); se incompleto, devolve o texto original. */
+export function formatarCep(valor: string): string {
+  const d = (valor ?? '').replace(/\D/g, '')
+  if (d.length !== 8) return valor ?? ''
+  return `${d.slice(0, 5)}-${d.slice(5, 8)}`
+}
+
 export interface EntradaCadastroLocal {
   cnpj?: string | null
   serie?: string | number | null
+  uf?: string | null
+  ibge?: string | null
+  cep?: string | null
 }
 
 export interface ErrosCadastroLocal {
   cnpj?: string
   serie?: string
+  uf?: string
+  ibge?: string
+  cep?: string
 }
 
 /**
- * Espelha só as duas validações duras do gatilho (`lojas_fiscal_validar`),
- * com as mensagens idênticas. Campo vazio não é erro local: é pendência
- * exibida pela lista da view `fiscal_cadastro_loja`.
+ * Espelha as validações duras do gatilho (`lojas_fiscal_validar`) e da nova
+ * migration do T-064, com as mensagens idênticas. Campo vazio não é erro
+ * local: é pendência exibida pela lista da view `fiscal_cadastro_loja`.
  */
-export function errosCadastroLocal({ cnpj, serie }: EntradaCadastroLocal): ErrosCadastroLocal {
+export function errosCadastroLocal({ cnpj, serie, uf, ibge, cep }: EntradaCadastroLocal): ErrosCadastroLocal {
   const erros: ErrosCadastroLocal = {}
   const digitos = (cnpj ?? '').replace(/\D/g, '')
   if (digitos.length > 0 && digitos.length !== 14) erros.cnpj = MENSAGEM_CNPJ_INVALIDO
@@ -66,5 +93,14 @@ export function errosCadastroLocal({ cnpj, serie }: EntradaCadastroLocal): Erros
     const numero = Number(serieTexto)
     if (!Number.isInteger(numero) || numero < 1 || numero > 999) erros.serie = MENSAGEM_SERIE_INVALIDA
   }
+
+  const ufTexto = (uf ?? '').trim()
+  if (ufTexto !== '' && !ufValida(ufTexto)) erros.uf = MENSAGEM_UF_INVALIDA
+
+  const ibgeTexto = (ibge ?? '').trim()
+  if (ibgeTexto !== '' && !/^\d{7}$/.test(ibgeTexto.replace(/\D/g, ''))) erros.ibge = MENSAGEM_IBGE_INVALIDO
+
+  const cepTexto = (cep ?? '').trim()
+  if (cepTexto !== '' && !/^\d{8}$/.test(cepTexto.replace(/\D/g, ''))) erros.cep = MENSAGEM_CEP_INVALIDO
   return erros
 }

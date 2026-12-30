@@ -56,6 +56,7 @@ function contexto(extra: Partial<ContextoEmissao> = {}): ContextoEmissao {
     loja_endereco: 'Rua Teste, 100',
     loja_uf: 'BA',
     loja_cod_municipio_ibge: '2918357',
+    loja_cep: null,
     documento_numero: 7,
     documento_status: 'concluida',
     nfce_status: 'pendente',
@@ -501,6 +502,27 @@ describe('emissor-fiscal — emissão NFC-e de venda', () => {
     expect(nc.criarProjeto).toHaveLength(1)
     expect('endereco' in (nc.criarProjeto[0] as Record<string, unknown>)).toBe(false)
     expect('codigoMunicipio' in (nc.criarProjeto[0] as Record<string, unknown>)).toBe(false)
+  })
+
+  it('CEP da coluna loja_cep chega ao provisionamento mesmo quando o texto do endereço não tem CEP (fatia 1b)', async () => {
+    const { banco } = bancoFalso({
+      credencial: null,
+      contexto: contexto({
+        loja_endereco: 'Rua Teste, 100',
+        loja_uf: 'BA',
+        loja_cep: '44750000',
+      }),
+    })
+    const { notaas, chamadas: nc } = notaasFalso({ projetos: [] })
+    const r = await criarHandler({ notaas, banco })(requisicao(CORPO_EMITIR))
+    expect(r.status).toBe(202)
+    expect(nc.criarProjeto).toHaveLength(1)
+    expect((nc.criarProjeto[0] as Record<string, unknown>).endereco).toEqual({
+      logradouro: 'Rua Teste',
+      numero: '100',
+      uf: 'BA',
+      cep: '44750000',
+    })
   })
 
   it('dry_run:true numa venda real valida snapshot/payload na NotaaS sem criar tentativa nem gravar resultado', async () => {
