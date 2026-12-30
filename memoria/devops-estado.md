@@ -389,3 +389,50 @@ P1: separar o projeto de produção do de homologação (#17), criar `NOTAAS_WEB
 no painel da NotaaS e repetir a sonda esperando 401, conferir plano/backups do Supabase no painel.
 P2: sandbox do Asaas só quando o A5 entrar (#20), fechar o PR #7, cifrar o cofre em repouso antes da
 produção fiscal, e **nada a cancelar de runner**.
+
+---
+
+# Revisão 29/12/2026 ~22:40 BRT — CI verde no ar, PR #7 fechado, runner parado
+
+> Gatilho: o dono escreveu "Teste novamente deu erro no PR". Diagnóstico: o erro **não era do trabalho
+> novo** (PR #36/#37 estão verdes e publicados), e sim de um **re-run no PR #7**, aberto desde 11/12 com
+> o código de novembro.
+
+**O que aconteceu**
+- O dono re-runnou o workflow do **PR #7** (`feature/t053-menu-empresa`, run `48678663277`, tentativa 2,
+  iniciada 30/12 01:14 UTC): job `e2e` rodando num runner **Windows** desde então.
+- Esse commit (`0af4d4c1`) usa o **workflow antigo**, com teto de **90 min por job** e retries 3: era
+  justamente o combustível das "11 runs vermelhas ≈ 24,5 h desde 9/12" (`memoria/laudo-qa-suite.md`).
+- A única linha do PR #7 (`{ para: '/empresa', rotulo: 'Empresa', icone: Building2 }`) **já está na
+  `saas`** (`src/components/Layout.tsx:165`, entrada em `60f30b9` via PR #8), e o redesign completo da tela
+  foi publicado pelo PR #36. O PR era, portanto, **redundante**.
+
+**Ações tomadas (reversíveis)**
+1. **Run `48678663277` cancelado** (`POST .../cancel`, HTTP 202; status final `cancelled`): parou de
+   queimar runner Windows com o workflow de 90 min em código obsoleto. Agora: **0 runs in_progress, 0 queued**.
+2. **PR #7 fechado** (`PATCH /pulls/7 {"state":"closed"}`, agora `closed` em 30/12 02:31 UTC) com comentário
+   explicando que o conteúdo já está na `saas` e que a branch fica no repositório caso precise reabrir.
+   O board ficou **sem nenhum PR aberto**; o `e2e` pendente do PR #7 era a única coisa "vermelha/pendente"
+   que ainda existia no repositório.
+3. Nenhum commit, push, deploy ou alteração de código. Site público não foi tocado.
+
+**Estado atual (verificado)**
+| Item | Estado |
+| --- | --- |
+| Últimos 5 runs | `saas b1e669e7` ✅, PR `docs/registros-pr36` ✅, `saas 48591d0e` ✅, PR #36 `6756b86c` ✅, PR #36 `c916325f` ❌ (1ª rodada, já corrigida) |
+| Checks do head da `saas` | `qualidade` ✅, `e2e` ✅, `Cloudflare Pages` ✅ |
+| PRs abertos | **nenhum** (PR #7 fechado) |
+| Site | HTTP 200, servindo `assets/index-C0v5BBSA.js` (build do PR #36) |
+| Proteção da `saas` | checks obrigatórios `qualidade` + `e2e`; `enforce_admins: true`; force push bloqueado; 0 revisões exigidas; **push direto é recusado sem os checks** |
+
+**Correção de registro:** este arquivo dizia antes que a publicação era "deploy sem gate". Hoje a `saas`
+**exige PR** com os checks `qualidade` e `e2e` verdes, e `enforce_admins` vale inclusive para o dono:
+push direto sem os checks é recusado pelo GitHub. A publicação continua automática pelo Pages a partir
+do merge na `saas`.
+
+**Padrão do "erro" que o dono viu (para não repetir)**
+- Run de PR **antigo** re-executado = teste de código que ninguém usa mais, com workflow antigo e teto de
+  90 min. Antes de re-rodar qualquer check, olhar a data do commit e se o PR ainda está aberto.
+- Run de PR **novo** que falha na 1ª rodada e passa na 2ª = flakiness de e2e (é o caso do PR #36, que
+  fechou verde depois do ajuste de 2 linhas no spec novo). O CI tem fast-fail (`--max-failures=3`,
+  `--retries=1`, `--timeout=60000`): run vermelha para em ~10 min, não em 90.

@@ -13,11 +13,13 @@ async function preencherCadastroCompleto(page: Page) {
 }
 
 test.describe('Cadastro fiscal da loja', () => {
-  test('dono vê a seção com FISCAL_ATIVO=false e as pendências da view para loja nova', async ({ page }) => {
+  test('dono vê o cadastro fiscal pendente e a Conferência fiscal para loja nova', async ({ page }) => {
     await page.goto('/empresa')
     await expect(page.getByRole('heading', { name: 'Cadastro fiscal da loja' })).toBeVisible()
-    // Com FISCAL_ATIVO=false a Conferência fiscal (gateada pela flag) não aparece.
-    await expect(page.getByText('Conferência fiscal')).toHaveCount(0)
+    // T-061: com FISCAL_ATIVO=true a seção Conferência fiscal (#fiscal) aparece na mesma tela.
+    const conferencia = page.locator('#fiscal')
+    await expect(conferencia.getByRole('heading', { name: 'Conferência fiscal' })).toBeVisible()
+    await expect(conferencia).toContainText('Regime não configurado')
 
     await page.getByRole('button', { name: 'Nova loja' }).click()
     const modal = page.getByRole('dialog', { name: 'Nova loja' })

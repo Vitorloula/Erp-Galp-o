@@ -57,6 +57,14 @@ test.describe('Painel', () => {
     await expect(resultado).toContainText('Margem')
     await expect(resultado).toContainText('R$ 0,00')
     await expect(resultado).toContainText('Sem vendas concluídas hoje')
+
+    // T-061: o bloco fiscal do Painel aparece; sem vendas hoje ele explica o estado e leva à Conferência.
+    const blocoFiscal = page.locator('main').getByRole('link', { name: /Conferência fiscal/ })
+    await expect(blocoFiscal).toBeVisible()
+    await expect(blocoFiscal).toContainText('Nenhuma venda concluída hoje para conferir.')
+    await expect(blocoFiscal).toContainText('Dia conferido')
+    await blocoFiscal.click()
+    await expect(page).toHaveURL(/\/fiscal$/)
   })
 
   test('indicadores levam ao estoque já filtrado', async ({ page }) => {

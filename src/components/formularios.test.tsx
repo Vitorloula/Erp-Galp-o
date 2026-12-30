@@ -179,14 +179,20 @@ describe('ProdutoForm', () => {
     expect(screen.getByLabelText('Estoque mínimo (L)')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Estoque mínimo (L)'), { target: { value: '-2' } })
-    salvar()
+    continuar()
     expect(screen.getByText('Estoque mínimo inválido.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Estoque mínimo (L)'), { target: { value: '5' } })
 
     fireEvent.change(screen.getByLabelText('Garantia (meses)'), { target: { value: '1,5' } })
-    salvar()
+    continuar()
     expect(screen.getByText('Garantia inválida.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Garantia (meses)'), { target: { value: '12' } })
+
+    // T-061: com o fluxo fiscal visível, a 4ª etapa é Fiscal e é opcional.
+    continuar()
+    expect(screen.getByRole('button', { name: /Etapa 4: Fiscal/ }).getAttribute('aria-current')).toBe('step')
+    expect(screen.getByLabelText('NCM')).toBeTruthy()
+    expect(screen.getByText(/IBS\/CBS não são digitados como número livre/)).toBeTruthy()
 
     const salvo = produto({ id: 'p-novo', codigo_interno: 'P0042', nome: 'Glifosato 480 SL' })
     h.catalogo.salvarProduto.mockResolvedValue('p-novo')
@@ -204,6 +210,10 @@ describe('ProdutoForm', () => {
       custo_ultimo: 30,
       estoque_minimo: 5,
       garantia_meses: 12,
+      ncm: null,
+      cfop: null,
+      cst_csosn: null,
+      origem: null,
     })
     expect(codigos).toEqual([])
     expect(h.dados.recarregar).toHaveBeenCalledWith('catalogo')
@@ -243,6 +253,8 @@ describe('ProdutoForm', () => {
     continuar()
     expect((screen.getByLabelText('Código na balança (PLU)') as HTMLInputElement).value).toBe('42')
     expect(screen.getByRole('checkbox', { name: /Controlar lote e validade/ })).toHaveProperty('checked', true)
+    continuar()
+    expect(screen.getByRole('button', { name: /Etapa 4: Fiscal/ }).getAttribute('aria-current')).toBe('step')
     salvar()
 
     await waitFor(() => expect(h.catalogo.salvarProduto).toHaveBeenCalledTimes(1))
@@ -296,6 +308,8 @@ describe('ProdutoForm', () => {
     expect(screen.getByLabelText('Preço de venda (R$)')).toBeTruthy()
     continuar()
     expect(screen.getByLabelText('Estoque mínimo (L)')).toBeTruthy()
+    continuar()
+    expect(screen.getByRole('button', { name: /Etapa 4: Fiscal/ }).getAttribute('aria-current')).toBe('step')
     salvar()
 
     await waitFor(() => expect(h.catalogo.salvarProduto).toHaveBeenCalledTimes(1))
@@ -316,6 +330,7 @@ describe('ProdutoForm', () => {
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: '__nova__' } })
     continuar()
     continuar()
+    continuar()
     salvar()
 
     await waitFor(() => expect(screen.getByText('Informe o nome da nova categoria.')).toBeTruthy())
@@ -323,6 +338,7 @@ describe('ProdutoForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Etapa 1: Dados (concluída)' }))
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'Nova' } })
+    continuar()
     continuar()
     continuar()
     h.catalogo.criarCategoria.mockResolvedValue({ id: 'c9', nome: 'Nova' })
@@ -345,6 +361,8 @@ describe('ProdutoForm', () => {
     fireEvent.change(screen.getByLabelText('Código na balança (PLU)'), { target: { value: 'a42b' } })
     expect((screen.getByLabelText('Código na balança (PLU)') as HTMLInputElement).value).toBe('42')
 
+    continuar()
+    expect(screen.getByRole('button', { name: /Etapa 4: Fiscal/ }).getAttribute('aria-current')).toBe('step')
     salvar()
     await waitFor(() => expect(h.catalogo.salvarProduto).toHaveBeenCalled())
     const dados = h.catalogo.salvarProduto.mock.calls[0][1]
@@ -365,11 +383,42 @@ describe('ProdutoForm', () => {
     continuar()
     continuar()
     expect(screen.getByRole('checkbox', { name: /Controlar lote e validade/ })).toHaveProperty('checked', false)
+    continuar()
+    expect(screen.getByRole('button', { name: /Etapa 4: Fiscal/ }).getAttribute('aria-current')).toBe('step')
     salvar()
 
     await waitFor(() => expect(aoSalvar).toHaveBeenCalled())
     expect(h.toast.sucesso).toHaveBeenCalledWith('Produto cadastrado.')
     expect(aoSalvar.mock.calls[0][0]).toMatchObject({ id: 'p4', nome: 'Cabo', unidade: 'un' })
+  })
+
+  it('etapa Fiscal é opcional, aceita os campos fiscais e persiste o que foi digitado', async () => {
+    h.catalogo.salvarProduto.mockResolvedValue('p5')
+    h.dados.recarregar.mockResolvedValue([])
+    render(<ProdutoForm aberto aoFechar={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Nome do produto *'), { target: { value: 'Produto Fiscal' } })
+    continuar()
+    continuar()
+    continuar()
+    expect(screen.getByLabelText('NCM')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('NCM'), { target: { value: '3808.91.99' } })
+    fireEvent.change(screen.getByLabelText('CFOP'), { target: { value: '5102' } })
+    fireEvent.change(screen.getByLabelText('CST / CSOSN'), { target: { value: '102' } })
+    fireEvent.change(screen.getByLabelText('Origem'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('CEST'), { target: { value: '0123456' } })
+    fireEvent.change(screen.getByLabelText('Unidade tributável'), { target: { value: 'L' } })
+    salvar()
+
+    await waitFor(() => expect(h.catalogo.salvarProduto).toHaveBeenCalledTimes(1))
+    expect(h.catalogo.salvarProduto.mock.calls[0][1]).toMatchObject({
+      nome: 'Produto Fiscal',
+      ncm: '38089199',
+      cfop: '5102',
+      cst_csosn: '102',
+      origem: 0,
+      cest: '0123456',
+      unidade_tributavel: 'L',
+    })
   })
 })
 

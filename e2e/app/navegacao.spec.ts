@@ -7,6 +7,7 @@ const TELAS = [
   { rota: '/historico', titulo: 'Histórico de movimentações' },
   { rota: '/produtos', titulo: 'Produtos' },
   { rota: '/vendas', titulo: 'Vendas' },
+  { rota: '/fiscal', titulo: 'Conferência fiscal' },
   { rota: '/relatorios', titulo: 'Relatórios' },
   { rota: '/equipe', titulo: 'Equipe' },
   { rota: '/empresa', titulo: 'Empresa' },
@@ -38,9 +39,9 @@ test.describe('Navegação', () => {
       }
       await barra.getByRole('link', { name: 'Movimentar' }).click()
       await expect(page).toHaveURL(/\/movimentar$/)
-      // Produtos, Relatórios, Equipe e Empresa ficam em "Mais" no celular
+      // Produtos, Conferência fiscal, Relatórios, Equipe e Empresa ficam em "Mais" no celular
       await page.goto('/mais')
-      for (const [item, rota] of [['Produtos', '/produtos'], ['Relatórios', '/relatorios'], ['Equipe', '/equipe'], ['Empresa', '/empresa']] as const) {
+      for (const [item, rota] of [['Produtos', '/produtos'], ['Conferência fiscal', '/fiscal'], ['Relatórios', '/relatorios'], ['Equipe', '/equipe'], ['Empresa', '/empresa']] as const) {
         await page.getByRole('link', { name: new RegExp('^' + item) }).click()
         await expect(page).toHaveURL(new RegExp(rota + '$'))
         await page.goBack()
@@ -48,7 +49,7 @@ test.describe('Navegação', () => {
       await expect(page.locator('aside')).toBeHidden()
     } else {
       const menu = page.locator('aside nav')
-      for (const [item, rota] of [['Vendas e caixa', '/vendas'], ['Produtos', '/produtos'], ['Estoque', '/estoque'], ['Movimentar', '/movimentar'], ['Histórico', '/historico'], ['Relatórios', '/relatorios'], ['Equipe', '/equipe'], ['Empresa', '/empresa'], ['Visão geral', '/painel']] as const) {
+      for (const [item, rota] of [['Vendas e caixa', '/vendas'], ['Conferência fiscal', '/fiscal'], ['Produtos', '/produtos'], ['Estoque', '/estoque'], ['Movimentar', '/movimentar'], ['Histórico', '/historico'], ['Relatórios', '/relatorios'], ['Equipe', '/equipe'], ['Empresa', '/empresa'], ['Visão geral', '/painel']] as const) {
         await menu.getByRole('link', { name: item }).click()
         await expect(page).toHaveURL(new RegExp(rota + '$'))
       }

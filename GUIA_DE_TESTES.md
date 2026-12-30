@@ -228,6 +228,56 @@ Rodada da flag (spec temporário do QA, executado e removido): `/whatsapp`, `/wh
 e `/whatsapp/uso` redirecionam para o painel nos dois viewports; menu sem "Atendimento
 WhatsApp"; nenhum teste do repo referencia a flag (reativar é virar 1 linha).
 
+Implementação do **T-061 (expor o fluxo fiscal ao usuário final: `FISCAL_ATIVO=true` + e2e T-056
+da fila NFC-e)** em 30/12 (working tree, sem commit/push, gates do Programador; QA reexecuta do
+zero): `src/lib/recursos.ts` com `FISCAL_ATIVO=true` e `WHATSAPP_ATIVO=false`. **8 pontos
+conferidos** no build real: rota `/fiscal`, menu lateral "Conferência fiscal", link no "Mais" do
+celular, seção `#fiscal` em `/empresa`, etapa Fiscal do produto (4 etapas, opcional), bloco fiscal
+do Painel, aba "Fila NFC-e" + badges + ações em Vendas e o emissor configurado
+(`criarEmissorNFCe()` segue stub `configurado=false`: botão global "Emitir notas pendentes" não
+aparece e "Reemitir" avisa "Integração NFC-e não configurada", sem rede). Estados vazios e
+permissões cobertos: loja nova mostra "Regime não configurado" em `#fiscal` e "Cadastro incompleto
+(7)"; produto sem classificação fiscal (placeholders `DADO-CONTADOR-*` no banco de teste) salva
+com a etapa Fiscal vazia; `/fiscal` e a Fila NFC-e aparecem para todos os papéis, com
+decisão/gestão só para dono/gerente (caixa e estoquista consultam; gerente decide e resolve).
+Ajuste de produto em `src/pages/EmpresaConfig.tsx`: com o bloco `#fiscal` assíncrono, o salto por
+âncora podia mudar de altura no meio da rolagem e o indicador caía em "Operação"; um
+`ResizeObserver` realinha o destino armado por 2 s (interação manual cancela).
+`e2e/app/empresa-redesign.spec.ts` e `equipe-empresa.spec.ts` passaram **sem edição**. E2E T-056
+(`e2e/app/vendas-fila.spec.ts`, 6 cenários x 2 projetos = **12/12**): venda do PDV → Conferência
+fiscal ("Emitir") → fila como "Nota pendente"; fila vazia + abas Vendas/Caixas; venda com erro
+mostra badge e motivo no detalhe; "Reemitir" com emissor desligado avisa e não muda o status;
+"Marcar resolvida" com motivo tira a venda da fila e grava `nfce_status`/`nfce_resolucao`; segunda
+venda e numeração. Guarda de rota bloqueia NotaaS/Edge Function de emissão e o `afterEach` exige
+**zero chamadas** (nunca emissor real no CI). Specs atualizadas: `fiscal-cadastro` (`#fiscal`
+visível), `apoio/etapas.ts`, `modais` e `movimentar` (4 etapas), `navegacao` (`/fiscal` nas telas,
+menu desktop e "Mais"), `painel-estoque` (bloco fiscal) e `acesso/equipe-papeis` (`/fiscal` e fila
+por papel). Unitários: `recursos.test.ts` e `formularios.test.tsx` (4 etapas + teste novo da etapa
+Fiscal) = **910/910** em 69 arquivos. Gates do Programador: lint 0; `npm test` 910/910 (36,1 s);
+`test:sql` **740/740**; build verde (PWA 26 entradas); `tsc -p e2e` 0; Playwright completo no modo
+CI (`--workers=1 --retries=1 --timeout=60000 --max-failures=3`): **265 passou / 0 falhou / 3
+pulados legítimos** em 14,0 min, zero retries; `acesso/equipe-papeis` **9/9**. Antes: 258 passou /
+3 pulados (261); depois: 265/3 (268). Fronteiras intactas: Edge Functions
+`emissor-fiscal`/`webhook-notaas`, gatilho `CADASTRO_FISCAL_PENDENTE`, `worker/` e `.env` sem
+mudança; zero custo. Issue #38 comentada pelo Arquiteto.
+
+Validação independente do **QA (T-061, 30/12)** — gates reexecutados do zero em janela
+única, **zero flakes**: lint 0; `npm test` **910/910** (69 arquivos, 26,1 s); `test:sql`
+**740/740**; build e `tsc -p e2e` verdes; Playwright **completo no modo CI**
+(`--workers=1 --retries=1 --timeout=60000 --max-failures=3`) = **265 passou / 0 falhou /
+3 pulados legítimos** em 11,8 min, **zero retries**, contra o build de produção nos 2
+viewports. Por spec: `vendas-fila` **12**, `empresa-redesign` **10**, `fiscal-cadastro`
+**12**, `equipe-empresa` **12**, `navegacao` **30**, `modais` **12**, `lgpd` **4**,
+`painel-estoque` **18**, `equipe-papeis` **9**. Escopo **7/7 conforme**: flag e 8 pontos
+no build real; fronteiras com `git diff` **vazio** nas Edge Functions, migrations (gatilho)
+e `worker/`; trava T-056 confirmada (guarda de rota + `afterEach` com zero chamadas; "Marcar
+resolvida" grava `nfce_status`/`nfce_resolucao` conferido por SQL); permissões por papel
+(caixa/estoquista só consultam, gerente decide e resolve); regressão T-060 verde **sem
+edição** com o `ResizeObserver` conferido; specs editadas com motivo documentado, nenhuma
+asserção afrouxada; etapa Fiscal opcional sem classificação. Emissão real segue não
+existindo no app (stub desligado, D-9) e bloqueada no servidor. **Gate mecânico: aprovado.**
+Laudo: `memoria/laudo-qa-t061-expor-fluxo-fiscal.md`.
+
 Laudo da última rodada (T-053, link "Empresa"): `memoria/laudo-navegacao-empresa-t053.md` —
 diff de 1 linha confirmado, spec sem edição, gates verdes; a cadeia T-052 → T-051 depende do
 commit/push desse diff.
