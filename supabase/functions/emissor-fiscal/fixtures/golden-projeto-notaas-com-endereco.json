@@ -1,0 +1,18 @@
+{
+  "name": "Loja Teste",
+  "cnpj": "19131243000197",
+  "razaoSocial": "EMPRESA TESTE LTDA",
+  "ambiente": 2,
+  "regimeTributario": "3",
+  "inscricaoEstadual": "ISENTO",
+  "inscricaoMunicipal": "ISENTO",
+  "codigoMunicipio": "3550308",
+  "endereco": {
+    "logradouro": "Avenida Paulista",
+    "numero": "1000",
+    "bairro": "Bela Vista",
+    "cidade": "São Paulo",
+    "uf": "SP",
+    "cep": "01310100"
+  }
+}

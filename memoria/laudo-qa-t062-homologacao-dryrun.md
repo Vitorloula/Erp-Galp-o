@@ -2,6 +2,7 @@
 
 **Data:** 30/12/2026, 16:26–16:30 UTC · **QA:** execução direta no dev `erp_jd` (`vaihnxmwuouztvdojnyv`) · **Disparo:** dono atualizou `NOTAAS_ORG_API_KEY_DEV` às 16:20 UTC (valor não lido por ninguém; só nome/data confirmados).
 **Plano:** `memoria/plano-testes-emissao-homologacao.md` §3.4 passo 1 (dryRun, custo zero, sem certificado, sem nota). **Laudo base do procedimento:** `memoria/laudo-qa-p3-p4-t048.md`.
+**Adendo 30/12 17:06 UTC (recriação do cadastro com localização, pedido do dono seq 2038):** ver `memoria/laudo-qa-t062-homologacao-dryrun-recriacao.md` — loja nova com UF/IBGE e CNPJ `20251230000130` provisionou projeto NotaaS novo, mas a NotaaS **não deriva UF do codigoMunicipio** (achado H-3) e o 422 de UF persiste; correção é `montarProjetoDaLoja` enviar `endereco` (código) ou o dono completar o endereço do projeto novo no Dashboard.
 
 ## 1. Resumo em uma linha
 

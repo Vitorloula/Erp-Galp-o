@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ClienteNotaasHttp, ErroNotaas, NOTAAS_BASE_URL } from './notaas.ts'
+import { ClienteNotaasHttp, ErroNotaas, NOTAAS_BASE_URL, type DadosProjetoNotaas } from './notaas.ts'
 
 const fixture = <T>(nome: string): T =>
   JSON.parse(readFileSync(new URL(`./fixtures/${nome}`, import.meta.url), 'utf8')) as T
@@ -20,6 +20,8 @@ const CANCELAR_202 = fixture<Record<string, unknown>>('notaas-cancelar-202.json'
 const PROJETOS = fixture<Record<string, unknown>>('notaas-org-projetos.json')
 const PROJETO = fixture<Record<string, unknown>>('notaas-org-projeto.json')
 const APIKEY = fixture<Record<string, unknown>>('notaas-org-apikey.json')
+const PROJETO_COM_ENDERECO = fixture<DadosProjetoNotaas>('golden-projeto-notaas-com-endereco.json')
+const PROJETO_SEM_ENDERECO = fixture<DadosProjetoNotaas>('golden-projeto-notaas-sem-endereco.json')
 
 type RespostaRoteiro = { status?: number; corpo?: unknown }
 
@@ -293,6 +295,33 @@ describe('ClienteNotaasHttp — Org API (projetos e API keys)', () => {
     const lido = await c.obterProjeto('proj_fixture_001')
     expect(lido.ambiente).toBe(2)
     expect(roteiro.pedidos[2].url).toBe(`${NOTAAS_BASE_URL}/org/projects/proj_fixture_001`)
+  })
+
+  it('POST /org/projects envia o payload de criação com e sem endereço (golden files)', async () => {
+    const roteiro = fetchGravado([
+      { status: 201, corpo: PROJETO },
+      { status: 201, corpo: PROJETO },
+    ])
+    const c = cliente(roteiro.fetch)
+    await c.criarProjeto(PROJETO_COM_ENDERECO)
+    await c.criarProjeto(PROJETO_SEM_ENDERECO)
+    expect(roteiro.pedidos).toHaveLength(2)
+    for (const pedido of roteiro.pedidos) {
+      expect(pedido.url).toBe(`${NOTAAS_BASE_URL}/org/projects`)
+      expect(pedido.metodo).toBe('POST')
+      expect(pedido.headers.get('x-api-key')).toBe(ORG_KEY)
+    }
+    expect(roteiro.pedidos[0].corpo).toEqual(PROJETO_COM_ENDERECO)
+    expect(roteiro.pedidos[0].corpo?.endereco).toEqual({
+      logradouro: 'Avenida Paulista',
+      numero: '1000',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+      cep: '01310100',
+    })
+    expect(roteiro.pedidos[1].corpo).toEqual(PROJETO_SEM_ENDERECO)
+    expect('endereco' in (roteiro.pedidos[1].corpo ?? {})).toBe(false)
   })
 
   it('trata 409 de projeto existente devolvendo o id existente', async () => {
