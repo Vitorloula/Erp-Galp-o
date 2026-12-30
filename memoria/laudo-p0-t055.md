@@ -337,3 +337,65 @@ fica em ~9 min, demais projetos ~2 min).
 
 **GATE P0 DO T-055: FECHADO.** Sem commit/push/deploy em nenhuma rodada
 QA.
+
+## 12. Validação independente do fechamento do T-055 (12/12, ondas F2-F9)
+
+O Programador declarou o T-055 concluído (764 unitários, cobertura >90%
+global, pastas >=85%, thresholds 90/90/90/90). Reexecução QA completa:
+
+| Gate | Resultado |
+|---|---|
+| `npm test` | **764/764 em 45,2 s** (meta <=60 s ok) |
+| `npm run test:cobertura` | statements **96,2%** (6584/6844) / branches **90,48%** (5705/6305) / functions **95,02%** (1950/2052) / lines **97,58%** (5547/5684) — thresholds 90/90/90/90 **PASSAM** (exit 0) |
+| `npm run test:cobertura:pastas` | **exit 0 — todas as pastas >=85%** (piores: `pdv` branches 85,56%, `lib/admin` branches 86,21%) |
+| `npm run lint` / `npm run build` | 0 erros / verde |
+| **Suíte E2E 239/25, 8 projetos, `--workers=1`** | **236 passou / 0 falhou / 3 pulou em 12,7 min** (17:29–17:42, janela limpa) |
+
+**Meta do T-055 atingida e verificada:** suíte E2E verde com contagem exata
+(239/25, zero skips novos) e cobertura global >90% nas 4 métricas com piso
+por pasta >=85% — denominador inalterado (98 arquivos, mesmas exclusões),
+nenhum assert afrouxado.
+
+**Ressalvas:**
+1. **Flake 1/3 no `test:cobertura`** (timeout jsdom na 1ª rodada sob carga;
+   verde nas 2 seguintes) — vigia de flake do plano deve acompanhar.
+2. **Correção do flake do `servidor-local` aplicada (achado do DevOps,
+   laudo-p1-aplicado-fastfail-e2e §10):** (a) banco único por execução em
+   `playwright.config.ts` (timestamp+pid+aleatório); (b) e-mails únicos por
+   tentativa no `compartilhado.spec.ts` — o DevOps apontou o e-mail do
+   gerente; o repro mostrou que o **celular tinha um segundo e-mail fixo**
+   (`patio@teste.local`) travando o retry mais adiante; ambos corrigidos.
+   Prova `--repeat-each=2`: **2/2 em 46,1 s** (antes: 1 falha com timeout de
+   90 s). Nota (c) do DevOps (seed "Conhecer com dados de exemplo" lento)
+   fica registrada para o vigia, sem ação.
+3. **Rodada F9 descartada por contenção:** 1ª tentativa da suíte (16:34)
+   colidiu com execuções concorrentes de outro agente (porta 5180 ocupada,
+   artefatos com ENOENT, 18,7 min, 1 falha em `servicos:123` celular) —
+   `servicos:123` revalidado **verde isolado** e a suíte limpa final
+   confirma; falha era contenção, não defeito.
+
+## 13. Pós-fechamento (14/12) — gates no tree com WIP de Turnstile + higiene do %TEMP%
+
+O tree local ganhou trabalho **não commitado** de captcha/Turnstile (Auth.tsx,
+cliente.ts, sessao.ts, Login.tsx, `src/components/Turnstile.tsx`, worker/).
+Reverificação QA sobre esse tree (janela única, `--workers=1`):
+
+| Verificação | Resultado |
+|---|---|
+| Gates E2E D-A/D-B (produtos+resultado+movimentar+equipe-empresa, 2 projetos) | **72 passou / 0 falhou em 7,3 min** — o WIP não regrediu o ciclo |
+| `npm run lint` | 0 |
+| `npm test` | **763/764 — 1 falha: `src/contexto/Auth.test.tsx`** |
+
+**A falha é do WIP, não do ciclo:** o teste comprometido espera
+`sessao.entrar('ana@teste.com', 'segredo')` (2 args); o WIP acrescentou
+`captchaToken` e `Auth.entrar` repassa 3 (`…, undefined`). Determinístico.
+Pendência do Programador antes de commitar o Turnstile: atualizar o teste
+(ou o mock) para a nova assinatura — **não corrigi por ser trabalho alheio
+em andamento**.
+
+**Higiene do %TEMP% (sugestão do DevOps ao QA, laudo-p1 §10):** implementada
+no globalSetup `e2e/preparar.ts` — `limparBancosAntigos()` remove
+`galpao-e2e-banco-*` com mais de 24 h, preservando execuções recentes/em
+curso; falha de remoção (Windows travado) ignora e a próxima rodada retenta.
+`tsc -p e2e` 0; validada em rodada real: **129 → 2 diretórios** (o da rodada
++ um de <24 h), spec lgpd verde (2/2). Crescimento de ~2,2 GB contido.

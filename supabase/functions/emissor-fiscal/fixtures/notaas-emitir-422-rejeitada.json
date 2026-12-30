@@ -1,0 +1,8 @@
+{
+  "cStat": 539,
+  "xMotivo": "Rejeição 539: Duplicidade de NF-e",
+  "error": {
+    "code": "SEFAZ_REJECTED",
+    "message": "Rejeição 539: Duplicidade de NF-e"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "event": "nfce.error",
+  "deliveryId": "delivery-fixture-002",
+  "timestamp": "2026-12-17T01:01:00.000Z",
+  "data": {
+    "invoiceId": "inv_fixture_0002",
+    "chaveAcesso": "35261219131243000197650010000000011000000010",
+    "cStat": 539,
+    "xMotivo": "Rejeição 539: Duplicidade de NF-e",
+    "timestamp": "2026-12-17T01:01:00.000Z"
+  }
+}

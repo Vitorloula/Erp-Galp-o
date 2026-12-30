@@ -204,22 +204,6 @@ export async function cancelarVenda(vendaId: string, motivo: string) {
   exigir(await sb.rpc('cancelar_venda', { p_venda: vendaId, p_motivo: motivo.trim() }))
 }
 
-/** Registra o resultado da emissão da NFC-e numa venda (chave/QR Code/estado/mensagem). */
-export async function salvarNFCe(
-  vendaId: string,
-  dados: { status: 'emitida' | 'cancelada' | 'erro'; chave?: string | null; qrcode?: string | null; mensagem?: string | null },
-) {
-  exigir(
-    await sb.rpc('salvar_nfce', {
-      p_venda: vendaId,
-      p_status: dados.status,
-      p_chave: dados.chave ?? null,
-      p_qrcode: dados.qrcode ?? null,
-      p_mensagem: dados.mensagem?.trim() || null,
-    }),
-  )
-}
-
 /** Estado da NFC-e de uma venda, para o cancelamento. */
 export async function buscarVendaParaCancelamento(vendaId: string): Promise<{ nfce_status: Venda['nfce_status']; nfce_chave: string | null } | null> {
   const r = await sb.from('vendas').select('nfce_status, nfce_chave').eq('id', vendaId).single()

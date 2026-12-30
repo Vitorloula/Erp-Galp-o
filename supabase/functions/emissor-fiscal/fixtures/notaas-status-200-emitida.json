@@ -1,0 +1,9 @@
+{
+  "invoiceId": "inv_fixture_0001",
+  "status": "issued",
+  "chaveAcesso": "35261219131243000197650010000000011000000010",
+  "nProt": "135260000000001",
+  "qrCode": "https://www.nfce.fazenda.sp.gov.br/qrcode?p=fixture",
+  "cStat": 100,
+  "xMotivo": "Autorizado o uso da NF-e"
+}

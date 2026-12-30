@@ -11,23 +11,47 @@ function headers(env: Env, extra: Record<string, string> = {}): Record<string, s
   }
 }
 
-export async function buscarCanal(env: Env, phoneNumberId: string): Promise<{ id: string; empresa_id: string; loja_id: string; phone_number_id: string; token: string; politica: Record<string, unknown>; escopo_piloto: Record<string, unknown> } | null> {
+export interface CanalWorker {
+  id: string
+  empresa_id: string
+  loja_id: string
+  phone_number_id: string
+  token: string | null
+  politica: Record<string, unknown>
+  escopo_piloto: Record<string, unknown>
+}
+
+export async function buscarCanal(env: Env, phoneNumberId: string): Promise<CanalWorker | null> {
   const url = `${REST(env)}/canais_whatsapp?phone_number_id=eq.${encodeURIComponent(phoneNumberId)}&select=id,empresa_id,loja_id,phone_number_id,politica,escopo_piloto&limit=1`
   const res = await fetch(url, { headers: headers(env) })
   if (!res.ok) return null
   const rows = (await res.json()) as Array<Record<string, unknown>>
   const r = rows[0]
   if (!r) return null
-  // TODO: buscar o business token (Meta) de uma tabela de segredos ou do cofre; por enquanto env.
   return {
     id: String(r.id),
     empresa_id: String(r.empresa_id),
     loja_id: String(r.loja_id),
     phone_number_id: String(r.phone_number_id ?? phoneNumberId),
-    token: env.SUPABASE_SERVICE_ROLE_KEY, // placeholder: substituir pelo business token Meta do canal
+    token: env.META_ACCESS_TOKEN?.trim() || null,
     politica: (r.politica as Record<string, unknown>) ?? {},
     escopo_piloto: (r.escopo_piloto as Record<string, unknown>) ?? {},
   }
+}
+
+export async function mensagemJaProcessada(env: Env, providerId: string): Promise<boolean> {
+  const url = `${REST(env)}/whatsapp_mensagens?provider_id=eq.${encodeURIComponent(providerId)}&select=id&limit=1`
+  const res = await fetch(url, { headers: headers(env) })
+  if (!res.ok) throw new Error(`Falha ao verificar duplicidade da mensagem (${res.status}).`)
+  const rows = (await res.json()) as Array<{ id: string }>
+  return rows.length > 0
+}
+
+export async function buscarHistorico(env: Env, conversaId: string): Promise<Array<{ direcao: string; texto: string | null }>> {
+  const url = `${REST(env)}/whatsapp_mensagens?conversa_id=eq.${encodeURIComponent(conversaId)}&select=direcao,texto&order=criado_em.asc&limit=10`
+  const res = await fetch(url, { headers: headers(env) })
+  if (!res.ok) return []
+  return (await res.json()) as Array<{ direcao: string; texto: string | null }>
 }
 
 export async function buscarOuCriarContato(env: Env, canalId: string, empresaId: string, telefone: string, nomePerfil: string | null): Promise<string> {

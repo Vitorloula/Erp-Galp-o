@@ -127,6 +127,29 @@ disparado, porque a aplicação é local (sem commit, sem push, sem PR), como o 
   5 min (timeout próprio do step).
 - `push` restrito à `saas` tira o sinal `e2e` de branch avulsa; o required check vem do `pull_request`.
 
+### 7.1 Rodada 3, depois da correção do QA (12/12/2026, janela limpa, portas 5180/5182 livres)
+
+O QA corrigiu a causa raiz (§8): sufixo único por execução no banco do servidor local
+(`playwright.config.ts:33`) e e-mails únicos por tentativa no spec (`compartilhado.spec.ts:35` e `:50`).
+Verificação independente do DevOps, spec isolado com `--repeat-each=3`:
+**3 passed em 1,0 min**, contra 2 failed / 1 passed em 8,3 min antes.
+
+Suíte completa com os flags do P1, janela reservada e sem execução concorrente:
+
+| Métrica | Valor |
+|---|---|
+| Resultado | **236 passaram / 0 falhou / 3 pulados** |
+| Duração de parede | **12,7 min** (12 min 46 s) |
+| Flaky / retries | **zero** (nenhum `retry #1` na rodada) |
+| Soma das durações individuais | 11,4 min |
+| Teste mais lento | `servidor-local/compartilhado` em **15 s** (era 90 s travado) |
+
+É a melhor leitura verde do P1 até aqui: mais rápida que a baseline do QA (11,1 min de suíte no
+`--workers=1` dela, medido antes das correções do Programador e do QA) e com **nenhuma falha, nenhum
+flaky e nenhum retry**. Continua acima da meta de ≤10 min **nesta máquina**; no runner do GitHub,
+onde as 30 runs verdes rodaram em 4,2 a 6,9 min com 219 testes, os 239 devem ficar perto de 6 a 8 min,
+por extrapolação (nenhum workflow foi disparado).
+
 ## 8. Causa raiz da falha do `servidor-local` (achado do QA, não do P1)
 
 O Teste avisou que rodou um Vitest de cobertura de 15:17:42 a 15:18:32, sobrepondo 50 s da minha
@@ -165,21 +188,112 @@ irmão `e2e/acesso/conta.spec.ts:107` (mesmo botão) foi flaky e só passou no r
 
 Comunicado ao QA ERP, que é o dono do spec.
 
-## 9. O que não foi feito
+### 8.1 Correção aplicada pelo QA e verificada de forma independente
+
+O QA aplicou e provou (laudo `memoria/laudo-p0-t055.md` §12):
+- `playwright.config.ts:33`: `BANCO_SERVIDOR_LOCAL` agora leva `timestamp + pid + aleatório`, sem
+  colisão entre execuções por PID reciclado.
+- `e2e/servidor-local/compartilhado.spec.ts:35` e `:50`: e-mails únicos por tentativa (`gerente-…` e
+  `patio-…`). O QA achou que o `patio@teste.local` fixo (linha 47) era a segunda metade do defeito, e
+  meu `--repeat-each=2` confirmava que o retry ainda travava **depois** da conta.
+
+Verificação do DevOps, independente: mesmo spec isolado com `--repeat-each=3` e os flags do P1 →
+**3 passed em 1,0 min**, contra 2 failed / 1 passed em 8,3 min antes. Correção no lugar certo e
+comprovada por quem não escreveu o código.
+
+**Ponto que continua aberto (não é do P1):** `%TEMP%` tem **127** diretórios `galpao-e2e-banco-*`
+ocupando **2,2 GB**. A correção elimina a colisão, mas cada execução agora cria um diretório novo e
+nenhum é apagado, então o crescimento continua. Sugestão ao QA: limpar esses diretórios no
+`globalSetup` (`e2e/preparar.ts`) ou reaproveitar um único caminho limpo por execução.
+
+## 9. Prova em CI real (12/12/2026, depois que o dono commitou e pushou)
+
+O dono commiteu e pushou o P1 (commit `60f30b9`, trailer `Co-authored-by: OpenBot`) na branch
+`feature/t055-cobertura-e-ci` e abriu o **PR #8** (`feature/t055-cobertura-e-ci` → `saas`). Os runs
+foram medidos pelo GraphQL do GitHub (a API REST de `actions/*` responde 404 com o token desta
+máquina) e conferidos na tela.
+
+### 9.1 Duração real dos jobs
+
+| Run | Commit | Evento | `qualidade` | `e2e` | Resultado |
+|---|---|---|---|---|---|
+| #98 | `60f30b9` | PR aberto | 55 s | **10 min 13 s** | **FAILURE** |
+| #99 | `c5f8516` | synchronize | 50 s | **7 min 39 s** | SUCCESS |
+| #100 | `d31b822` | synchronize | 36 s | **9 min 12 s** | SUCCESS |
+
+**As duas metas fecham no CI real:**
+
+| Meta | Alvo | Medido | Resultado |
+|---|---|---|---|
+| Verde | ≤10 min | **7 min 39 s** e **9 min 12 s** | **batida** (2 runs) |
+| Vermelho | ≤15 min, com artefato | **10 min 13 s** | **batida** |
+
+O vermelho caiu de **90,1 min** (run #97, sem as guardas) para **10 min 13 s**, e a queda veio
+exatamente do `max-failures=3`: o run para depois de 3 falhas em vez de martelar 61 tentativas.
+
+### 9.2 O relatório é publicado mesmo no run vermelho
+
+Na tela do job `e2e` do run #98 (o que falhou), os steps aparecem assim:
+
+```
+check-circle-fill   Set up job
+check-circle-fill   Run actions/checkout@v4
+check-circle-fill   Run actions/setup-node@v4
+check-circle-fill   Instalar dependências
+x-circle-fill       Testes de ponta a ponta (Playwright + Edge)   <-- falhou
+check-circle-fill   Relatório dos testes de ponta a ponta          <-- RODOU e deu certo
+skip                Post Run actions/setup-node@v4
+```
+
+O step de upload ficou **verde** num job cujo teste falhou. Era exatamente o buraco do `if: failure()`
+antigo: com `failure()`, um job cancelado por tempo deixava o upload como `skipped` e o relatório
+sumia (foi o caso do run #97). Com `if: always()` o relatório é publicado no vermelho e no cancelado.
+
+### 9.3 Estado do PR #8 e da proteção
+
+| Item | Valor |
+|---|---|
+| PR | [#8](https://github.com/Vitorloula/Erp-Galp-o/pull/8), `feature/t055-cobertura-e-ci` → `saas`, aberto, não é draft |
+| Checks | `qualidade` SUCCESS, `e2e` SUCCESS, `Cloudflare Pages` SUCCESS (preview) |
+| `mergeable` | MERGEABLE, `mergeStateStatus` **CLEAN** |
+| Proteção da `saas` | `qualidade` + `e2e` obrigatórios, **0 aprovações**, sem deleção, sem force push (intocada) |
+
+Ou seja: **o gate da `saas` está verde pela primeira vez** e o PR #8 está pronto para merge pelo dono.
+**Não fiz merge**: é ação do dono, e ele não pediu.
+
+### 9.4 O que continua aberto
+
+- **PR #7 (T-053, "atalho Empresa") segue aberto e com `e2e` cancelado** de 1 h 30 min (runs #96/#97, os
+  antigos de antes do P1). O conteúdo dele já está dentro do PR #8 (o commit `60f30b9` inclui o
+  atalho Empresa no menu). O PR #7 deve ser fechado para não sobrar um PR vermelho no board.
+- A API REST de `actions/*` e de `branches/*/protection` responde **404** com o token admin guardado no
+  gerenciador de credenciais do Git desta máquina; o GraphQL e a tela web funcionam. A proteção foi
+  lida pelo GraphQL.
+- **Não verificado por API:** a listagem de artefatos (`actions/artifacts` e `actions/runs/{id}/artifacts`
+  também 404). A prova de que o relatório foi publicado vem da tela do job, onde o step de upload
+  aparece como `check-circle-fill` no run vermelho. O arquivo em si não foi baixado.
+- **Produção intacta:** `erp-galp-o.pages.dev` responde HTTP 200 servindo `assets/index-PACJEdUM.js`,
+  o mesmo asset de antes; `origin/saas` continua em `f00de32`. O PR #8 só gerou **preview** no Pages.
+
+## 10. O que não foi feito
 
 Sem commit, sem push, sem PR, sem merge, sem deploy, sem alteração de branch protection, sem tocar em
 `package.json` nem `playwright.config.ts`, sem tocar em spec ou em código de produto. Nenhum workflow
 foi disparado no GitHub. A árvore local suja de outras frentes ficou intacta.
 
-## 10. Evidências
+## 11. Evidências
 
 - `Temp/opencode/p1-verde.log` (rodada 1, 16,8 min, 1 falha) e `Temp/opencode/p1-verde2.log`
   (rodada 2, 18,8 min, verde com 1 flaky)
 - `Temp/opencode/p1-red.log` (caminho vermelho, 6 min 06 s) e `Temp/opencode/p1-red/` (specs e config
   descartáveis)
 - `Temp/opencode/subset-p1.log` e `Temp/opencode/subset-old.log` (controle de flags, mesmo subconjunto)
-- `Temp/opencode/srv-repeat.log` (reprodução isolada do `servidor-local` com `--repeat-each=2`)
+- `Temp/opencode/srv-repeat.log` (reprodução isolada do `servidor-local` com `--repeat-each=2`, antes da
+  correção do QA) e `Temp/opencode/srv-fix.log` (mesmo teste com `--repeat-each=3`, depois da correção)
+- `Temp/opencode/p1-verde3.log` (rodada 3: 236/0/3 em 12,7 min, zero flaky, janela reservada)
 - `Temp/opencode/t055-gate-final/t055-suite-final.log` (baseline do QA, 11,1 min)
 - `Temp/opencode/p0-gate-239.log` (rodada anterior do QA)
 - Evidência de banco local: `%TEMP%\galpao-e2e-banco-*` (datas de nascimento × escrita, e presença de
   `gerente@teste.local` dentro dos diretórios reaproveitados)
+- CI real: PR #8 (`Vitorloula/Erp-Galp-o`), runs #98/#99/#100 lidos pelo GraphQL do GitHub
+  (`checkSuites` de `60f30b9`, `c5f8516` e `d31b822`) e conferidos na tela do job `e2e` do run #98

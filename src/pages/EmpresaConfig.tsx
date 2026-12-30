@@ -1,11 +1,12 @@
 import { Building2, CircleCheck, CreditCard, Download, Monitor, OctagonAlert, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useToast } from '../components/Toast'
-import { Aviso, Cabecalho, Carregando, Modal, Nota, cx } from '../components/ui'
+import { Aviso, Cabecalho, Carregando, Modal, Nota, Segmentado, cx } from '../components/ui'
 import { useAtiva } from '../contexto/Empresa'
 import { empresas, fiscal, lgpd, vendas as dadosVendas } from '../lib/dados'
 import type { AmbienteFiscal, PoliticaEmissao } from '../lib/dados/fiscal'
 import type { Caixa } from '../lib/dados/vendas'
+import { chipsResumo, type ChipResumo } from '../lib/empresa-resumo'
 import { REGIMES, VIGENCIA_PADRAO, nomeRegime, type Crt } from '../lib/fiscal'
 import {
   OPCOES_CERTIFICADO,
@@ -30,11 +31,46 @@ const ESTADO: Record<Vinculo['estado'], { texto: string; classe: string }> = {
   cancelada: { texto: 'Cancelada', classe: 'bg-slate-200 text-slate-700' },
 }
 
+/** Grupos da tela (ordem = ordem visual e da navegação): âncoras de rolagem, nunca abas. */
+const GRUPOS = [
+  { id: 'grupo-empresa', rotulo: 'Empresa', titulo: 'Empresa e dados' },
+  { id: 'grupo-lojas', rotulo: 'Lojas e fiscal', titulo: 'Lojas e fiscal' },
+  { id: 'grupo-operacao', rotulo: 'Operação', titulo: 'Operação' },
+  { id: 'grupo-conta', rotulo: 'Plano e conta', titulo: 'Plano e conta' },
+] as const
+
+type GrupoId = (typeof GRUPOS)[number]['id']
+
+const OPCOES_GRUPOS = GRUPOS.map(g => ({ valor: g.id, rotulo: g.rotulo }))
+
+const CLASSE_GRUPO =
+  'scroll-mt-28 space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-letreiro focus-visible:ring-offset-2'
+
+const CLASSE_TOM_CHIP: Record<ChipResumo['tom'], string> = {
+  neutro: '',
+  verde: 'border-emerald-200 bg-emerald-50 text-marca-escura hover:bg-emerald-50',
+  ambar: 'border-amber-200 bg-amber-100 text-amber-900 hover:bg-amber-100',
+}
+
+function IconeDoChip({ chip }: { chip: ChipResumo }) {
+  const classe = 'size-4 shrink-0'
+  if (chip.id === 'lojas') return <Store className={classe} aria-hidden />
+  if (chip.id === 'caixas') return <Monitor className={classe} aria-hidden />
+  if (chip.tom === 'verde') return <CircleCheck className={classe} aria-hidden />
+  if (chip.tom === 'ambar') return <OctagonAlert className={classe} aria-hidden />
+  return <ShieldCheck className={classe} aria-hidden />
+}
+
 export function EmpresaConfig() {
   const { empresa, pode, recarregar } = useAtiva()
   const toast = useToast()
   const [dados, setDados] = useState<DadosEmpresa | null>(null)
   const [todasLojas, setTodasLojas] = useState<Loja[] | null>(null)
+  const [cadastros, setCadastros] = useState<CadastroFiscalLoja[] | null>(null)
+  const [erroCarga, setErroCarga] = useState('')
+  const [caixas, setCaixas] = useState<Caixa[] | null>(null)
+  const [erroCaixas, setErroCaixas] = useState('')
+  const [grupoAtivo, setGrupoAtivo] = useState<GrupoId>('grupo-empresa')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [baixandoDados, setBaixandoDados] = useState(false)
@@ -44,6 +80,88 @@ export function EmpresaConfig() {
     empresas.dadosEmpresa(empresa.empresa_id).then(setDados, e => setErro((e as Error).message))
     empresas.listarLojas(empresa.empresa_id).then(setTodasLojas, e => setErro((e as Error).message))
   }, [empresa.empresa_id])
+
+  const carregarCadastros = useCallback(async () => {
+    setErroCarga('')
+    try {
+      setCadastros(await fiscal.cadastroLoja(empresa.empresa_id))
+    } catch {
+      setErroCarga('Não foi possível carregar o cadastro fiscal. Tente novamente.')
+    }
+  }, [empresa.empresa_id])
+
+  // A view do cadastro fiscal recarrega quando a empresa muda e quando a lista de
+  // lojas é atualizada (loja recém-criada precisa aparecer com as pendências dela).
+  useEffect(() => {
+    if (todasLojas) carregarCadastros()
+  }, [todasLojas, carregarCadastros])
+
+  const carregarCaixas = useCallback(async () => {
+    try {
+      setCaixas(await dadosVendas.listarCaixas(empresa.empresa_id))
+      setErroCaixas('')
+    } catch (e) {
+      setErroCaixas((e as Error).message)
+    }
+  }, [empresa.empresa_id])
+
+  useEffect(() => {
+    carregarCaixas()
+  }, [carregarCaixas])
+
+  // Indicador do grupo ativo conforme a rolagem. Sem IntersectionObserver (ex.:
+  // jsdom dos testes unitários), o indicador fica no primeiro grupo e os botões
+  // continuam navegando normalmente.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const elementos = GRUPOS.map(g => document.getElementById(g.id)).filter((el): el is HTMLElement => el !== null)
+    if (elementos.length === 0) return
+    const calcular = () => {
+      const naBase = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+      if (naBase) {
+        setGrupoAtivo(GRUPOS[GRUPOS.length - 1].id)
+        return
+      }
+      const linha = Math.min(260, Math.max(140, window.innerHeight * 0.35))
+      let atual: GrupoId = GRUPOS[0].id
+      for (const g of GRUPOS) {
+        const el = document.getElementById(g.id)
+        if (el && el.getBoundingClientRect().top <= linha) atual = g.id
+      }
+      setGrupoAtivo(atual)
+    }
+    const observador = new IntersectionObserver(calcular, { rootMargin: '-96px 0px -55% 0px', threshold: [0, 0.25, 0.5, 1] })
+    elementos.forEach(el => observador.observe(el))
+    window.addEventListener('scroll', calcular, { passive: true })
+    window.addEventListener('resize', calcular)
+    calcular()
+    return () => {
+      observador.disconnect()
+      window.removeEventListener('scroll', calcular)
+      window.removeEventListener('resize', calcular)
+    }
+  }, [])
+
+  // Link direto com âncora (/empresa#cadastro-fiscal): depois que a tela monta
+  // (e o Layout zera a rolagem do pathname), posiciona a âncora com o offset do scroll-mt.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    if (!id) return
+    const quadro = requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(quadro)
+  }, [])
+
+  function irParaGrupo(id: GrupoId) {
+    setGrupoAtivo(id)
+    const el = document.getElementById(id)
+    if (!el) return
+    const reduzir = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'start' })
+    if (typeof el.focus === 'function') el.focus({ preventScroll: true })
+  }
 
   async function salvarDados(e: React.FormEvent) {
     e.preventDefault()
@@ -78,159 +196,205 @@ export function EmpresaConfig() {
 
   const limite = empresa.status === 'trial' ? empresa.trial_ate : empresa.pago_ate
   const segmento = SEGMENTOS.find(s => s.valor === empresa.segmento)
+  const chips = chipsResumo({ lojas: todasLojas, cadastros, caixas })
+  const rotuloDoGrupo = (id: ChipResumo['alvo']) => GRUPOS.find(g => g.id === id)?.rotulo ?? ''
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Cabecalho titulo="Empresa" subtitulo={`${segmento?.nome ?? ''} · seu acesso: ${NOME_PAPEL[empresa.papel]}`} />
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
-      <section className="cartao p-4">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><CreditCard className="size-5 text-marca" /> Assinatura</h2>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="font-semibold text-slate-900">{empresa.plano_nome ?? '—'}</span>
-          <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', ESTADO[empresa.estado].classe)}>{ESTADO[empresa.estado].texto}</span>
-          {empresa.status === 'cortesia' ? (
-            <span className="text-slate-500">Conta cortesia, sem mensalidade.</span>
-          ) : (
-            limite && (
-              <span className="text-slate-500">
-                {empresa.status === 'trial' ? 'Teste grátis até' : 'Pago até'} <strong className="text-slate-700">{formatarData(limite)}</strong>
-              </span>
-            )
-          )}
-        </div>
-        {empresa.papel === 'dono' && empresa.status !== 'cortesia' && (
-          <p className="mt-3 text-xs text-slate-500">Para assinar, mudar de plano ou pedir a segunda via, fale com o suporte. Seus dados nunca são apagados por atraso.</p>
-        )}
-      </section>
-
-      {pode.gerenciarEmpresa && (
-        <section className="cartao p-4">
-          <h2 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><ShieldCheck className="size-5 text-marca" /> Privacidade e seus dados</h2>
-          <p className="text-sm text-slate-600">
-            Baixe uma cópia dos dados da empresa (catálogo, estoque, movimentações, vendas, equipe e configurações) em JSON.
-            O arquivo contém dados pessoais: guarde com segurança.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-secundario" onClick={baixarDados} disabled={baixandoDados}>
-              {baixandoDados ? 'Gerando...' : <><Download className="size-4.5" /> Baixar dados (JSON)</>}
+      <section className="cartao p-3" aria-label="Resumo da empresa">
+        <div className="flex flex-wrap gap-2">
+          {chips.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              className={cx('chip chip-inativo min-h-[44px] sm:min-h-0', CLASSE_TOM_CHIP[c.tom])}
+              aria-label={`Ir para ${rotuloDoGrupo(c.alvo)}`}
+              onClick={() => irParaGrupo(c.alvo)}
+            >
+              <IconeDoChip chip={c} />
+              {c.rotulo}
             </button>
-            <a className="btn btn-fantasma text-sm" href="/privacidade.html" target="_blank" rel="noreferrer">Política de Privacidade</a>
-            <a className="btn btn-fantasma text-sm" href="/termos.html" target="_blank" rel="noreferrer">Termos de Uso</a>
-          </div>
-          <p className="mt-2 text-xs text-slate-500">
-            Para correção ou exclusão de dados pessoais, use o canal de suporte do piloto descrito na Política de Privacidade.
-          </p>
-        </section>
-      )}
-
-      <section className="cartao p-4">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><Building2 className="size-5 text-marca" /> Dados da empresa</h2>
-        {!dados ? (
-          <Carregando />
-        ) : (
-          <form onSubmit={salvarDados} className="space-y-3">
-            <fieldset disabled={!pode.gerenciarEmpresa} className="space-y-3">
-              <div>
-                <label className="rotulo" htmlFor="e-nome">Nome *</label>
-                <input id="e-nome" className="campo" value={dados.nome} onChange={e => setDados({ ...dados, nome: e.target.value })} />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="rotulo" htmlFor="e-razao">Razão social</label>
-                  <input id="e-razao" className="campo" value={dados.razao_social ?? ''} onChange={e => setDados({ ...dados, razao_social: e.target.value })} />
-                </div>
-                <div>
-                  <label className="rotulo" htmlFor="e-doc">CNPJ ou CPF</label>
-                  <input id="e-doc" className="campo" inputMode="numeric" value={dados.documento ?? ''} onChange={e => setDados({ ...dados, documento: e.target.value })} />
-                </div>
-              </div>
-            </fieldset>
-            {pode.gerenciarEmpresa ? (
-              <button className="btn btn-primario" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar dados'}</button>
-            ) : (
-              <p className="text-xs text-slate-500">Somente o dono altera os dados da empresa.</p>
-            )}
-          </form>
-        )}
+          ))}
+        </div>
       </section>
 
-      <section className="cartao p-4">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><SlidersHorizontal className="size-5 text-marca" /> Regras de operação e balança</h2>
-        {!dados ? (
-          <Carregando />
-        ) : (
-          <RegrasOperacao
-            config={dados.config ?? {}}
-            podeEditar={pode.gerenciarEmpresa && pode.gravavel}
-            aoSalvar={async novaConfig => {
-              const atualizado = { ...dados, config: { ...dados.config, ...novaConfig } }
-              await empresas.salvarEmpresa(empresa.empresa_id, atualizado)
-              setDados(atualizado)
+      <nav aria-label="Seções da empresa" className="z-30 rounded-2xl bg-white/95 p-1 backdrop-blur lg:sticky lg:top-4">
+        <Segmentado opcoes={OPCOES_GRUPOS} valor={grupoAtivo} aoMudar={irParaGrupo} rolavel />
+      </nav>
+
+      <section id="grupo-empresa" aria-labelledby="grupo-empresa-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
+        <p id="grupo-empresa-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Empresa e dados</p>
+        <div className="space-y-4">
+          <section className="cartao p-4">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><Building2 className="size-5 text-marca" /> Dados da empresa</h2>
+            {!dados ? (
+              <Carregando />
+            ) : (
+              <form onSubmit={salvarDados} className="space-y-3">
+                <fieldset disabled={!pode.gerenciarEmpresa} className="space-y-3">
+                  <div>
+                    <label className="rotulo" htmlFor="e-nome">Nome *</label>
+                    <input id="e-nome" className="campo" value={dados.nome} onChange={e => setDados({ ...dados, nome: e.target.value })} />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="rotulo" htmlFor="e-razao">Razão social</label>
+                      <input id="e-razao" className="campo" value={dados.razao_social ?? ''} onChange={e => setDados({ ...dados, razao_social: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="rotulo" htmlFor="e-doc">CNPJ ou CPF</label>
+                      <input id="e-doc" className="campo" inputMode="numeric" value={dados.documento ?? ''} onChange={e => setDados({ ...dados, documento: e.target.value })} />
+                    </div>
+                  </div>
+                </fieldset>
+                {pode.gerenciarEmpresa ? (
+                  <button className="btn btn-primario" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar dados'}</button>
+                ) : (
+                  <p className="text-xs text-slate-500">Somente o dono altera os dados da empresa.</p>
+                )}
+              </form>
+            )}
+          </section>
+        </div>
+      </section>
+
+      <section id="grupo-lojas" aria-labelledby="grupo-lojas-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
+        <p id="grupo-lojas-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lojas e fiscal</p>
+        <div className="space-y-4">
+          <section className="cartao p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Store className="size-5 text-marca" /> Lojas</h2>
+              {pode.gerenciarEmpresa && pode.gravavel && (
+                <button className="btn btn-secundario px-3 py-1.5 text-sm" onClick={() => setLojaEditando({ nome: '', ativo: true })}>
+                  <Plus className="size-4" /> Nova loja
+                </button>
+              )}
+            </div>
+            {!todasLojas ? (
+              <Carregando />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {todasLojas.map(l => (
+                  <li key={l.id} className={cx('flex items-center gap-3 py-2.5', !l.ativo && 'opacity-55')}>
+                    <Store className="size-4.5 text-slate-400" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-slate-800">
+                        {l.nome} {!l.ativo && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-600">inativa</span>}
+                      </p>
+                      {(l.endereco || l.uf || l.cnpj) && (
+                        <p className="truncate text-xs text-slate-500">
+                          {[l.cnpj ? `CNPJ ${l.cnpj}` : null, l.endereco, l.uf].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                    {pode.gerenciarEmpresa && (
+                      <button className="btn btn-fantasma p-1.5" onClick={() => setLojaEditando(l)} aria-label={`Editar ${l.nome}`}>
+                        <Pencil className="size-4" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <CadastroFiscalLoja
+            empresaId={empresa.empresa_id}
+            lojas={todasLojas}
+            cadastros={cadastros}
+            erroCarga={erroCarga}
+            recarregarCadastros={carregarCadastros}
+            aoAtualizar={async () => {
+              setTodasLojas(await empresas.listarLojas(empresa.empresa_id))
               await recarregar()
-              toast.sucesso('Configurações de operação salvas.')
             }}
           />
-        )}
-      </section>
 
-      <section className="cartao p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Store className="size-5 text-marca" /> Lojas</h2>
-          {pode.gerenciarEmpresa && pode.gravavel && (
-            <button className="btn btn-secundario px-3 py-1.5 text-sm" onClick={() => setLojaEditando({ nome: '', ativo: true })}>
-              <Plus className="size-4" /> Nova loja
-            </button>
+          {FISCAL_ATIVO && (
+            <FiscalLoja
+              lojas={todasLojas}
+              aoSalvar={async () => {
+                setTodasLojas(await empresas.listarLojas(empresa.empresa_id))
+                await recarregar()
+              }}
+            />
           )}
         </div>
-        {!todasLojas ? (
-          <Carregando />
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {todasLojas.map(l => (
-              <li key={l.id} className={cx('flex items-center gap-3 py-2.5', !l.ativo && 'opacity-55')}>
-                <Store className="size-4.5 text-slate-400" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-800">
-                    {l.nome} {!l.ativo && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-600">inativa</span>}
-                  </p>
-                  {(l.endereco || l.uf || l.cnpj) && (
-                    <p className="truncate text-xs text-slate-500">
-                      {[l.cnpj ? `CNPJ ${l.cnpj}` : null, l.endereco, l.uf].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                </div>
-                {pode.gerenciarEmpresa && (
-                  <button className="btn btn-fantasma p-1.5" onClick={() => setLojaEditando(l)} aria-label={`Editar ${l.nome}`}>
-                    <Pencil className="size-4" />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
-      <CadastroFiscalLoja
-        empresaId={empresa.empresa_id}
-        lojas={todasLojas}
-        aoAtualizar={async () => {
-          setTodasLojas(await empresas.listarLojas(empresa.empresa_id))
-          await recarregar()
-        }}
-      />
+      <section id="grupo-operacao" aria-labelledby="grupo-operacao-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
+        <p id="grupo-operacao-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Operação</p>
+        <div className="space-y-4">
+          <section className="cartao p-4">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><SlidersHorizontal className="size-5 text-marca" /> Regras de operação e balança</h2>
+            {!dados ? (
+              <Carregando />
+            ) : (
+              <RegrasOperacao
+                config={dados.config ?? {}}
+                podeEditar={pode.gerenciarEmpresa && pode.gravavel}
+                aoSalvar={async novaConfig => {
+                  const atualizado = { ...dados, config: { ...dados.config, ...novaConfig } }
+                  await empresas.salvarEmpresa(empresa.empresa_id, atualizado)
+                  setDados(atualizado)
+                  await recarregar()
+                  toast.sucesso('Configurações de operação salvas.')
+                }}
+              />
+            )}
+          </section>
 
-{FISCAL_ATIVO && (
-      <FiscalLoja
-        lojas={todasLojas}
-        aoSalvar={async () => {
-          setTodasLojas(await empresas.listarLojas(empresa.empresa_id))
-          await recarregar()
-        }}
-      />
-      )}
+          <Caixas lojas={todasLojas} caixas={caixas} erroCarga={erroCaixas} recarregarCaixas={carregarCaixas} />
+        </div>
+      </section>
 
-      <Caixas lojas={todasLojas} />
+      <section id="grupo-conta" aria-labelledby="grupo-conta-titulo" tabIndex={-1} className={CLASSE_GRUPO}>
+        <p id="grupo-conta-titulo" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Plano e conta</p>
+        <div className="space-y-4">
+          <section className="cartao p-4">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><CreditCard className="size-5 text-marca" /> Assinatura</h2>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-semibold text-slate-900">{empresa.plano_nome ?? '—'}</span>
+              <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', ESTADO[empresa.estado].classe)}>{ESTADO[empresa.estado].texto}</span>
+              {empresa.status === 'cortesia' ? (
+                <span className="text-slate-500">Conta cortesia, sem mensalidade.</span>
+              ) : (
+                limite && (
+                  <span className="text-slate-500">
+                    {empresa.status === 'trial' ? 'Teste grátis até' : 'Pago até'} <strong className="text-slate-700">{formatarData(limite)}</strong>
+                  </span>
+                )
+              )}
+            </div>
+            {empresa.papel === 'dono' && empresa.status !== 'cortesia' && (
+              <p className="mt-3 text-xs text-slate-500">Para assinar, mudar de plano ou pedir a segunda via, fale com o suporte. Seus dados nunca são apagados por atraso.</p>
+            )}
+          </section>
+
+          {pode.gerenciarEmpresa && (
+            <section className="cartao p-4">
+              <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><ShieldCheck className="size-5 text-marca" /> Privacidade e seus dados</h2>
+              <p className="text-sm text-slate-600">
+                Baixe uma cópia dos dados da empresa (catálogo, estoque, movimentações, vendas, equipe e configurações) em JSON.
+                O arquivo contém dados pessoais: guarde com segurança.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" className="btn btn-secundario" onClick={baixarDados} disabled={baixandoDados}>
+                  {baixandoDados ? 'Gerando...' : <><Download className="size-4.5" /> Baixar dados (JSON)</>}
+                </button>
+                <a className="btn btn-fantasma text-sm" href="/privacidade.html" target="_blank" rel="noreferrer">Política de Privacidade</a>
+                <a className="btn btn-fantasma text-sm" href="/termos.html" target="_blank" rel="noreferrer">Termos de Uso</a>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">
+                Para correção ou exclusão de dados pessoais, use o canal de suporte do piloto descrito na Política de Privacidade.
+              </p>
+            </section>
+          )}
+        </div>
+      </section>
 
       <EditarLoja
         loja={lojaEditando}
@@ -471,11 +635,23 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
  * da view `fiscal_cadastro_loja` (fonte única) e produção fica bloqueada enquanto
  * houver qualquer pendência (UI + gatilho no banco).
  */
-function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: string; lojas: Loja[] | null; aoAtualizar: () => Promise<void> }) {
+function CadastroFiscalLoja({
+  empresaId,
+  lojas,
+  cadastros,
+  erroCarga,
+  recarregarCadastros,
+  aoAtualizar,
+}: {
+  empresaId: string
+  lojas: Loja[] | null
+  cadastros: CadastroFiscalLoja[] | null
+  erroCarga: string
+  recarregarCadastros: () => Promise<void>
+  aoAtualizar: () => Promise<void>
+}) {
   const { pode } = useAtiva()
   const toast = useToast()
-  const [cadastros, setCadastros] = useState<CadastroFiscalLoja[] | null>(null)
-  const [erroCarga, setErroCarga] = useState('')
   const [lojaId, setLojaId] = useState('')
   const [origem, setOrigem] = useState<CadastroFiscalLoja | null>(null)
   const [cnpj, setCnpj] = useState('')
@@ -488,21 +664,6 @@ function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: stri
   const [ambiente, setAmbiente] = useState<AmbienteFiscal>('homologacao')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
-
-  async function carregar() {
-    setErroCarga('')
-    try {
-      setCadastros(await fiscal.cadastroLoja(empresaId))
-    } catch {
-      setErroCarga('Não foi possível carregar o cadastro fiscal. Tente novamente.')
-    }
-  }
-
-  useEffect(() => {
-    // Recarrega quando a empresa muda e quando a lista de lojas é atualizada
-    // (ex.: loja recém-criada precisa aparecer na view com as pendências dela).
-    if (lojas) carregar()
-  }, [empresaId, lojas])
 
   const ativas = (lojas ?? []).filter(l => l.ativo)
   const loja = ativas.find(l => l.id === lojaId) ?? ativas[0] ?? null
@@ -595,7 +756,7 @@ function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: stri
         loja.id,
       )
       toast.sucesso('Cadastro fiscal salvo.')
-      await carregar()
+      await recarregarCadastros()
       await aoAtualizar()
     } catch (er) {
       const mensagem = (er as Error).message
@@ -609,8 +770,8 @@ function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: stri
   }
 
   return (
-    <section className="cartao p-4" id="cadastro-fiscal">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
+    <section className="cartao p-4 scroll-mt-28" id="cadastro-fiscal">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
         <ShieldCheck className="size-5 text-marca" /> Cadastro fiscal da loja
       </h2>
       <Nota>Esses dados vêm do contador ou do cartão CNPJ. O sistema não adivinha nada: enquanto faltar um campo, as obrigações fiscais ficam desligadas.</Nota>
@@ -622,7 +783,7 @@ function CadastroFiscalLoja({ empresaId, lojas, aoAtualizar }: { empresaId: stri
       ) : erroCarga ? (
         <div className="mt-3 space-y-2">
           <Aviso tom="erro">Não foi possível carregar o cadastro fiscal. Tente novamente.</Aviso>
-          <button type="button" className="btn btn-secundario" onClick={carregar}>Tentar de novo</button>
+          <button type="button" className="btn btn-secundario" onClick={recarregarCadastros}>Tentar de novo</button>
         </div>
       ) : !cadastro ? (
         <div className="mt-3"><Carregando texto="Carregando cadastro fiscal…" /></div>
@@ -804,8 +965,8 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
   }
 
   return (
-    <section className="cartao p-4" id="fiscal">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
+    <section className="cartao p-4 scroll-mt-28" id="fiscal">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
         <ShieldCheck className="size-5 text-marca" /> Conferência fiscal
       </h2>
       <p className="mb-3 text-sm text-slate-500">
@@ -894,17 +1055,21 @@ function FiscalLoja({ lojas, aoSalvar }: { lojas: Loja[] | null; aoSalvar: () =>
 }
 
 /** Caixas (PDV) de cada loja: o número do caixa vira a série da NFC-e na fase fiscal. */
-function Caixas({ lojas }: { lojas: Loja[] | null }) {
+function Caixas({
+  lojas,
+  caixas,
+  erroCarga,
+  recarregarCaixas,
+}: {
+  lojas: Loja[] | null
+  caixas: Caixa[] | null
+  erroCarga: string
+  recarregarCaixas: () => Promise<void>
+}) {
   const { empresa, pode } = useAtiva()
   const toast = useToast()
-  const [caixas, setCaixas] = useState<Caixa[] | null>(null)
   const [editando, setEditando] = useState<{ id?: string; loja_id: string; nome: string; ativo: boolean } | null>(null)
   const [erro, setErro] = useState('')
-
-  const carregar = () => dadosVendas.listarCaixas(empresa.empresa_id).then(setCaixas, e => setErro((e as Error).message))
-  useEffect(() => {
-    carregar()
-  }, [empresa.empresa_id])
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault()
@@ -913,17 +1078,18 @@ function Caixas({ lojas }: { lojas: Loja[] | null }) {
       await dadosVendas.salvarCaixa(empresa.empresa_id, editando.loja_id, { nome: editando.nome, ativo: editando.ativo }, editando.id)
       toast.sucesso(editando.id ? 'Caixa atualizado.' : `${editando.nome.trim()} criado.`)
       setEditando(null)
-      carregar()
+      await recarregarCaixas()
     } catch (er) {
       setErro((er as Error).message)
     }
   }
 
   const ativas = (lojas ?? []).filter(l => l.ativo)
+  const mensagemErro = erro || erroCarga
   return (
     <section className="cartao p-4">
       <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900"><Monitor className="size-5 text-marca" /> Caixas (PDV)</h2>
-      {erro && !editando && <Aviso tom="erro">{erro}</Aviso>}
+      {mensagemErro && !editando && <Aviso tom="erro">{mensagemErro}</Aviso>}
       {!caixas ? (
         <Carregando />
       ) : (
@@ -968,7 +1134,7 @@ function Caixas({ lojas }: { lojas: Loja[] | null }) {
         }
       >
         <form id="form-caixa" onSubmit={salvar} className="space-y-3">
-          {erro && <Aviso tom="erro">{erro}</Aviso>}
+          {mensagemErro && <Aviso tom="erro">{mensagemErro}</Aviso>}
           <div>
             <label className="rotulo" htmlFor="caixa-nome">Nome do caixa *</label>
             <input id="caixa-nome" className="campo" value={editando?.nome ?? ''} onChange={e => setEditando(c => c && { ...c, nome: e.target.value })} autoFocus />

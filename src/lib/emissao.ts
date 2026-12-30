@@ -6,7 +6,7 @@
  * - `cancelarNFCeDaVenda`: cancela a nota quando a venda é cancelada.
  */
 import { numeroVenda } from '../pdv/venda'
-import { listarCaixas, listarVendasPendentes, itensFiscaisDaVenda, salvarNFCe, buscarVendaParaCancelamento, type VendaPendenteNFCe } from './dados/vendas'
+import { listarCaixas, listarVendasPendentes, itensFiscaisDaVenda, buscarVendaParaCancelamento, type VendaPendenteNFCe } from './dados/vendas'
 import { criarEmissorNFCe, emitirVenda, montarDadosNFCe, type EmissorNFCe, type ResultadoEmissao } from './nfce'
 
 /** Emite UMA venda: monta a nota, chama o emissor e grava o resultado. */
@@ -25,15 +25,10 @@ export async function emitirUmaVenda(venda: VendaPendenteNFCe, caixaNumero: numb
     itens: itensValidos,
   })
 
-  const resultado = await emitirVenda(emissor, dados)
-  if (resultado.status === 'emitida') {
-    await salvarNFCe(venda.id, { status: 'emitida', chave: resultado.chave, qrcode: resultado.qrcode })
-  } else if (resultado.status === 'erro') {
-    // Guarda o motivo no banco: é o texto que o operador vê na fila da NFC-e.
-    await salvarNFCe(venda.id, { status: 'erro', mensagem: resultado.mensagem })
-  }
-  // 'nao_configurado': deixa pendente (emissor desligado).
-  return resultado
+  // A gravação do resultado fiscal (chave/QR/erro) é exclusiva do servidor:
+  // Edge Function emissor-fiscal + webhook-notaas (achado A-3). O cliente
+  // nunca escreve estado fiscal numa venda.
+  return emitirVenda(emissor, dados)
 }
 
 /** Emite já (síncrono), para o "CPF na nota" com internet. */
@@ -57,6 +52,7 @@ export async function emitirVendasPendentes(empresaId: string, lojaId: string, e
 export async function cancelarNFCeDaVenda(vendaId: string, motivo: string, emissor: EmissorNFCe = criarEmissorNFCe()): Promise<void> {
   const venda = await buscarVendaParaCancelamento(vendaId)
   if (!venda || venda.nfce_status !== 'emitida' || !venda.nfce_chave) return
-  const r = await emissor.cancelar(venda.nfce_chave, motivo)
-  if (r.status === 'cancelada') await salvarNFCe(vendaId, { status: 'cancelada' })
+  // O cancelamento efetivo e o estado fiscal também são confirmados pelo
+  // servidor (webhook-notaas / emissor-fiscal); o cliente só solicita.
+  await emissor.cancelar(venda.nfce_chave, motivo)
 }

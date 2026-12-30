@@ -10,6 +10,15 @@ export interface ContextoMensagem { env: Env; canal: Awaited<ReturnType<typeof s
 export async function processarMensagem(ctx: ContextoMensagem): Promise<void> {
   const { env, canal, telefone, nomePerfil, texto, providerId } = ctx
   if (!canal) return
+  const tokenMeta = canal.token?.trim()
+  if (!tokenMeta) {
+    console.warn('envio desligado (sem token Meta)')
+    return
+  }
+  if (!destinatarioPermitidoNoTeste(canal.escopo_piloto, telefone)) {
+    console.warn('envio desligado (destinatário fora do escopo de teste)')
+    return
+  }
 
   const contatoId = await sb.buscarOuCriarContato(env, canal.id, canal.empresa_id, telefone, nomePerfil)
   let conversaId = await sb.buscarConversaAtiva(env, canal.id, contatoId)
@@ -18,7 +27,10 @@ export async function processarMensagem(ctx: ContextoMensagem): Promise<void> {
   await sb.gravarMensagem(env, conversaId, canal.empresa_id, 'in', 'text', texto, providerId)
 
   // Histórico curto (últimas 10 mensagens)
-  const hist = await carregarHistorico(env, conversaId)
+  const hist = (await sb.buscarHistorico(env, conversaId)).map(r => ({
+    role: r.direcao === 'in' ? 'user' as const : 'assistant' as const,
+    content: r.texto ?? '',
+  }))
 
   const mensagens: MensagemLLM[] = [
     { role: 'system', content: montarPromptSistema(canal.politica, canal.escopo_piloto) },
@@ -46,7 +58,11 @@ export async function processarMensagem(ctx: ContextoMensagem): Promise<void> {
   }
 
   const textoFinal = (resposta.content ?? '').trim() || 'Não consegui responder agora. Posso chamar um atendente?'
-  const providerMsgId = await enviarTexto(env, canal.token, canal.phone_number_id, telefone, textoFinal)
+  const providerMsgId = await enviarTexto(env, tokenMeta, canal.phone_number_id, telefone, textoFinal)
+  if (!providerMsgId) {
+    console.error('falha no envio Meta; mensagem de saída não registrada como entregue')
+    return
+  }
   await sb.gravarMensagem(env, conversaId, canal.empresa_id, 'out', 'text', textoFinal, providerMsgId, tokensEntrada, tokensSaida, undefined)
 
   // handoff
@@ -55,10 +71,14 @@ export async function processarMensagem(ctx: ContextoMensagem): Promise<void> {
   }
 }
 
-async function carregarHistorico(env: Env, conversaId: string): Promise<MensagemLLM[]> {
-  const url = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/whatsapp_mensagens?conversa_id=eq.${conversaId}&select=direcao,texto&order=criado_em.asc&limit=10`
-  const res = await fetch(url, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } })
-  if (!res.ok) return []
-  const rows = (await res.json()) as Array<{ direcao: string; texto: string | null }>
-  return rows.map(r => ({ role: r.direcao === 'in' ? 'user' : 'assistant', content: r.texto ?? '' }))
+export function destinatarioPermitidoNoTeste(escopo: Record<string, unknown>, telefone: string): boolean {
+  if (escopo.modo_teste !== true || !Array.isArray(escopo.permitidos)) return false
+  const alvo = normalizarTelefone(telefone)
+  if (!alvo) return false
+  return escopo.permitidos.some((valor) => normalizarTelefone(valor) === alvo)
+}
+
+function normalizarTelefone(valor: unknown): string {
+  if (typeof valor !== 'string' && typeof valor !== 'number') return ''
+  return String(valor).replace(/\D/g, '')
 }

@@ -1,0 +1,53 @@
+{
+  "empresa_id": "11111111-1111-4111-8111-111111111111",
+  "loja_id": "22222222-2222-4222-8222-222222222222",
+  "origem": "venda",
+  "origem_id": "33333333-3333-4333-8333-333333333333",
+  "numero": 7,
+  "total": 20,
+  "cliente_cpf": null,
+  "ocorrido_em": "2026-12-17T01:00:00.000Z",
+  "status": "concluida",
+  "cadastro": {
+    "cnpj": "19131243000197",
+    "inscricao_estadual": "ISENTO",
+    "inscricao_municipal": "ISENTO",
+    "ambiente": "homologacao",
+    "serie": 1,
+    "certificado_ou_procuracao": "certificado_a1",
+    "crt": 1,
+    "regime_ibs_cbs": "simples_das",
+    "pendencias": [],
+    "obrigacoes_ativas": true,
+    "situacao": "completo"
+  },
+  "pendencias": [],
+  "obrigacoes_ativas": true,
+  "regra_versao": "classificacoes:FIXTURE-CLASS-CRT1@v1",
+  "itens": [
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "ordem": 1,
+      "produto_id": "55555555-5555-4555-8555-555555555555",
+      "descricao": "Produto Teste",
+      "quantidade": 2,
+      "valor_total": 20,
+      "unidade": "UN",
+      "pendencias": [],
+      "classificacao_codigo": "FIXTURE-CLASS-CRT1",
+      "classificacao_versao": 1,
+      "regra_versao": "FIXTURE-CLASS-CRT1@v1",
+      "classificacao": {
+        "ncm": "84713012",
+        "cfop": "5102",
+        "cst_csosn": "102",
+        "origem": 0,
+        "cst_ibs_cbs": "DADO-CONTADOR-CST-IBS-CBS",
+        "cclass_trib": "DADO-CONTADOR-CCLASSTRIB"
+      }
+    }
+  ],
+  "pagamentos": [
+    { "forma": "01", "valor": 20 }
+  ]
+}
