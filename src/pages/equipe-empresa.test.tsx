@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CadastroFiscalLoja, Convite, DadosEmpresa, Loja, Membro } from '../lib/tipos'
+import type { CadastroFiscalLoja, Convite, DadosEmpresa, FiscalClassificacao, Loja, Membro } from '../lib/tipos'
 import { EmpresaConfig } from './EmpresaConfig'
 import { Equipe } from './Equipe'
 
@@ -47,7 +47,13 @@ const h = vi.hoisted(() => ({
     salvarEmpresa: vi.fn(),
     salvarLoja: vi.fn(),
   },
-  fiscal: { salvarConfigFiscal: vi.fn(), cadastroLoja: vi.fn() },
+  fiscal: {
+    salvarConfigFiscal: vi.fn(),
+    cadastroLoja: vi.fn(),
+    listarClassificacoes: vi.fn(),
+    criarClassificacao: vi.fn(),
+    usosClassificacao: vi.fn(),
+  },
   lgpd: { exportarDadosEmpresa: vi.fn() },
   vendas: { listarCaixas: vi.fn(), salvarCaixa: vi.fn() },
   baixar: vi.fn(),
@@ -123,6 +129,10 @@ const cadastroFiscal = (extra: Partial<CadastroFiscalLoja> = {}): CadastroFiscal
   certificado_ou_procuracao: null,
   crt: null,
   regime_ibs_cbs: null,
+  endereco: null,
+  uf: null,
+  cod_municipio_ibge: null,
+  cep: null,
   pendencias: [
     'Informe o CNPJ da loja.',
     'Informe a inscrição estadual da loja (ou ISENTO).',
@@ -131,6 +141,10 @@ const cadastroFiscal = (extra: Partial<CadastroFiscalLoja> = {}): CadastroFiscal
     'Informe o certificado A1 ou a procuração RFB.',
     'Informe o regime tributário (CRT) da loja.',
     'Informe o regime de IBS/CBS conforme a matriz do contador.',
+    'Informe o endereço da loja (rua, número, bairro, cidade).',
+    'Informe a UF da loja.',
+    'Informe o código IBGE do município da loja.',
+    'Informe o CEP da loja.',
   ],
   obrigacoes_ativas: false,
   situacao: 'pendente',
@@ -146,13 +160,56 @@ const cadastroCompleto = (extra: Partial<CadastroFiscalLoja> = {}): CadastroFisc
     certificado_ou_procuracao: 'certificado_a1',
     crt: 1,
     regime_ibs_cbs: 'simples_das',
+    endereco: 'Rua Teste, 100, Centro, Salvador - BA',
+    uf: 'BA',
+    cod_municipio_ibge: '2918357',
+    cep: '44750000',
     pendencias: [],
     obrigacoes_ativas: true,
     situacao: 'completo',
     ...extra,
   })
 
+const classificacao = (extra: Partial<FiscalClassificacao> = {}): FiscalClassificacao => ({
+  id: 'c1',
+  empresa_id: 'e1',
+  codigo: 'FAMILIA-TESTE',
+  versao: 1,
+  situacao: 'ativa',
+  crt: 1,
+  regime_ibs_cbs: 'simples_das',
+  ncm: '12345678',
+  cfop: '5102',
+  cst_csosn: '102',
+  origem: 0,
+  cst_ibs_cbs: 'D001',
+  cclass_trib: '123456',
+  vigente_de: '2026-01-01',
+  vigente_ate: null,
+  fonte: 'Matriz fiscal do contador',
+  criado_em: '2026-01-01T10:00:00',
+  ...extra,
+})
+
+const preencherClassificacao = (ambito: ReturnType<typeof within>) => {
+  fireEvent.change(ambito.getByLabelText('Código da família'), { target: { value: 'FAMILIA-A' } })
+  fireEvent.change(ambito.getByLabelText('CRT da classificação'), { target: { value: '1' } })
+  fireEvent.change(ambito.getByLabelText('Regime de IBS/CBS'), { target: { value: 'simples_das' } })
+  fireEvent.change(ambito.getByLabelText('NCM'), { target: { value: '12345678' } })
+  fireEvent.change(ambito.getByLabelText('CFOP'), { target: { value: '5102' } })
+  fireEvent.change(ambito.getByLabelText('CST / CSOSN'), { target: { value: '102' } })
+  fireEvent.change(ambito.getByLabelText('Origem da mercadoria'), { target: { value: '0' } })
+  fireEvent.change(ambito.getByLabelText('CST de IBS/CBS'), { target: { value: 'D001' } })
+  fireEvent.change(ambito.getByLabelText('cClassTrib'), { target: { value: '123456' } })
+  fireEvent.change(ambito.getByLabelText('Vigência a partir de'), { target: { value: '2026-01-01' } })
+  fireEvent.change(ambito.getByLabelText('Fonte da regra'), { target: { value: 'Matriz fiscal do contador' } })
+}
+
 const preencherCadastroCompleto = () => {
+  fireEvent.change(screen.getByLabelText('Endereço da loja'), { target: { value: 'Rua Teste, 100, Centro, Salvador - BA' } })
+  fireEvent.change(screen.getByLabelText('UF'), { target: { value: 'BA' } })
+  fireEvent.change(screen.getByLabelText('CEP'), { target: { value: '44750000' } })
+  fireEvent.change(screen.getByLabelText('Código IBGE do município'), { target: { value: '2918357' } })
   fireEvent.change(screen.getByLabelText('CNPJ da loja'), { target: { value: '19131243000197' } })
   fireEvent.change(screen.getByLabelText('Inscrição Estadual (IE)'), { target: { value: 'ISENTO' } })
   fireEvent.change(screen.getByLabelText('Inscrição Municipal (IM)'), { target: { value: 'ISENTO' } })
@@ -185,6 +242,9 @@ beforeEach(() => {
   for (const fn of Object.values(h.empresas)) fn.mockReset()
   h.fiscal.salvarConfigFiscal.mockReset()
   h.fiscal.cadastroLoja.mockReset()
+  h.fiscal.listarClassificacoes.mockReset()
+  h.fiscal.criarClassificacao.mockReset()
+  h.fiscal.usosClassificacao.mockReset()
   h.lgpd.exportarDadosEmpresa.mockReset()
   h.vendas.listarCaixas.mockReset()
   h.vendas.salvarCaixa.mockReset()
@@ -203,6 +263,9 @@ beforeEach(() => {
   h.empresas.salvarLoja.mockResolvedValue(undefined)
   h.fiscal.salvarConfigFiscal.mockResolvedValue(undefined)
   h.fiscal.cadastroLoja.mockResolvedValue([cadastroFiscal()])
+  h.fiscal.listarClassificacoes.mockResolvedValue([])
+  h.fiscal.criarClassificacao.mockResolvedValue('class-nova')
+  h.fiscal.usosClassificacao.mockResolvedValue([])
   h.lgpd.exportarDadosEmpresa.mockResolvedValue({ empresa: 'x' })
   h.vendas.listarCaixas.mockResolvedValue([])
   h.vendas.salvarCaixa.mockResolvedValue(undefined)
@@ -345,13 +408,105 @@ describe('EmpresaConfig', () => {
     expect(await screen.findByText('Caixa 01')).toBeTruthy()
     expect(screen.getByText('Caixa 02')).toBeTruthy()
     expect(screen.getByText('Cadastro fiscal da loja')).toBeTruthy()
-    expect(await screen.findByText('Cadastro incompleto (7)')).toBeTruthy()
+    expect(await screen.findByText('Cadastro incompleto (11)')).toBeTruthy()
     expect(screen.getByText('Conferência fiscal')).toBeTruthy()
     expect(screen.getByText(/Hoje:/)).toBeTruthy()
     expect(h.empresas.dadosEmpresa).toHaveBeenCalledWith('e1')
     expect(h.empresas.listarLojas).toHaveBeenCalledWith('e1')
     expect(h.fiscal.cadastroLoja).toHaveBeenCalledWith('e1')
     expect(h.vendas.listarCaixas).toHaveBeenCalledWith('e1')
+  })
+
+  it('classificação fiscal: vazio, validação local com foco, criação ativa e recarga', async () => {
+    h.fiscal.listarClassificacoes.mockResolvedValueOnce([]).mockResolvedValueOnce([classificacao({ codigo: 'FAMILIA-A' })])
+    h.fiscal.criarClassificacao.mockResolvedValue('c-novo')
+    renderEmpresa()
+    expect(await screen.findByText('Nenhuma classificação cadastrada')).toBeTruthy()
+    expect(screen.getByText(/Cadastre com o contador a primeira família de códigos/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Nova classificação' }))
+
+    const modal = screen.getByRole('dialog', { name: 'Nova classificação' })
+    await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)) })
+    const salvar = within(modal).getByRole('button', { name: 'Salvar classificação' }) as HTMLButtonElement
+    expect(salvar.disabled).toBe(true)
+    expect(salvar.getAttribute('title')).toBe('Marque a confirmação do contador para salvar.')
+    expect(salvar.getAttribute('aria-describedby')).toBe('cls-confirmacao-ajuda')
+
+    const escopoModal = within(modal)
+    preencherClassificacao(escopoModal)
+    const campoNcm = escopoModal.getByLabelText('NCM')
+    fireEvent.change(campoNcm, { target: { value: '12345' } })
+    fireEvent.click(within(modal).getByRole('checkbox', { name: /Confirmo que esses códigos/ }))
+    expect(salvar.disabled).toBe(false)
+    fireEvent.click(salvar)
+    expect(await within(modal).findByText('NCM deve ter 8 dígitos.')).toBeTruthy()
+    expect(document.activeElement).toBe(campoNcm)
+    expect(h.fiscal.criarClassificacao).not.toHaveBeenCalled()
+
+    fireEvent.change(campoNcm, { target: { value: '12345678' } })
+    fireEvent.click(salvar)
+    await waitFor(() => expect(h.fiscal.criarClassificacao).toHaveBeenCalledWith(expect.objectContaining({
+      empresa_id: 'e1',
+      codigo: 'FAMILIA-A',
+      crt: 1,
+      regime_ibs_cbs: 'simples_das',
+      ncm: '12345678',
+      cfop: '5102',
+      cst_csosn: '102',
+      origem: 0,
+      cst_ibs_cbs: 'D001',
+      cclass_trib: '123456',
+      vigente_de: '2026-01-01',
+      vigente_ate: null,
+      fonte: 'Matriz fiscal do contador',
+    })))
+    expect(h.toast.sucesso).toHaveBeenCalledWith('Classificação fiscal criada.')
+    expect(await screen.findByText('FAMILIA-A')).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Nova classificação' })).toBeNull()
+  })
+
+  it('classificação fiscal: lista família com usos, histórico somente leitura e nova versão travada', async () => {
+    h.fiscal.listarClassificacoes.mockResolvedValue([
+      classificacao({ id: 'c2', codigo: 'FAM-1', versao: 2, vigente_de: '2026-06-01' }),
+      classificacao({ id: 'c1', codigo: 'FAM-1', versao: 1, vigente_de: '2026-01-01', vigente_ate: '2026-05-31' }),
+      classificacao({ id: 'cp', codigo: 'FAM-2', versao: 1, situacao: 'pendente', ncm: null, cfop: null, cst_csosn: null }),
+    ])
+    h.fiscal.usosClassificacao.mockResolvedValue(['c2'])
+    renderEmpresa()
+    expect(await screen.findByText('FAM-1')).toBeTruthy()
+    expect(screen.getByText(/v2 · desde 01\/06\/2026 · 1 produto\(s\)/)).toBeTruthy()
+    expect(screen.getByText('Ativa')).toBeTruthy()
+    expect(screen.getByTitle('Classificação incompleta criada por teste — não pode ser editada; cadastre a versão completa do contador.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Nova classificação' })).toBeTruthy()
+
+    const linhaFam1 = screen.getByText('FAM-1').closest('li')!
+    fireEvent.click(within(linhaFam1).getByRole('button', { name: 'Histórico' }))
+    const hist = screen.getByRole('dialog', { name: 'Histórico de FAM-1' })
+    expect(within(hist).getByText('Versões nunca são alteradas ou apagadas. Para mudar, registre uma nova versão.')).toBeTruthy()
+    expect(within(hist).getByText('v1')).toBeTruthy()
+    expect(within(hist).getByText('v2')).toBeTruthy()
+    fireEvent.click(within(hist).getByRole('button', { name: 'Nova versão' }))
+    const modal = screen.getByRole('dialog', { name: 'Nova versão de FAM-1' })
+    const codigo = within(modal).getByLabelText('Código da família') as HTMLInputElement
+    expect(codigo.value).toBe('FAM-1')
+    expect(codigo.readOnly).toBe(true)
+    expect(within(modal).getByText('Nova versão da família FAM-1 — será a v3.')).toBeTruthy()
+    expect(within(modal).getByRole('button', { name: 'Salvar nova versão' })).toBeTruthy()
+  })
+
+  it('classificação fiscal: não-dono só consulta, erro de carga permite tentar de novo', async () => {
+    h.ativa.pode = { ...h.ativa.pode, gerenciarEmpresa: false }
+    renderEmpresa()
+    expect(await screen.findByText('Somente o dono cadastra classificações fiscais.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Nova classificação' })).toBeNull()
+
+    cleanup()
+    h.ativa.pode = { ...h.ativa.pode, gerenciarEmpresa: true }
+    h.fiscal.listarClassificacoes.mockRejectedValueOnce(new Error('sem rede')).mockResolvedValueOnce([])
+    renderEmpresa()
+    expect(await screen.findByText('Não foi possível carregar as classificações. Tente novamente.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText('Nenhuma classificação cadastrada')).toBeTruthy()
   })
 
   it('salva dados da empresa e regras de operação', async () => {
@@ -415,6 +570,7 @@ describe('EmpresaConfig', () => {
     expect(within(nova).queryByLabelText('CNPJ da loja')).toBeNull()
     expect(within(nova).queryByLabelText('Inscrição Estadual (IE)')).toBeNull()
     expect(within(nova).queryByLabelText('Endereço')).toBeNull()
+    expect(within(nova).queryByLabelText('UF')).toBeNull()
     fireEvent.change(within(nova).getByLabelText('Nome da loja *'), { target: { value: 'Filial' } })
     fireEvent.click(within(nova).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(h.empresas.salvarLoja).toHaveBeenCalledWith('e1', { nome: 'Filial', ativo: true }, undefined))
@@ -425,13 +581,14 @@ describe('EmpresaConfig', () => {
     const editar = screen.getByRole('dialog', { name: 'Editar loja' })
     expect((within(editar).getByLabelText('Nome da loja *') as HTMLInputElement).value).toBe('Matriz')
     expect(within(editar).queryByLabelText('CNPJ da loja')).toBeNull()
-    expect(within(editar).getByLabelText('Endereço')).toBeTruthy()
+    expect(within(editar).queryByLabelText('Endereço')).toBeNull()
+    expect(within(editar).queryByLabelText('UF')).toBeNull()
     expect(within(editar).getByRole('checkbox', { name: /Loja ativa/ })).toBeTruthy()
-    fireEvent.change(within(editar).getByLabelText('Endereço'), { target: { value: 'Rua 2' } })
     fireEvent.click(within(editar).getByRole('checkbox', { name: /Loja ativa/ }))
     h.empresas.salvarLoja.mockRejectedValueOnce(new Error('Falha loja'))
     fireEvent.click(within(editar).getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText('Falha loja')).toBeTruthy()
+    expect(h.empresas.salvarLoja).toHaveBeenCalledWith('e1', { nome: 'Matriz', ativo: false }, 'l1')
     fireEvent.click(within(editar).getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('heading', { name: 'Editar loja' })).toBeNull()
   })
@@ -497,9 +654,10 @@ describe('EmpresaConfig', () => {
 
   it('mostra pendências da view, valida CNPJ/série localmente e salva o cadastro fiscal', async () => {
     renderEmpresa()
-    expect(await screen.findByText('Cadastro incompleto (7)')).toBeTruthy()
+    expect(await screen.findByText('Cadastro incompleto (11)')).toBeTruthy()
     expect(screen.getByText('Complete o cadastro fiscal.')).toBeTruthy()
     expect(screen.getByText('Informe a inscrição municipal da loja (ou ISENTO).')).toBeTruthy()
+    expect(screen.getByText('Informe o endereço da loja (rua, número, bairro, cidade).')).toBeTruthy()
 
     const campoCnpj = screen.getByLabelText('CNPJ da loja') as HTMLInputElement
     fireEvent.change(campoCnpj, { target: { value: '123' } })
@@ -517,7 +675,16 @@ describe('EmpresaConfig', () => {
     expect(document.activeElement).toBe(campoSérie)
     expect(h.empresas.salvarLoja).not.toHaveBeenCalled()
 
+    fireEvent.change(campoSérie, { target: { value: '5' } })
+    const campoCep = screen.getByLabelText('CEP') as HTMLInputElement
+    fireEvent.change(campoCep, { target: { value: '12345' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar cadastro fiscal' }))
+    expect(await screen.findByText('CEP da loja inválido: informe os 8 dígitos.')).toBeTruthy()
+    expect(document.activeElement).toBe(campoCep)
+    expect(h.empresas.salvarLoja).not.toHaveBeenCalled()
+
     preencherCadastroCompleto()
+    expect((screen.getByLabelText('CEP') as HTMLInputElement).value).toBe('44750-000')
     h.fiscal.cadastroLoja.mockResolvedValue([cadastroCompleto()])
     fireEvent.click(screen.getByRole('button', { name: 'Salvar cadastro fiscal' }))
     await waitFor(() => expect(h.empresas.salvarLoja).toHaveBeenCalledWith('e1', expect.objectContaining({
@@ -531,6 +698,10 @@ describe('EmpresaConfig', () => {
       crt: 1,
       ambiente_fiscal: 'homologacao',
       regime_confirmado_em: expect.any(String),
+      endereco: 'Rua Teste, 100, Centro, Salvador - BA',
+      uf: 'BA',
+      cod_municipio_ibge: '2918357',
+      cep: '44750000',
     }), 'l1'))
     expect(h.toast.sucesso).toHaveBeenCalledWith('Cadastro fiscal salvo.')
     expect(await screen.findByText('Cadastro completo')).toBeTruthy()
@@ -539,7 +710,7 @@ describe('EmpresaConfig', () => {
 
   it('bloqueia produção com pendência na tela e libera quando o formulário fica completo', async () => {
     renderEmpresa()
-    await screen.findByText('Cadastro incompleto (7)')
+    await screen.findByText('Cadastro incompleto (11)')
     fireEvent.change(screen.getByLabelText('Ambiente da nota'), { target: { value: 'producao' } })
     expect(await screen.findByText('A produção fica bloqueada até o cadastro ficar completo.')).toBeTruthy()
     const botao = screen.getByRole('button', { name: 'Salvar cadastro fiscal' }) as HTMLButtonElement
@@ -566,7 +737,7 @@ describe('EmpresaConfig', () => {
     expect(await screen.findByText('Não foi possível carregar o cadastro fiscal. Tente novamente.')).toBeTruthy()
     h.fiscal.cadastroLoja.mockResolvedValue([cadastroFiscal()])
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByText('Cadastro incompleto (7)')).toBeTruthy()
+    expect(await screen.findByText('Cadastro incompleto (11)')).toBeTruthy()
 
     preencherCadastroCompleto()
     h.empresas.salvarLoja.mockRejectedValueOnce(new Error('Ambiente de produção bloqueado: complete o cadastro fiscal da loja.'))
@@ -578,7 +749,7 @@ describe('EmpresaConfig', () => {
   it('não-dono vê os campos desabilitados e a nota de permissão', async () => {
     h.ativa.pode = { ...h.ativa.pode, gerenciarEmpresa: false }
     renderEmpresa()
-    await screen.findByText('Cadastro incompleto (7)')
+    await screen.findByText('Cadastro incompleto (11)')
     expect(screen.getByLabelText('CNPJ da loja').closest('fieldset')?.disabled).toBe(true)
     expect(screen.getByLabelText('Inscrição Municipal (IM)').closest('fieldset')?.disabled).toBe(true)
     expect(screen.getByLabelText('Ambiente da nota').closest('fieldset')?.disabled).toBe(true)

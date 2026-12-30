@@ -187,4 +187,69 @@ describe('fiscal - conferência, decisões e configuração da loja', () => {
       regime_confirmado_em: null,
     })).rejects.toThrow('Falha comum')
   })
+
+  it('lista classificações da empresa ordenadas por código e versão decrescente', async () => {
+    fromHandler = chamada => {
+      chamadas.push(chamada)
+      if (chamada.tabela === 'fiscal_classificacao') return { data: [{ id: 'c1', codigo: 'FAM' }], error: null }
+      return { data: null, error: null }
+    }
+    const lista = await fiscal.listarClassificacoes('e1')
+    expect(lista).toEqual([{ id: 'c1', codigo: 'FAM' }])
+    const consulta = chamadas[0]
+    expect(consulta.tabela).toBe('fiscal_classificacao')
+    expect(consulta.colunas).toContain('codigo')
+    expect(consulta.filtros).toContainEqual({ metodo: 'eq', coluna: 'empresa_id', valor: 'e1' })
+    expect(consulta.ordens).toEqual([
+      { coluna: 'codigo', opcoes: undefined },
+      { coluna: 'versao', opcoes: { ascending: false } },
+    ])
+
+    fromHandler = () => ({ data: null, error: { message: 'Sem conexão' } })
+    await expect(fiscal.listarClassificacoes('e1')).rejects.toThrow('Sem conexão')
+  })
+
+  it('cria classificação completa já ativa, sem versão (gatilho calcula) e traduz erro do banco', async () => {
+    const inserts: unknown[] = []
+    fromHandler = chamada => {
+      chamadas.push(chamada)
+      if (chamada.tipo === 'insert') inserts.push(chamada.valores)
+      return { data: { id: 'c-nova' }, error: null }
+    }
+    await expect(fiscal.criarClassificacao({
+      empresa_id: 'e1',
+      codigo: 'FAM',
+      crt: 1,
+      regime_ibs_cbs: 'simples_das',
+      ncm: '12345678',
+      cfop: '5102',
+      cst_csosn: '102',
+      origem: 0,
+      cst_ibs_cbs: 'D001',
+      cclass_trib: '123456',
+      vigente_de: '2026-01-01',
+      vigente_ate: null,
+      fonte: 'Matriz',
+    })).resolves.toBe('c-nova')
+    expect(inserts[0]).toMatchObject({ empresa_id: 'e1', codigo: 'FAM', situacao: 'ativa', vigente_ate: null })
+    expect(inserts[0]).not.toHaveProperty('versao')
+
+    fromHandler = () => ({ data: null, error: { message: 'A nova versão da classificação fiscal deve ser maior que a última versão (2).' } })
+    await expect(fiscal.criarClassificacao({
+      empresa_id: 'e1', codigo: 'FAM', crt: 1, regime_ibs_cbs: 'simples_das', ncm: '12345678', cfop: '5102',
+      cst_csosn: '102', origem: 0, cst_ibs_cbs: 'D001', cclass_trib: '123456', vigente_de: '2026-01-01', vigente_ate: null, fonte: 'Matriz',
+    })).rejects.toThrow('A nova versão da classificação fiscal deve ser maior que a última versão (2).')
+  })
+
+  it('lista os ids de classificação usados pelos produtos da empresa', async () => {
+    fromHandler = chamada => {
+      chamadas.push(chamada)
+      return { data: [{ classificacao_fiscal_id: 'c1' }, { classificacao_fiscal_id: null }, { classificacao_fiscal_id: 'c2' }], error: null }
+    }
+    await expect(fiscal.usosClassificacao('e1')).resolves.toEqual(['c1', 'c2'])
+    const consulta = chamadas[0]
+    expect(consulta.tabela).toBe('produtos')
+    expect(consulta.filtros).toContainEqual({ metodo: 'eq', coluna: 'empresa_id', valor: 'e1' })
+    expect(consulta.filtros).toContainEqual({ metodo: 'not', coluna: 'classificacao_fiscal_id', valor: 'is' })
+  })
 })

@@ -3,6 +3,10 @@ import { adicionarMembro, entrarComo } from '../apoio/supabase.ts'
 import { expect, semRolagemHorizontal, test, toast } from '../base.ts'
 
 async function preencherCadastroCompleto(page: Page) {
+  await page.getByLabel('Endereço da loja').fill('Rua Teste, 100, Centro, Salvador - BA')
+  await page.getByLabel('UF', { exact: true }).fill('BA')
+  await page.getByLabel('CEP').fill('44750000')
+  await page.getByLabel('Código IBGE do município').fill('2918357')
   await page.getByLabel('CNPJ da loja').fill('19131243000197')
   await page.getByLabel('Inscrição Estadual (IE)').fill('ISENTO')
   await page.getByLabel('Inscrição Municipal (IM)').fill('ISENTO')
@@ -29,18 +33,28 @@ test.describe('Cadastro fiscal da loja', () => {
 
     const secao = page.locator('#cadastro-fiscal')
     await secao.getByLabel('Loja', { exact: true }).selectOption({ label: 'Filial Fiscal' })
-    await expect(secao.getByText('Cadastro incompleto (7)')).toBeVisible()
+    await expect(secao.getByText('Cadastro incompleto (11)')).toBeVisible()
     await expect(secao.getByText('Complete o cadastro fiscal.')).toBeVisible()
-    await expect(secao.getByRole('listitem').filter({ hasText: 'Informe a inscrição municipal da loja (ou ISENTO).' })).toBeVisible()
-    await expect(secao.getByRole('listitem').filter({ hasText: 'Informe o CNPJ da loja.' })).toBeVisible()
+    for (const pendencia of [
+      'Informe o CNPJ da loja.',
+      'Informe a inscrição municipal da loja (ou ISENTO).',
+      'Informe o endereço da loja (rua, número, bairro, cidade).',
+      'Informe a UF da loja.',
+      'Informe o código IBGE do município da loja.',
+      'Informe o CEP da loja.',
+    ]) {
+      await expect(secao.getByRole('listitem').filter({ hasText: pendencia })).toBeVisible()
+    }
     await expect(secao.getByLabel('Inscrição Municipal (IM)')).toHaveValue('')
     await expect(secao.getByLabel('Certificado ou procuração')).toHaveValue('')
+    await expect(secao.getByLabel('Endereço da loja')).toHaveValue('')
+    await expect(secao.getByLabel('CEP')).toHaveValue('')
   })
 
   test('preenche o cadastro fiscal, salva e vira Cadastro completo', async ({ page, supabase }) => {
     await page.goto('/empresa')
     const secao = page.locator('#cadastro-fiscal')
-    await expect(secao.getByText(/Cadastro incompleto \(7\)/)).toBeVisible()
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
     await preencherCadastroCompleto(page)
     await secao.getByRole('button', { name: 'Salvar cadastro fiscal' }).click()
     await expect(toast(page, 'Cadastro fiscal salvo.')).toBeVisible()
@@ -63,6 +77,10 @@ test.describe('Cadastro fiscal da loja', () => {
       regime_ibs_cbs: 'simples_das',
       crt: 1,
       ambiente_fiscal: 'homologacao',
+      endereco: 'Rua Teste, 100, Centro, Salvador - BA',
+      uf: 'BA',
+      cod_municipio_ibge: '2918357',
+      cep: '44750000',
     })
     expect(typeof patches.at(-1)!.regime_confirmado_em).toBe('string')
 
@@ -71,12 +89,28 @@ test.describe('Cadastro fiscal da loja', () => {
     await expect(secao.getByLabel('CNPJ da loja')).toHaveValue('19.131.243/0001-97')
     await expect(secao.getByLabel('Série fiscal')).toHaveValue('1')
     await expect(secao.getByLabel('Regime de IBS/CBS')).toHaveValue('simples_das')
+    await expect(secao.getByLabel('Endereço da loja')).toHaveValue('Rua Teste, 100, Centro, Salvador - BA')
+    await expect(secao.getByLabel('UF', { exact: true })).toHaveValue('BA')
+    await expect(secao.getByLabel('CEP')).toHaveValue('44750-000')
+    await expect(secao.getByLabel('Código IBGE do município')).toHaveValue('2918357')
+  })
+
+  test('CEP inválido: erro local, foco no campo e nenhuma chamada ao banco', async ({ page, supabase }) => {
+    await page.goto('/empresa')
+    const secao = page.locator('#cadastro-fiscal')
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
+    const campo = secao.getByLabel('CEP')
+    await campo.fill('12345')
+    await secao.getByRole('button', { name: 'Salvar cadastro fiscal' }).click()
+    await expect(secao.getByText('CEP da loja inválido: informe os 8 dígitos.')).toBeVisible()
+    await expect(campo).toBeFocused()
+    expect(supabase.chamadas('PATCH', '/rest/v1/lojas')).toHaveLength(0)
   })
 
   test('CNPJ inválido: erro local, foco no campo e nenhuma chamada ao banco', async ({ page, supabase }) => {
     await page.goto('/empresa')
     const secao = page.locator('#cadastro-fiscal')
-    await expect(secao.getByText(/Cadastro incompleto \(7\)/)).toBeVisible()
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
     const campo = secao.getByLabel('CNPJ da loja')
     await campo.fill('123')
     await secao.getByRole('button', { name: 'Salvar cadastro fiscal' }).click()
@@ -88,7 +122,7 @@ test.describe('Cadastro fiscal da loja', () => {
   test('produção fica bloqueada com pendência e libera quando o cadastro fica completo', async ({ page }) => {
     await page.goto('/empresa')
     const secao = page.locator('#cadastro-fiscal')
-    await expect(secao.getByText(/Cadastro incompleto \(7\)/)).toBeVisible()
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
     await secao.getByLabel('Ambiente da nota').selectOption('producao')
     await expect(secao.getByText('A produção fica bloqueada até o cadastro ficar completo.')).toBeVisible()
     const botao = secao.getByRole('button', { name: 'Salvar cadastro fiscal' })
@@ -111,7 +145,7 @@ test.describe('Cadastro fiscal da loja', () => {
     await entrarComo(page, servidor, caixa.usuarioId)
     await page.goto('/empresa')
     const secao = page.locator('#cadastro-fiscal')
-    await expect(secao.getByText(/Cadastro incompleto \(7\)/)).toBeVisible()
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
     await expect(secao.getByLabel('Inscrição Municipal (IM)')).toBeDisabled()
     await expect(secao.getByLabel('CNPJ da loja')).toBeDisabled()
     await expect(secao.getByText('Somente o dono preenche o cadastro fiscal da loja.')).toBeVisible()
@@ -122,7 +156,7 @@ test.describe('Cadastro fiscal da loja', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/empresa')
     const secao = page.locator('#cadastro-fiscal')
-    await expect(secao.getByText(/Cadastro incompleto \(7\)/)).toBeVisible()
+    await expect(secao.getByText(/Cadastro incompleto \(11\)/)).toBeVisible()
     await semRolagemHorizontal(page)
     await preencherCadastroCompleto(page)
     const botao = secao.getByRole('button', { name: 'Salvar cadastro fiscal' })

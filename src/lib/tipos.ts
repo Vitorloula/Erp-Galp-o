@@ -54,6 +54,8 @@ export interface Loja {
   endereco: string | null
   cod_municipio_ibge: string | null
   uf: string | null
+  /** CEP da loja (8 dígitos, sem máscara) — T-064. Vazio = pendência. */
+  cep?: string | null
   ativo: boolean
   /** Regime tributário do CNPJ (1 Simples, 2 Simples c/ sublimite, 3 Normal, 4 MEI). */
   crt?: 1 | 2 | 3 | 4 | null
@@ -82,9 +84,34 @@ export interface CadastroFiscalLoja {
   certificado_ou_procuracao: 'certificado_a1' | 'procuracao_rfb' | null
   crt: 1 | 2 | 3 | 4 | null
   regime_ibs_cbs: 'simples_das' | 'regular_opcao' | 'regime_normal' | null
+  endereco: string | null
+  uf: string | null
+  cod_municipio_ibge: string | null
+  cep: string | null
   pendencias: string[]
   obrigacoes_ativas: boolean
   situacao: 'pendente' | 'completo'
+}
+
+/** Linha de public.fiscal_classificacao (tabela versionada e imutável — T-066). */
+export interface FiscalClassificacao {
+  id: string
+  empresa_id: string
+  codigo: string
+  versao: number
+  situacao: 'pendente' | 'ativa'
+  crt: 1 | 2 | 3 | 4 | null
+  regime_ibs_cbs: 'simples_das' | 'regular_opcao' | 'regime_normal' | null
+  ncm: string | null
+  cfop: string | null
+  cst_csosn: string | null
+  origem: number | null
+  cst_ibs_cbs: string | null
+  cclass_trib: string | null
+  vigente_de: string | null
+  vigente_ate: string | null
+  fonte: string | null
+  criado_em: string
 }
 
 export interface ConfigEmpresa {

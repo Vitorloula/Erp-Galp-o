@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Divergencia } from '../lib/dados/vendas'
+import { Ajuda } from './Ajuda'
 import { BoasVindas } from './BoasVindas'
 import { Divergencias } from './Divergencias'
 import { Login, NovaSenha } from './Login'
@@ -28,8 +29,10 @@ const h = vi.hoisted(() => ({
   empresas: { criarEmpresa: vi.fn(), criarEmpresaExemplo: vi.fn(), tokenDoConvite: vi.fn() },
   vendas: { listarDivergencias: vi.fn(), resolverDivergencia: vi.fn() },
   convite: { guardado: null as string | null, info: null as null | { empresa: string; papel: string; situacao: string }, guardar: vi.fn() },
+  suporte: { whatsapp: '', email: '' },
 }))
 
+vi.mock('../lib/contato', () => ({ SUPORTE: h.suporte }))
 vi.mock('../contexto/Auth', () => ({ useAuth: () => h.auth }))
 vi.mock('../contexto/Empresa', () => ({ useAtiva: () => h.ativa, useEmpresa: () => h.ativa }))
 vi.mock('../contexto/Dados', () => ({ useDados: () => h.dados }))
@@ -98,6 +101,8 @@ beforeEach(() => {
   h.convite.guardado = null
   h.convite.info = null
   h.convite.guardar.mockReset()
+  h.suporte.whatsapp = ''
+  h.suporte.email = ''
 })
 
 describe('Login', () => {
@@ -254,8 +259,40 @@ describe('BoasVindas', () => {
 
   it('sai na tela inicial', () => {
     renderComRota(<BoasVindas />)
+    const ajuda = screen.getByRole('link', { name: 'Precisa de ajuda? Ver a central de ajuda' })
+    expect(ajuda.getAttribute('href')).toBe('/ajuda.html')
+    expect(ajuda.getAttribute('target')).toBe('_blank')
     fireEvent.click(screen.getByRole('button', { name: /Sair/ }))
     expect(h.auth.sair).toHaveBeenCalled()
+  })
+})
+
+describe('Ajuda/SAC', () => {
+  it('mostra as 7 perguntas em details, o aviso de suporte pendente e nenhum link inventado', () => {
+    renderComRota(<Ajuda />, '/ajuda')
+    expect(screen.getByRole('heading', { name: 'Ajuda' })).toBeTruthy()
+    expect(document.querySelectorAll('details')).toHaveLength(7)
+    expect(document.querySelectorAll('summary')).toHaveLength(7)
+    expect(screen.getByText('Problemas comuns')).toBeTruthy()
+    expect(screen.getByText('Aparelhos mostrando coisas diferentes (sincronização)')).toBeTruthy()
+    expect(screen.getByText('O contato do suporte do piloto ainda não foi cadastrado pelo dono. Enquanto isso, use o canal de suporte descrito na Política de Privacidade.')).toBeTruthy()
+    expect(document.querySelectorAll('a[href*="wa.me"], a[href^="mailto:"]')).toHaveLength(0)
+    const linkPublico = screen.getByRole('link', { name: 'Central de ajuda (para mandar para a equipe)' })
+    expect(linkPublico.getAttribute('href')).toBe('/ajuda.html')
+  })
+
+  it('com os dados de contato preenchidos mostra WhatsApp e e-mail com os valores visíveis', () => {
+    h.suporte.whatsapp = '(71) 99999-9999'
+    h.suporte.email = 'suporte@exemplo.test'
+    renderComRota(<Ajuda />, '/ajuda')
+    const zap = screen.getByRole('link', { name: /Falar no WhatsApp/ })
+    expect(zap.getAttribute('href')).toBe('https://wa.me/71999999999?text=Preciso%20de%20ajuda%20com%20o%20ERP%20Galp%C3%A3o')
+    expect(zap.getAttribute('target')).toBe('_blank')
+    expect(zap.textContent).toContain('(71) 99999-9999')
+    const email = screen.getByRole('link', { name: /Enviar e-mail/ })
+    expect(email.getAttribute('href')).toBe('mailto:suporte@exemplo.test')
+    expect(email.textContent).toContain('suporte@exemplo.test')
+    expect(screen.queryByText(/ainda não foi cadastrado pelo dono/)).toBeNull()
   })
 })
 
@@ -267,9 +304,12 @@ describe('Mais', () => {
     expect(screen.getByText('Ana Vitor')).toBeTruthy()
     expect(screen.getByText(/Dono em Empresa · ana@teste/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Abrir o caixa \(PDV\)/ })).toBeTruthy()
-    for (const titulo of ['Vendas', 'Serviços', 'Divergências', 'Produtos', 'Relatórios', 'Inventário', 'Equipe', 'Empresa']) {
+    for (const titulo of ['Vendas', 'Serviços', 'Divergências', 'Produtos', 'Relatórios', 'Inventário', 'Equipe', 'Ajuda', 'Empresa']) {
       expect(screen.getAllByText(titulo).length).toBeGreaterThan(0)
     }
+    const ajuda = screen.getByRole('link', { name: /^Ajuda/ })
+    expect(ajuda.getAttribute('href')).toBe('/ajuda')
+    expect(ajuda.textContent).toContain('Problemas comuns resolvidos passo a passo e contato do suporte')
   })
 
   it('troca o tema em Aparência, aplica na hora e guarda a preferência', () => {

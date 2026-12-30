@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <title>Central de Ajuda — ERP Galpão</title>
+  <style>
+    :root { color-scheme: light; --verde:#047857; --texto:#0f172a; --suave:#475569; --linha:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:#f8fafc; color:var(--texto); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:820px; margin:0 auto; padding:40px 20px 64px; }
+    header { margin-bottom:28px; }
+    h1 { font-size:1.8rem; line-height:1.2; margin:0 0 8px; }
+    h2 { font-size:1.15rem; margin:22px 0 8px; }
+    p, li { color:var(--suave); }
+    ol { padding-left:22px; }
+    a { color:var(--verde); }
+    .voltar { display:inline-block; margin-bottom:20px; font-weight:600; text-decoration:none; }
+    .caixa { background:#fff; border:1px solid var(--linha); border-radius:16px; padding:24px; box-shadow:0 8px 30px rgb(15 23 42 / .05); }
+    .aviso { background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:12px 14px; color:#065f46; }
+    details { border-top:1px solid var(--linha); padding:10px 0; }
+    details:first-of-type { border-top:0; }
+    summary { cursor:pointer; min-height:44px; display:flex; align-items:center; }
+    summary h2 { margin:0; }
+    footer { margin-top:32px; font-size:.85rem; color:#64748b; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="voltar" href="/">← Voltar ao sistema</a>
+  <div class="caixa">
+    <header>
+      <h1>Central de Ajuda</h1>
+      <p>Atualizada em 30/12/2026.</p>
+      <p>O que fazer quando algo trava no caixa, no estoque ou na nota. Se não resolver aqui, fale com o suporte.</p>
+    </header>
+
+    <details>
+      <summary><h2>Aparelhos mostrando coisas diferentes (sincronização)</h2></summary>
+      <ol>
+        <li>Confirme que os dois estão na <strong>mesma empresa e loja</strong> (troca no topo/menu).</li>
+        <li>Puxe a tela para atualizar ou recarregue a página.</li>
+        <li>Confira a internet nos dois aparelhos. Venda feita sem internet no caixa entra na fila e <strong>sobe sozinha</strong> quando a conexão volta.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>Uma venda ou nota ficou pendente com erro na fila</h2></summary>
+      <ol>
+        <li>Abra <strong>Conferência fiscal</strong> (ou a fila de NFC-e) e <strong>leia o motivo</strong> escrito na linha.</li>
+        <li>Falta dado do produto/loja → corrija no cadastro (na tela Produtos ou em Empresa → Cadastro fiscal da loja do sistema).</li>
+        <li>Use <strong>Reemitir</strong> quando o botão existir.</li>
+        <li>Continuando, chame o suporte abaixo — <strong>nenhuma venda se perde</strong>.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>Como cadastrar todos os produtos de uma vez (importação)</h2></summary>
+      <ol>
+        <li>Em <strong>Produtos → Importar</strong> do sistema, baixe o modelo.</li>
+        <li>Preencha nome, unidade e preço (as colunas aceitas estão na ajuda da própria tela).</li>
+        <li>Corrija as linhas que aparecerem com erro — o restante entra normalmente.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>Convidar a equipe e definir o que cada um pode fazer</h2></summary>
+      <ol>
+        <li>Em <strong>Equipe → Convidar pessoa</strong> do sistema.</li>
+        <li>Escolha o papel (caixa, gerente…) e gere o <strong>link do convite</strong> (dá para mandar direto pelo WhatsApp).</li>
+        <li>Quem abrir o link entra na empresa. Só o dono gerencia papéis.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>Controlar lote e validade</h2></summary>
+      <ol>
+        <li>Marque <strong>Controlar lote e validade</strong> no cadastro do produto.</li>
+        <li>Registre a entrada com número de lote e validade em <strong>Movimentar → Entrada</strong> do sistema.</li>
+        <li>A baixa segue o lote que vence primeiro; os alertas aparecem no painel e em <strong>Repor</strong>.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>A internet caiu no caixa</h2></summary>
+      <ol>
+        <li>O PDV <strong>continua vendendo sem internet</strong>.</li>
+        <li>As vendas ficam marcadas e sincronizam sozinhas quando a conexão voltar.</li>
+        <li>Confira em <strong>Divergências</strong> o que precisa de sua atenção antes do fechamento.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary><h2>Backup dos dados e restauração</h2></summary>
+      <ol>
+        <li>Cópia dos dados: <strong>Empresa → Baixar dados (JSON)</strong> do sistema (inclui catálogo, estoque e vendas).</li>
+        <li>Guarde o arquivo com cuidado — ele tem dados pessoais (LGPD).</li>
+        <li>A restauração completa é feita pelo fornecedor do sistema (procedimento do piloto) — chame o suporte.</li>
+      </ol>
+    </details>
+
+    <h2>Falar com o suporte</h2>
+    <!-- DONO: substituir placeholders antes de publicar -->
+    <p class="aviso">O contato do suporte do piloto ainda não foi cadastrado pelo dono. Enquanto isso, use o canal de suporte descrito na <a href="privacidade.html">Política de Privacidade</a>.</p>
+  </div>
+  <footer>ERP Galpão · Central de Ajuda do piloto · <a href="privacidade.html">Política de Privacidade</a> · <a href="termos.html">Termos de Uso</a></footer>
+</main>
+</body>
+</html>

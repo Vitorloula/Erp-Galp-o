@@ -140,7 +140,10 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
         <p className="text-sm text-texto-2">Para começar, cadastre sua empresa ou entre na equipe de alguém pelo convite.</p>
       </div>
       {conteudo}
-      <button className="btn btn-fantasma mt-4 w-full" onClick={sair}>
+      <a className="btn btn-fantasma mt-4 w-full" href="/ajuda.html" target="_blank" rel="noreferrer">
+        Precisa de ajuda? Ver a central de ajuda
+      </a>
+      <button className="btn btn-fantasma mt-2 w-full" onClick={sair}>
         <LogOut className="size-4.5" /> Sair
       </button>
     </TelaCheia>

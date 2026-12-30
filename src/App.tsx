@@ -18,6 +18,7 @@ const AdminEmpresa = lazy(() => import('./pages/admin/AdminEmpresa').then(m => (
 const AdminObservabilidade = lazy(() => import('./pages/admin/AdminObservabilidade').then(m => ({ default: m.AdminObservabilidade })))
 const AdminIncidentes = lazy(() => import('./pages/admin/AdminIncidentes').then(m => ({ default: m.AdminIncidentes })))
 const AdminAuditoria = lazy(() => import('./pages/admin/AdminAuditoria').then(m => ({ default: m.AdminAuditoria })))
+import { Ajuda } from './pages/Ajuda'
 import { EmpresaConfig } from './pages/EmpresaConfig'
 import { Divergencias } from './pages/Divergencias'
 import { Equipe } from './pages/Equipe'
@@ -82,6 +83,7 @@ function Retaguarda({ chave }: { chave: string }) {
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/inventario" element={<Inventario />} />
           <Route path="/mais" element={<Mais />} />
+          <Route path="/ajuda" element={<Ajuda />} />
           <Route path="/equipe" element={<Equipe />} />
           <Route path="/empresa" element={<EmpresaConfig />} />
           <Route path="/empresas/nova" element={<BoasVindas dentroDoSistema />} />

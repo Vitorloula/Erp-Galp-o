@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hojeISO, somarDias } from '../lib/formato'
-import type { Lote, Movimentacao, Produto } from '../lib/tipos'
+import type { FiscalClassificacao, Lote, Movimentacao, Produto } from '../lib/tipos'
 import { CorrecaoModal } from './CorrecaoModal'
 import { ImportarCatalogo } from './ImportarCatalogo'
 import { ProdutoForm } from './ProdutoForm'
@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
     importarCatalogo: vi.fn(),
   },
   movimentos: { listarMovimentacoes: vi.fn(), registrarCorrecao: vi.fn() },
+  fiscal: { listarClassificacoes: vi.fn() },
   importacao: { lerArquivo: vi.fn(), mapearLinhas: vi.fn() },
   baixarArquivo: vi.fn(),
   leitor: null as null | { aberto: boolean; aoFechar: () => void; aoLer: (lido: { codigo: string; gs1: boolean }) => void },
@@ -45,7 +46,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../contexto/Dados', () => ({ useDados: () => h.dados }))
 vi.mock('../contexto/Empresa', () => ({ useAtiva: () => h.ativa, useEmpresa: () => h.ativa }))
 vi.mock('./Toast', () => ({ useToast: () => h.toast }))
-vi.mock('../lib/dados', () => ({ catalogo: h.catalogo, movimentos: h.movimentos }))
+vi.mock('../lib/dados', () => ({ catalogo: h.catalogo, movimentos: h.movimentos, fiscal: h.fiscal }))
 vi.mock('../lib/relatorio', () => ({ baixarArquivo: h.baixarArquivo }))
 vi.mock('../lib/importacao', () => ({
   COLUNAS_MODELO: ['nome', 'unidade', 'preco_venda'],
@@ -135,6 +136,8 @@ beforeEach(() => {
   h.catalogo.importarCatalogo.mockReset()
   h.movimentos.listarMovimentacoes.mockReset()
   h.movimentos.registrarCorrecao.mockReset()
+  h.fiscal.listarClassificacoes.mockReset()
+  h.fiscal.listarClassificacoes.mockResolvedValue([])
   h.importacao.lerArquivo.mockReset()
   h.importacao.mapearLinhas.mockReset()
   h.baixarArquivo.mockReset()
@@ -390,6 +393,76 @@ describe('ProdutoForm', () => {
     await waitFor(() => expect(aoSalvar).toHaveBeenCalled())
     expect(h.toast.sucesso).toHaveBeenCalledWith('Produto cadastrado.')
     expect(aoSalvar.mock.calls[0][0]).toMatchObject({ id: 'p4', nome: 'Cabo', unidade: 'un' })
+  })
+
+  it('etapa Fiscal lista classificações usáveis hoje, copia códigos e envia classificacao_fiscal_id', async () => {
+    const classificacao = (extra: Partial<FiscalClassificacao> = {}): FiscalClassificacao => ({
+      id: 'cls-1',
+      empresa_id: 'e1',
+      codigo: 'FAM-1',
+      versao: 1,
+      situacao: 'ativa',
+      crt: 1,
+      regime_ibs_cbs: 'simples_das',
+      ncm: '12345678',
+      cfop: '5102',
+      cst_csosn: '102',
+      origem: 0,
+      cst_ibs_cbs: 'D001',
+      cclass_trib: '123456',
+      vigente_de: '2026-01-01',
+      vigente_ate: null,
+      fonte: 'DADO-CONTADOR-FONTE',
+      criado_em: '2026-01-01T10:00:00',
+      ...extra,
+    })
+    h.fiscal.listarClassificacoes.mockResolvedValue([
+      classificacao(),
+      classificacao({ id: 'cls-vencida', codigo: 'FAM-VENCIDA', vigente_ate: '2020-01-01' }),
+      classificacao({ id: 'cls-pendente', codigo: 'FAM-PENDENTE', situacao: 'pendente' }),
+      classificacao({ id: 'cls-futura', codigo: 'FAM-FUTURA', vigente_de: '2999-01-01' }),
+      classificacao({ id: 'cls-v2', codigo: 'FAM-1', versao: 2, vigente_de: '2026-06-01', ncm: '87654321' }),
+    ])
+    h.catalogo.salvarProduto.mockResolvedValue('p6')
+    h.dados.recarregar.mockResolvedValue([])
+    render(<ProdutoForm aberto aoFechar={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Nome do produto *'), { target: { value: 'Produto Classificado' } })
+    continuar()
+    continuar()
+    continuar()
+    const select = screen.getByLabelText('Classificação fiscal (IBS/CBS)') as HTMLSelectElement
+    await waitFor(() => expect(Array.from(select.options).map(o => o.text)).toEqual([
+      'Nenhuma (IBS/CBS fica pendente)',
+      'NCM 87654321 · v2 · desde 01/06/2026',
+    ]))
+    expect(screen.queryByText(/FAM-PENDENTE/)).toBeNull()
+    fireEvent.change(select, { target: { value: 'cls-v2' } })
+    expect(screen.getByText('NCM 87654321')).toBeTruthy()
+    expect(screen.getByText('CFOP 5102')).toBeTruthy()
+    expect(screen.getByText('CSOSN 102')).toBeTruthy()
+    expect(screen.getByText('CST IBS-CBS D001')).toBeTruthy()
+    expect(screen.getByText('cClassTrib 123456')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar códigos para o produto' }))
+    expect((screen.getByLabelText('NCM') as HTMLInputElement).value).toBe('87654321')
+    expect((screen.getByLabelText('CFOP') as HTMLInputElement).value).toBe('5102')
+    expect((screen.getByLabelText('CST / CSOSN') as HTMLInputElement).value).toBe('102')
+    expect((screen.getByLabelText('Origem') as HTMLSelectElement).value).toBe('0')
+    salvar()
+    await waitFor(() => expect(h.catalogo.salvarProduto).toHaveBeenCalled())
+    expect(h.catalogo.salvarProduto.mock.calls[0][1]).toMatchObject({
+      ncm: '87654321', cfop: '5102', cst_csosn: '102', origem: 0, classificacao_fiscal_id: 'cls-v2',
+    })
+    expect(screen.getByText(/Vincule a classificação do contador para ligar o IBS\/CBS\./)).toBeTruthy()
+  })
+
+  it('etapa Fiscal sem classificações usáveis mostra a orientação e o link conforme o papel', async () => {
+    render(<ProdutoForm aberto aoFechar={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Nome do produto *'), { target: { value: 'Sem Classificação' } })
+    continuar()
+    continuar()
+    continuar()
+    expect(await screen.findByText('Nenhuma classificação completa ainda. Peça ao dono para cadastrar em Empresa → Classificação fiscal.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Abrir Empresa → Classificação fiscal' }).getAttribute('href')).toBe('/empresa#classificacoes')
   })
 
   it('etapa Fiscal é opcional, aceita os campos fiscais e persiste o que foi digitado', async () => {

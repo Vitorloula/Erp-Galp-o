@@ -1,15 +1,16 @@
 import { Plus, ScanBarcode, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDados } from '../contexto/Dados'
 import { useAtiva } from '../contexto/Empresa'
-import { catalogo } from '../lib/dados'
+import { catalogo, fiscal } from '../lib/dados'
 import { FISCAL_ATIVO } from '../lib/recursos'
-import { UNIDADES, canonizarCodigo, exibirCodigo, lerNumero } from '../lib/formato'
-import type { CodigoProduto, Produto, ProdutoDados } from '../lib/tipos'
+import { UNIDADES, canonizarCodigo, exibirCodigo, formatarData, hojeISO, lerNumero } from '../lib/formato'
+import { classificacaoResumo, versaoCorrente } from '../lib/fiscal-classificacao'
+import type { CodigoProduto, FiscalClassificacao, Produto, ProdutoDados } from '../lib/tipos'
 import { NavegacaoEtapas, Passos } from './Etapas'
 import { LeitorCodigo } from './LeitorCodigo'
 import { useToast } from './Toast'
-import { Aviso, Modal } from './ui'
+import { Aviso, Modal, Nota } from './ui'
 
 interface Props {
   aberto: boolean
@@ -47,7 +48,7 @@ const PRIMEIRO_CAMPO: Record<EtapaProduto, string> = {
   dados: 'p-nome',
   precos: 'p-preco',
   estoque: 'p-minimo',
-  fiscal: 'p-ncm',
+  fiscal: 'p-classificacao',
 }
 
 function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
@@ -92,8 +93,32 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
   const [erro, setErro] = useState('')
   const [lendo, setLendo] = useState(false)
   const [etapa, setEtapa] = useState<EtapaProduto>('dados')
+  const [classificacoes, setClassificacoes] = useState<FiscalClassificacao[]>([])
+
+  useEffect(() => {
+    let ativo = true
+    fiscal
+      .listarClassificacoes(empresa.empresa_id)
+      .then(lista => { if (ativo) setClassificacoes(lista) })
+      .catch(() => { if (ativo) setClassificacoes([]) })
+    return () => { ativo = false }
+  }, [empresa.empresa_id])
+
+  const classificacoesUsaveis = versaoCorrente(classificacoes, hojeISO())
+  const classificacaoSelecionada = classificacoesUsaveis.find(c => c.id === dados.classificacao_fiscal_id) ?? null
 
   const muda = <K extends keyof ProdutoDados>(campo: K, valor: ProdutoDados[K]) => setDados(d => ({ ...d, [campo]: valor }))
+
+  function copiarCodigosClassificacao() {
+    if (!classificacaoSelecionada) return
+    setDados(d => ({
+      ...d,
+      ncm: classificacaoSelecionada.ncm ?? null,
+      cfop: classificacaoSelecionada.cfop ?? null,
+      cst_csosn: classificacaoSelecionada.cst_csosn ?? null,
+      origem: classificacaoSelecionada.origem ?? null,
+    }))
+  }
 
   function irPara(destino: EtapaProduto) {
     setEtapa(destino)
@@ -456,6 +481,48 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
         {FISCAL_ATIVO && etapa === 'fiscal' && (
           <div className="space-y-3 rounded-xl border border-borda p-3">
             <p className="text-sm font-semibold text-tinta">Fiscal (NFC-e) — opcional</p>
+            <div>
+              <label className="rotulo" htmlFor="p-classificacao">Classificação fiscal (IBS/CBS)</label>
+              <select
+                id="p-classificacao"
+                className="campo"
+                value={classificacaoSelecionada?.id ?? ''}
+                onChange={e => muda('classificacao_fiscal_id', e.target.value || null)}
+              >
+                <option value="">Nenhuma (IBS/CBS fica pendente)</option>
+                {classificacoesUsaveis.map(c => (
+                  <option key={c.id} value={c.id}>
+                    NCM {c.ncm} · v{c.versao} · desde {formatarData(c.vigente_de)}
+                  </option>
+                ))}
+              </select>
+              {classificacoesUsaveis.length === 0 && (
+                <div className="mt-1.5 space-y-1">
+                  <Nota>Nenhuma classificação completa ainda. Peça ao dono para cadastrar em Empresa → Classificação fiscal.</Nota>
+                  {(empresa.papel === 'dono' || empresa.papel === 'gerente') && (
+                    <a className="text-sm font-medium text-marca-escura hover:underline" href="/empresa#classificacoes">
+                      Abrir Empresa → Classificação fiscal
+                    </a>
+                  )}
+                </div>
+              )}
+              {classificacaoSelecionada && (
+                <div aria-live="polite" className="mt-2 space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    {classificacaoResumo(classificacaoSelecionada).map(c => (
+                      <span key={c.rotulo} className="chip chip-inativo text-xs">{c.rotulo} {c.valor}</span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-fantasma text-sm text-marca-escura"
+                    onClick={copiarCodigosClassificacao}
+                  >
+                    Copiar códigos para o produto
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="rotulo" htmlFor="p-ncm">NCM</label>
@@ -487,7 +554,7 @@ function Formulario({ aoFechar, produto, codigoInicial, aoSalvar }: Props) {
               </div>
             </div>
             <p className="text-xs text-texto-2">
-              IBS/CBS não são digitados como número livre: vêm da classificação fiscal versionada aprovada pelo contador/matriz (NCM, CFOP, CST/CSOSN, CST IBS/CBS e cClassTrib). Sem classificação válida, o fiscal segue pendente e não bloqueia a conclusão do cadastro.
+              IBS/CBS não são digitados como número livre: vêm da classificação fiscal versionada aprovada pelo contador/matriz (NCM, CFOP, CST/CSOSN, CST IBS/CBS e cClassTrib). Sem classificação válida, o fiscal segue pendente e não bloqueia a conclusão do cadastro. Vincule a classificação do contador para ligar o IBS/CBS.
             </p>
           </div>
         )}

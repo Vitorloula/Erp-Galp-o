@@ -1,7 +1,7 @@
-import { Building2, CircleCheck, CreditCard, Download, Monitor, OctagonAlert, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
+import { Building2, CircleCheck, CreditCard, Download, FileStack, Monitor, OctagonAlert, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '../components/Toast'
-import { Aviso, Cabecalho, Carregando, Modal, Nota, Segmentado, cx } from '../components/ui'
+import { Aviso, Cabecalho, Carregando, Modal, Nota, Segmentado, Vazio, cx } from '../components/ui'
 import { useAtiva } from '../contexto/Empresa'
 import { empresas, fiscal, lgpd, vendas as dadosVendas } from '../lib/dados'
 import type { AmbienteFiscal, PoliticaEmissao } from '../lib/dados/fiscal'
@@ -12,15 +12,26 @@ import {
   OPCOES_CERTIFICADO,
   OPCOES_REGIME_IBS_CBS,
   errosCadastroLocal,
+  formatarCep,
   formatarCnpj,
+  ufValida,
   type CertificadoOuProcuracao,
   type RegimeIbsCbs,
 } from '../lib/fiscal-cadastro'
-import { formatarData } from '../lib/formato'
+import {
+  CAMPOS_CLASSIFICACAO,
+  OPCOES_ORIGEM_CLASSIFICACAO,
+  classificacaoResumo,
+  errosClassificacaoLocal,
+  type CampoClassificacao,
+  type ErrosClassificacaoLocal,
+  type FormularioClassificacao,
+} from '../lib/fiscal-classificacao'
+import { formatarData, hojeISO } from '../lib/formato'
 import { NOME_PAPEL } from '../lib/permissoes'
 import { FISCAL_ATIVO } from '../lib/recursos'
 import { baixarArquivo } from '../lib/relatorio'
-import type { CadastroFiscalLoja, ConfigEmpresa, DadosEmpresa, Loja, Vinculo } from '../lib/tipos'
+import type { CadastroFiscalLoja, ConfigEmpresa, DadosEmpresa, FiscalClassificacao, Loja, Vinculo } from '../lib/tipos'
 import { SEGMENTOS } from './BoasVindas'
 
 const ESTADO: Record<Vinculo['estado'], { texto: string; classe: string }> = {
@@ -358,6 +369,8 @@ export function EmpresaConfig() {
             }}
           />
 
+          <ClassificacaoFiscal empresaId={empresa.empresa_id} />
+
           {FISCAL_ATIVO && (
             <FiscalLoja
               lojas={todasLojas}
@@ -598,16 +611,12 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
   const { empresa } = useAtiva()
   const toast = useToast()
   const [nome, setNome] = useState('')
-  const [endereco, setEndereco] = useState('')
-  const [uf, setUf] = useState('')
   const [ativo, setAtivo] = useState(true)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
     setNome(loja?.nome ?? '')
-    setEndereco(loja?.endereco ?? '')
-    setUf(loja?.uf ?? '')
     setAtivo(loja?.ativo ?? true)
     setErro('')
   }, [loja])
@@ -617,11 +626,9 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
     setErro('')
     setSalvando(true)
     try {
-      // CNPJ/IE e demais dados fiscais moram no "Cadastro fiscal da loja";
-      // aqui fica só a identificação da loja (loja nova nasce com nome+ativo).
-      const dados = loja?.id
-        ? { nome, endereco, uf, ativo }
-        : { nome, ativo: true }
+      // CNPJ/IE, endereço/UF e demais dados fiscais moram no "Cadastro fiscal
+      // da loja"; aqui fica só a identificação da loja (loja nova nasce com nome+ativo).
+      const dados = loja?.id ? { nome, ativo } : { nome, ativo: true }
       await empresas.salvarLoja(empresa.empresa_id, dados, loja?.id)
       await aoSalvar()
       toast.sucesso(loja?.id ? 'Loja atualizada.' : `Loja ${nome.trim()} criada.`)
@@ -652,22 +659,10 @@ function EditarLoja({ loja, aoFechar, aoSalvar }: { loja: Partial<Loja> | null; 
           <input id="loja-nome" className="campo" value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex.: Filial Centro" autoFocus />
         </div>
         {loja?.id && (
-          <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_5.5rem]">
-              <div>
-                <label className="rotulo" htmlFor="loja-endereco">Endereço</label>
-                <input id="loja-endereco" className="campo" value={endereco} onChange={e => setEndereco(e.target.value)} placeholder="Rua, número, bairro, cidade" />
-              </div>
-              <div>
-                <label className="rotulo" htmlFor="loja-uf">UF</label>
-                <input id="loja-uf" className="campo uppercase" maxLength={2} value={uf} onChange={e => setUf(e.target.value)} placeholder="SP" />
-              </div>
-            </div>
-            <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
-              <input type="checkbox" className="size-4.5 accent-ponto" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
-              Loja ativa (desmarque para esconder sem apagar o histórico)
-            </label>
-          </>
+          <label className="flex items-center gap-2.5 text-sm font-medium text-texto">
+            <input type="checkbox" className="size-4.5 accent-ponto" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
+            Loja ativa (desmarque para esconder sem apagar o histórico)
+          </label>
         )}
       </form>
     </Modal>
@@ -707,6 +702,10 @@ function CadastroFiscalLoja({
   const [regimeIbs, setRegimeIbs] = useState<RegimeIbsCbs | ''>('')
   const [crt, setCrt] = useState<Crt | ''>('')
   const [ambiente, setAmbiente] = useState<AmbienteFiscal>('homologacao')
+  const [endereco, setEndereco] = useState('')
+  const [uf, setUf] = useState('')
+  const [ibge, setIbge] = useState('')
+  const [cep, setCep] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -727,13 +726,23 @@ function CadastroFiscalLoja({
     setRegimeIbs(cadastro.regime_ibs_cbs ?? '')
     setCrt(cadastro.crt ?? '')
     setAmbiente(cadastro.ambiente ?? 'homologacao')
+    setEndereco(cadastro.endereco ?? '')
+    setUf((cadastro.uf ?? '').trim().toUpperCase())
+    setIbge(cadastro.cod_municipio_ibge ?? '')
+    setCep(cadastro.cep ? formatarCep(cadastro.cep) : '')
     setErro('')
   }
 
   const pendencias = cadastro?.pendencias ?? []
   const digitosCnpj = cnpj.replace(/\D/g, '')
+  const digitosIbge = ibge.replace(/\D/g, '')
+  const digitosCep = cep.replace(/\D/g, '')
   const serieNumero = serie.trim() === '' ? NaN : Number(serie)
   const formularioCompleto =
+    endereco.trim() !== '' &&
+    ufValida(uf) &&
+    digitosIbge.length === 7 &&
+    digitosCep.length === 8 &&
     digitosCnpj.length === 14 &&
     ie.trim() !== '' &&
     im.trim() !== '' &&
@@ -759,15 +768,18 @@ function CadastroFiscalLoja({
     e.preventDefault()
     if (!loja || !cadastro) return
     setErro('')
-    const locais = errosCadastroLocal({ cnpj, serie })
-    if (locais.cnpj) {
-      setErro(locais.cnpj)
-      focar('cf-cnpj')
-      return
-    }
-    if (locais.serie) {
-      setErro(locais.serie)
-      focar('cf-serie')
+    const locais = errosCadastroLocal({ cnpj, serie, uf, ibge, cep })
+    const campoComErro: [string | undefined, string][] = [
+      [locais.uf, 'cf-uf'],
+      [locais.cep, 'cf-cep'],
+      [locais.ibge, 'cf-ibge'],
+      [locais.cnpj, 'cf-cnpj'],
+      [locais.serie, 'cf-serie'],
+    ]
+    const primeiroErro = campoComErro.find(([mensagem]) => mensagem)
+    if (primeiroErro) {
+      setErro(primeiroErro[0]!)
+      focar(primeiroErro[1])
       return
     }
     if (producaoBloqueada) return
@@ -793,9 +805,10 @@ function CadastroFiscalLoja({
           crt: crtNovo,
           ambiente_fiscal: ambiente,
           regime_confirmado_em: regimeConfirmadoEm,
-          endereco: loja.endereco,
-          cod_municipio_ibge: loja.cod_municipio_ibge,
-          uf: loja.uf,
+          endereco,
+          cod_municipio_ibge: ibge,
+          uf: uf.trim().toUpperCase(),
+          cep: digitosCep,
           ativo: loja.ativo,
         },
         loja.id,
@@ -807,7 +820,10 @@ function CadastroFiscalLoja({
       const mensagem = (er as Error).message
       setErro(mensagem)
       toast.erro(mensagem)
-      if (/CNPJ/i.test(mensagem)) focar('cf-cnpj')
+      if (/UF da loja/i.test(mensagem)) focar('cf-uf')
+      else if (/CEP/i.test(mensagem)) focar('cf-cep')
+      else if (/IBGE/i.test(mensagem)) focar('cf-ibge')
+      else if (/CNPJ/i.test(mensagem)) focar('cf-cnpj')
       else if (/Série fiscal/i.test(mensagem)) focar('cf-serie')
     } finally {
       setSalvando(false)
@@ -869,6 +885,26 @@ function CadastroFiscalLoja({
             {erro && <Aviso tom="erro">{erro}</Aviso>}
             <fieldset disabled={!editavel} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="rotulo" htmlFor="cf-endereco">Endereço da loja</label>
+                  <input id="cf-endereco" className="campo" value={endereco} onChange={e => setEndereco(e.target.value)} placeholder="Rua, número, bairro, cidade - UF" />
+                  <Nota className="mt-1.5">Formato: rua, número, bairro, cidade - UF. É assim que o emissor lê o endereço.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-uf">UF</label>
+                  <input id="cf-uf" className="campo uppercase" maxLength={2} value={uf} onChange={e => setUf(e.target.value)} placeholder="BA" />
+                  <Nota className="mt-1.5">Sigla do estado da loja.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-cep">CEP</label>
+                  <input id="cf-cep" className="campo" inputMode="numeric" maxLength={9} value={cep} onChange={e => setCep(formatarCep(e.target.value))} placeholder="00000-000" />
+                  <Nota className="mt-1.5">Os 8 dígitos do CEP da loja — a nota exige o CEP.</Nota>
+                </div>
+                <div>
+                  <label className="rotulo" htmlFor="cf-ibge">Código IBGE do município</label>
+                  <input id="cf-ibge" className="campo" inputMode="numeric" maxLength={7} value={ibge} onChange={e => setIbge(e.target.value.replace(/\D/g, '').slice(0, 7))} placeholder="Ex.: 2918357" />
+                  <Nota className="mt-1.5">7 dígitos do município (busque "código IBGE" + sua cidade, ou pergunte ao contador).</Nota>
+                </div>
                 <div>
                   <label className="rotulo" htmlFor="cf-cnpj">CNPJ da loja</label>
                   <input id="cf-cnpj" className="campo" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" value={cnpj} onChange={e => setCnpj(formatarCnpj(e.target.value))} />
@@ -957,6 +993,537 @@ function CadastroFiscalLoja({
         </div>
       )}
     </section>
+  )
+}
+
+const ID_CAMPO_CLASSIFICACAO: Record<CampoClassificacao, string> = {
+  codigo: 'cls-codigo',
+  crt: 'cls-crt',
+  regime_ibs_cbs: 'cls-regime',
+  ncm: 'cls-ncm',
+  cfop: 'cls-cfop',
+  cst_csosn: 'cls-cst',
+  origem: 'cls-origem',
+  cst_ibs_cbs: 'cls-cst-ibs',
+  cclass_trib: 'cls-cclass',
+  vigente_de: 'cls-vigente-de',
+  vigente_ate: 'cls-vigente-ate',
+  fonte: 'cls-fonte',
+}
+
+type ModoClassificacao =
+  | { tipo: 'nova' }
+  | { tipo: 'versao'; codigo: string; proximaVersao: number }
+
+/**
+ * Cartão "Classificação fiscal" (T-066): lista as famílias versionadas com
+ * vigência e fonte visíveis; criar/editar é sempre INSERT de uma versão
+ * completa e ativa (a tabela é imutável), com a confirmação do contador.
+ */
+function ClassificacaoFiscal({ empresaId }: { empresaId: string }) {
+  const { pode } = useAtiva()
+  const [linhas, setLinhas] = useState<FiscalClassificacao[] | null>(null)
+  const [usos, setUsos] = useState<string[]>([])
+  const [erro, setErro] = useState('')
+  const [modal, setModal] = useState<ModoClassificacao | null>(null)
+  const [historico, setHistorico] = useState<string | null>(null)
+  const editavel = pode.gerenciarEmpresa && pode.gravavel
+
+  const carregar = useCallback(async () => {
+    setErro('')
+    try {
+      const [classificacoes, idsUsos] = await Promise.all([
+        fiscal.listarClassificacoes(empresaId),
+        fiscal.usosClassificacao(empresaId),
+      ])
+      setLinhas(classificacoes)
+      setUsos(idsUsos)
+    } catch {
+      setErro('Não foi possível carregar as classificações. Tente novamente.')
+    }
+  }, [empresaId])
+
+  useEffect(() => {
+    carregar()
+  }, [carregar])
+
+  const familias: { codigo: string; versoes: FiscalClassificacao[] }[] = []
+  const porCodigo = new Map<string, FiscalClassificacao[]>()
+  for (const linha of linhas ?? []) {
+    const lista = porCodigo.get(linha.codigo)
+    if (lista) lista.push(linha)
+    else {
+      const nova = [linha]
+      porCodigo.set(linha.codigo, nova)
+      familias.push({ codigo: linha.codigo, versoes: nova })
+    }
+  }
+  const codigoPorId = new Map((linhas ?? []).map(l => [l.id, l.codigo]))
+  const usosPorFamilia = new Map<string, number>()
+  for (const id of usos) {
+    const codigo = codigoPorId.get(id)
+    if (codigo) usosPorFamilia.set(codigo, (usosPorFamilia.get(codigo) ?? 0) + 1)
+  }
+
+  function abrirNova() {
+    setModal({ tipo: 'nova' })
+  }
+
+  function abrirVersao(codigo: string, versoes: FiscalClassificacao[]) {
+    const proximaVersao = Math.max(...versoes.map(v => v.versao)) + 1
+    setHistorico(null)
+    setModal({ tipo: 'versao', codigo, proximaVersao })
+  }
+
+  const versoesHistorico = historico ? porCodigo.get(historico) ?? [] : []
+
+  return (
+    <section id="classificacoes" className="cartao p-4 scroll-mt-28">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold text-tinta">
+          <FileStack className="size-5 text-marca" /> Classificação fiscal
+        </h2>
+        {editavel && linhas && linhas.length > 0 && (
+          <button type="button" className="btn btn-secundario" onClick={abrirNova}>Nova classificação</button>
+        )}
+      </div>
+      <Nota>Famílias de códigos fiscais (NCM, CFOP, CSOSN e os códigos de IBS/CBS) aprovadas pelo contador. Cada mudança vira uma nova versão; as antigas nunca são apagadas.</Nota>
+
+      <div className="mt-3">
+        {erro ? (
+          <div className="space-y-2">
+            <Aviso tom="erro">{erro}</Aviso>
+            <button type="button" className="btn btn-secundario" onClick={carregar}>Tentar de novo</button>
+          </div>
+        ) : !linhas ? (
+          <Carregando texto="Carregando classificações…" />
+        ) : linhas.length === 0 ? (
+          <Vazio
+            icone={FileStack}
+            titulo="Nenhuma classificação cadastrada"
+            texto="Cadastre com o contador a primeira família de códigos. Sem classificação, o IBS/CBS dos produtos fica pendente e nada no caixa trava."
+          >
+            {editavel && (
+              <button type="button" className="btn btn-secundario" onClick={abrirNova}>Nova classificação</button>
+            )}
+          </Vazio>
+        ) : (
+          <ul className="divide-y divide-borda">
+            {familias.map(({ codigo, versoes }) => {
+              const atual = versoes[0]
+              const chips = classificacaoResumo(atual).filter(c => c.rotulo === 'NCM' || c.rotulo === 'CFOP' || c.rotulo === 'CSOSN')
+              const usosQtd = usosPorFamilia.get(codigo) ?? 0
+              return (
+                <li key={codigo} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 truncate font-mono text-sm font-semibold text-tinta">{codigo}</span>
+                        {chips.map(c => (
+                          <span key={c.rotulo} className="chip chip-inativo text-xs">{c.rotulo} {c.valor}</span>
+                        ))}
+                        {atual.situacao === 'ativa' ? (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sucesso-fundo px-2 py-0.5 text-xs font-semibold text-marca-escura ring-1 ring-marca/25">
+                            <CircleCheck className="size-3.5" aria-hidden /> Ativa
+                          </span>
+                        ) : (
+                          <span
+                            title="Classificação incompleta criada por teste — não pode ser editada; cadastre a versão completa do contador."
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-alerta-fundo px-2 py-0.5 text-xs font-semibold text-alerta ring-1 ring-alerta/25"
+                          >
+                            <OctagonAlert className="size-3.5" aria-hidden /> Pendente
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-texto-2">
+                        v{atual.versao} · desde {formatarData(atual.vigente_de)} · {usosQtd} produto(s)
+                      </p>
+                      {atual.fonte && (
+                        <p className="truncate text-xs text-texto-2" title={atual.fonte}>{atual.fonte}</p>
+                      )}
+                    </div>
+                    {editavel && (
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secundario px-3 py-1.5 text-sm"
+                          onClick={() => abrirVersao(codigo, versoes)}
+                        >
+                          Nova versão
+                        </button>
+                        <button type="button" className="btn btn-fantasma text-sm" onClick={() => setHistorico(codigo)}>
+                          Histórico
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
+      {!editavel && (
+        <p className="mt-3 text-xs text-texto-2">Somente o dono cadastra classificações fiscais.</p>
+      )}
+
+      {modal && (
+        <ModalClassificacao
+          key={modal.tipo === 'versao' ? `versao:${modal.codigo}:${modal.proximaVersao}` : 'nova'}
+          empresaId={empresaId}
+          modo={modal}
+          semUsos={modal.tipo === 'versao' && (usosPorFamilia.get(modal.codigo) ?? 0) === 0}
+          aoFechar={() => setModal(null)}
+          aoConcluir={carregar}
+        />
+      )}
+
+      {historico && (
+        <ModalHistoricoClassificacao
+          codigo={historico}
+          versoes={versoesHistorico}
+          editavel={editavel}
+          aoFechar={() => setHistorico(null)}
+          aoNovaVersao={() => abrirVersao(historico, versoesHistorico)}
+        />
+      )}
+    </section>
+  )
+}
+
+function ModalClassificacao({
+  empresaId,
+  modo,
+  semUsos,
+  aoFechar,
+  aoConcluir,
+}: {
+  empresaId: string
+  modo: ModoClassificacao
+  semUsos: boolean
+  aoFechar: () => void
+  aoConcluir: () => Promise<void>
+}) {
+  const toast = useToast()
+  const ehVersao = modo.tipo === 'versao'
+  const [form, setForm] = useState<FormularioClassificacao>({
+    codigo: modo.tipo === 'versao' ? modo.codigo : '',
+    crt: '',
+    regime_ibs_cbs: '',
+    ncm: '',
+    cfop: '',
+    cst_csosn: '',
+    origem: '',
+    cst_ibs_cbs: '',
+    cclass_trib: '',
+    vigente_de: '',
+    vigente_ate: '',
+    fonte: '',
+  })
+  const [confirmado, setConfirmado] = useState(false)
+  const [erros, setErros] = useState<string[]>([])
+  const [salvando, setSalvando] = useState(false)
+
+  const mudar = <K extends CampoClassificacao>(campo: K, valor: FormularioClassificacao[K]) =>
+    setForm(anterior => ({ ...anterior, [campo]: valor }))
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!confirmado) return
+    const locais: ErrosClassificacaoLocal = errosClassificacaoLocal(form)
+    const camposInvalidos = CAMPOS_CLASSIFICACAO.filter(campo => locais[campo])
+    if (camposInvalidos.length > 0) {
+      const mensagens: string[] = []
+      for (const campo of camposInvalidos) {
+        const mensagem = locais[campo]!
+        if (!mensagens.includes(mensagem)) mensagens.push(mensagem)
+      }
+      setErros(mensagens)
+      document.getElementById(ID_CAMPO_CLASSIFICACAO[camposInvalidos[0]])?.focus()
+      return
+    }
+    setErros([])
+    setSalvando(true)
+    try {
+      await fiscal.criarClassificacao({
+        empresa_id: empresaId,
+        codigo: form.codigo.trim(),
+        crt: form.crt as Crt,
+        regime_ibs_cbs: form.regime_ibs_cbs as RegimeIbsCbs,
+        ncm: form.ncm.trim(),
+        cfop: form.cfop.trim(),
+        cst_csosn: form.cst_csosn.trim(),
+        origem: Number(form.origem),
+        cst_ibs_cbs: form.cst_ibs_cbs.trim(),
+        cclass_trib: form.cclass_trib.trim(),
+        vigente_de: form.vigente_de,
+        vigente_ate: form.vigente_ate || null,
+        fonte: form.fonte.trim(),
+      })
+      toast.sucesso(ehVersao ? 'Nova versão registrada.' : 'Classificação fiscal criada.')
+      await aoConcluir()
+      aoFechar()
+    } catch (er) {
+      setErros([(er as Error).message])
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  const ajudaConfirmacao = 'Marque a confirmação do contador para salvar.'
+
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={ehVersao ? `Nova versão de ${modo.codigo}` : 'Nova classificação'}
+      largura="max-w-lg"
+      rodape={
+        <>
+          <button type="button" className="btn btn-secundario flex-1" onClick={aoFechar}>Cancelar</button>
+          <button
+            type="submit"
+            form="form-cls"
+            className="btn btn-primario flex-1"
+            disabled={salvando || !confirmado}
+            title={!confirmado ? ajudaConfirmacao : undefined}
+            aria-describedby={!confirmado ? 'cls-confirmacao-ajuda' : undefined}
+          >
+            {salvando ? 'Salvando...' : ehVersao ? 'Salvar nova versão' : 'Salvar classificação'}
+          </button>
+        </>
+      }
+    >
+      <form id="form-cls" noValidate onSubmit={salvar} className="space-y-3">
+        {erros.length > 0 && (
+          <Aviso tom="erro">
+            {erros.length === 1 ? erros[0] : (
+              <ul className="list-disc space-y-1 pl-5">
+                {erros.map(mensagem => <li key={mensagem}>{mensagem}</li>)}
+              </ul>
+            )}
+          </Aviso>
+        )}
+        {ehVersao && semUsos && (
+          <Nota>Nenhum produto usa esta família ainda — os produtos passam a usar a versão nova quando você re-vincular.</Nota>
+        )}
+        <fieldset disabled={salvando} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="rotulo" htmlFor="cls-codigo">Código da família</label>
+              <input
+                id="cls-codigo"
+                className={cx('campo', ehVersao && 'bg-chao')}
+                value={form.codigo}
+                readOnly={ehVersao}
+                onChange={e => mudar('codigo', e.target.value)}
+                autoFocus={!ehVersao}
+              />
+              {modo.tipo === 'versao' && (
+                <Nota className="mt-1.5">Nova versão da família {modo.codigo} — será a v{modo.proximaVersao}.</Nota>
+              )}
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-fonte">Fonte da regra</label>
+              <input
+                id="cls-fonte"
+                className="campo"
+                value={form.fonte}
+                onChange={e => mudar('fonte', e.target.value)}
+                placeholder="Ex.: Matriz fiscal do contador"
+              />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-crt">CRT da classificação</label>
+              <select id="cls-crt" className="campo" value={form.crt} onChange={e => mudar('crt', e.target.value ? (Number(e.target.value) as Crt) : '')}>
+                <option value="">Escolha o regime...</option>
+                {REGIMES.map(r => <option key={r.crt} value={r.crt}>{r.nome}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-regime">Regime de IBS/CBS</label>
+              <select
+                id="cls-regime"
+                className="campo"
+                value={form.regime_ibs_cbs}
+                onChange={e => mudar('regime_ibs_cbs', e.target.value as RegimeIbsCbs | '')}
+              >
+                <option value="">Ainda não definido</option>
+                {OPCOES_REGIME_IBS_CBS.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-ncm">NCM</label>
+              <input
+                id="cls-ncm"
+                className="campo"
+                inputMode="numeric"
+                maxLength={8}
+                value={form.ncm}
+                onChange={e => mudar('ncm', e.target.value.replace(/\D/g, '').slice(0, 8))}
+              />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-cfop">CFOP</label>
+              <input
+                id="cls-cfop"
+                className="campo"
+                inputMode="numeric"
+                maxLength={4}
+                value={form.cfop}
+                onChange={e => mudar('cfop', e.target.value.replace(/\D/g, '').slice(0, 4))}
+              />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-cst">CST / CSOSN</label>
+              <input
+                id="cls-cst"
+                className="campo"
+                inputMode="numeric"
+                maxLength={3}
+                value={form.cst_csosn}
+                onChange={e => mudar('cst_csosn', e.target.value.replace(/\D/g, '').slice(0, 3))}
+              />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-origem">Origem da mercadoria</label>
+              <select
+                id="cls-origem"
+                className="campo"
+                value={form.origem === '' ? '' : String(form.origem)}
+                onChange={e => mudar('origem', e.target.value === '' ? '' : Number(e.target.value))}
+              >
+                <option value="">—</option>
+                {OPCOES_ORIGEM_CLASSIFICACAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-cst-ibs">CST de IBS/CBS</label>
+              <input
+                id="cls-cst-ibs"
+                className="campo"
+                maxLength={4}
+                value={form.cst_ibs_cbs}
+                onChange={e => mudar('cst_ibs_cbs', e.target.value)}
+              />
+              <Nota className="mt-1.5">Vem da matriz de transição do contador — não invente.</Nota>
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-cclass">cClassTrib</label>
+              <input
+                id="cls-cclass"
+                className="campo"
+                maxLength={6}
+                value={form.cclass_trib}
+                onChange={e => mudar('cclass_trib', e.target.value)}
+              />
+              <Nota className="mt-1.5">Vem da matriz de transição do contador — não invente.</Nota>
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-vigente-de">Vigência a partir de</label>
+              <input
+                id="cls-vigente-de"
+                type="date"
+                className="campo sm:max-w-[14rem]"
+                value={form.vigente_de}
+                onChange={e => mudar('vigente_de', e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="rotulo" htmlFor="cls-vigente-ate">Vigência até (opcional)</label>
+              <input
+                id="cls-vigente-ate"
+                type="date"
+                className="campo sm:max-w-[14rem]"
+                value={form.vigente_ate}
+                onChange={e => mudar('vigente_ate', e.target.value)}
+              />
+            </div>
+          </div>
+        </fieldset>
+
+        <label className="flex items-start gap-2.5 text-sm font-medium text-tinta">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4.5 accent-ponto"
+            checked={confirmado}
+            onChange={e => setConfirmado(e.target.checked)}
+          />
+          <span>Confirmo que esses códigos foram aprovados pelo contador (matriz/laudo).</span>
+        </label>
+        {!confirmado && (
+          <p id="cls-confirmacao-ajuda" className="text-xs text-texto-2">{ajudaConfirmacao}</p>
+        )}
+      </form>
+    </Modal>
+  )
+}
+
+function ModalHistoricoClassificacao({
+  codigo,
+  versoes,
+  editavel,
+  aoFechar,
+  aoNovaVersao,
+}: {
+  codigo: string
+  versoes: FiscalClassificacao[]
+  editavel: boolean
+  aoFechar: () => void
+  aoNovaVersao: () => void
+}) {
+  const hoje = hojeISO()
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={`Histórico de ${codigo}`}
+      largura="max-w-lg"
+      rodape={
+        <>
+          <div className="min-w-0 flex-1">
+            <Nota>Versões nunca são alteradas ou apagadas. Para mudar, registre uma nova versão.</Nota>
+          </div>
+          {editavel && (
+            <button type="button" className="btn btn-secundario shrink-0" onClick={aoNovaVersao}>Nova versão</button>
+          )}
+        </>
+      }
+    >
+      <ul className="divide-y divide-borda">
+        {versoes.map(v => {
+          const pendente = v.situacao === 'pendente'
+          const vencida = !pendente && !!v.vigente_ate && v.vigente_ate < hoje
+          const estado = pendente ? 'Pendente' : vencida ? `Vencida em ${formatarData(v.vigente_ate)}` : 'Ativa'
+          return (
+            <li key={v.id} className="space-y-1 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-sm font-semibold text-tinta">v{v.versao}</span>
+                {pendente ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-alerta-fundo px-2 py-0.5 text-xs font-semibold text-alerta ring-1 ring-alerta/25">
+                    <OctagonAlert className="size-3.5" aria-hidden /> {estado}
+                  </span>
+                ) : vencida ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-erro-fundo px-2 py-0.5 text-xs font-semibold text-erro ring-1 ring-erro/25">
+                    <OctagonAlert className="size-3.5" aria-hidden /> {estado}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sucesso-fundo px-2 py-0.5 text-xs font-semibold text-marca-escura ring-1 ring-marca/25">
+                    <CircleCheck className="size-3.5" aria-hidden /> {estado}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-texto-2">
+                Vigência: {formatarData(v.vigente_de)} até {v.vigente_ate ? formatarData(v.vigente_ate) : 'sem data final'}
+              </p>
+              <p className="break-words text-xs text-texto-2">Fonte: {v.fonte ?? '—'}</p>
+              <p className="text-xs text-texto-3">Criada em {formatarData(v.criado_em)}</p>
+            </li>
+          )
+        })}
+      </ul>
+    </Modal>
   )
 }
 

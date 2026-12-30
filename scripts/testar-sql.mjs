@@ -1471,8 +1471,10 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
       && vistaInicial.inscricao_municipal === null && vistaInicial.serie === null
       && vistaInicial.certificado_ou_procuracao === null && vistaInicial.crt === null
       && vistaInicial.regime_ibs_cbs === null && vistaInicial.ambiente === 'homologacao'
-      && vistaInicial.pendencias.length === 7,
-    'cadastro fiscal: loja nova nasce pendente e sem CRT/CNPJ/inscrições/série/certificado presumidos (ambiente homologação)',
+      && vistaInicial.endereco === null && vistaInicial.uf === null
+      && vistaInicial.cod_municipio_ibge === null && vistaInicial.cep === null
+      && vistaInicial.pendencias.length === 11,
+    'cadastro fiscal: loja nova nasce pendente e sem CRT/CNPJ/inscrições/série/certificado/endereço/UF/IBGE/CEP presumidos (ambiente homologação)',
     det(vistaInicial),
   )
   confere(
@@ -1482,9 +1484,31 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
       && vistaInicial.pendencias.some(p => p.includes('série fiscal'))
       && vistaInicial.pendencias.some(p => p.includes('certificado A1 ou a procuração RFB'))
       && vistaInicial.pendencias.some(p => p.includes('regime tributário (CRT)'))
-      && vistaInicial.pendencias.some(p => p.includes('regime de IBS/CBS')),
-    'cadastro fiscal: cada campo vazio aparece como pendência explícita em pt-BR',
+      && vistaInicial.pendencias.some(p => p.includes('regime de IBS/CBS'))
+      && vistaInicial.pendencias.includes('Informe o endereço da loja (rua, número, bairro, cidade).')
+      && vistaInicial.pendencias.includes('Informe a UF da loja.')
+      && vistaInicial.pendencias.includes('Informe o código IBGE do município da loja.')
+      && vistaInicial.pendencias.includes('Informe o CEP da loja.'),
+    'cadastro fiscal: cada campo vazio aparece como pendência explícita em pt-BR (inclui endereço/UF/IBGE/CEP)',
     det(vistaInicial.pendencias),
+  )
+  // T-064: coluna lojas.cep (check de 8 dígitos, grant da coluna e normalização no gatilho).
+  const colunaCep = await um(`select exists(
+    select 1 from information_schema.columns where table_schema = 'public' and table_name = 'lojas' and column_name = 'cep'
+  ) as col, has_column_privilege('authenticated', 'public.lojas', 'cep', 'update') as grant_ok,
+  to_regprocedure('app.fiscal_cadastro_pendencias(text, text, text, smallint, text, smallint, text, text)') is null as antiga_removida,
+  to_regprocedure('app.fiscal_cadastro_pendencias(text, text, text, smallint, text, smallint, text, text, text, text, text, text)') is not null as nova_ok`)
+  confere(colunaCep.col && colunaCep.grant_ok && colunaCep.antiga_removida && colunaCep.nova_ok,
+    'T-064: lojas.cep existe com grant update para authenticated; pendências só na versão de 12 args', det(colunaCep))
+  const msgInvalidas = await um(
+    `select app.fiscal_cadastro_pendencias('00000000000101', 'ISENTO', 'ISENTO', 1::smallint, 'certificado_a1', 1::smallint, 'simples_das', 'homologacao',
+       'Rua X, 1, Centro, Cidade - BA', 'XX', '123', '12345') as p`)
+  confere(
+    msgInvalidas.p.includes('UF da loja inválida: use a sigla do estado (ex.: BA).')
+      && msgInvalidas.p.includes('Código IBGE inválido: são 7 dígitos do município.')
+      && msgInvalidas.p.includes('CEP da loja inválido: informe os 8 dígitos.'),
+    'T-064: UF/IBGE/CEP preenchidos errados geram as mensagens exatas de inválido (vazio só gera "Informe")',
+    det(msgInvalidas.p),
   )
 
   // Só o dono edita; os demais papéis e outra empresa não alteram nada.
@@ -1523,30 +1547,57 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
     const parcial = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0]
     confere(
       parcial.cnpj === '00000000000101' && parcial.inscricao_estadual === 'ISENTO' && parcial.inscricao_municipal === null
-      && parcial.obrigacoes_ativas === false && parcial.situacao === 'pendente' && parcial.pendencias.length === 5,
-      'cadastro fiscal: preenchimento parcial normaliza CNPJ/IE e mantém obrigações desligadas com as 5 pendências restantes',
+      && parcial.obrigacoes_ativas === false && parcial.situacao === 'pendente' && parcial.pendencias.length === 9,
+      'cadastro fiscal: preenchimento parcial normaliza CNPJ/IE e mantém obrigações desligadas com as 9 pendências restantes',
       det(parcial),
     )
     await esperaErro('cadastro fiscal: produção bloqueada enquanto houver pendência', () =>
       db.query(`update public.lojas set ambiente_fiscal = 'producao' where id = $1`, [lojaPendente]), 'Ambiente de produção bloqueado')
+    // T-064: normalização dos campos novos no gatilho e check de 8 dígitos no CEP.
+    await db.query(`update public.lojas set endereco = ' Rua Teste, 100, Centro, Cidade - BA ', uf = 'ba',
+      cod_municipio_ibge = '29.183-57', cep = '44750-000' where id = $1`, [lojaPendente])
+    const normalizada = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0]
+    confere(
+      normalizada.endereco === 'Rua Teste, 100, Centro, Cidade - BA' && String(normalizada.uf).trim() === 'BA'
+      && normalizada.cod_municipio_ibge === '2918357' && normalizada.cep === '44750000',
+      'T-064: gatilho normaliza endereço/UF/IBGE/CEP (UF maiúscula, IBGE/CEP só dígitos)',
+      det(normalizada),
+    )
+    await esperaErro('T-064: CEP fora de 8 dígitos é recusado pelo check do banco', () =>
+      db.query(`update public.lojas set cep = '12345' where id = $1`, [lojaPendente]), 'lojas_cep_check')
+    let erroProducaoCep = null
+    try {
+      await db.query(`update public.lojas set endereco = null, ambiente_fiscal = 'producao' where id = $1`, [lojaPendente])
+    } catch (e) {
+      erroProducaoCep = e
+    }
+    confere(
+      erroProducaoCep && /Ambiente de produção bloqueado/.test(erroProducaoCep.message)
+        && /Informe o endereço da loja/.test(erroProducaoCep.message)
+        && erroProducaoCep.hint === 'CADASTRO_FISCAL_PENDENTE',
+      'T-064: produção com endereço/CEP faltando é recusada pelo gatilho com hint CADASTRO_FISCAL_PENDENTE',
+      String(erroProducaoCep?.message) + ' hint=' + erroProducaoCep?.hint,
+    )
+    await db.query(`update public.lojas set endereco = 'Rua Teste, 100, Centro, Cidade - BA' where id = $1`, [lojaPendente])
   })
 
   // Primeira fixture (CRT 1 Simples) completa a loja principal.
   const fixtures = [
-    { chave: 'crt1_simples', nome: 'Loja Pendente', ie: 'FIXTURE-IE-CRT1', im: 'ISENTO', serie: 11, cert: 'certificado_a1', crt: 1, regime: 'simples_das', rotulo: 'CRT 1 (Simples Nacional)', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-SIMPLES' },
-    { chave: 'crt2_sublimite', nome: 'Loja CRT2 Excesso Sublimite', ie: 'FIXTURE-IE-CRT2', im: 'FIXTURE-IM-CRT2', serie: 22, cert: 'procuracao_rfb', crt: 2, regime: 'simples_das', rotulo: 'CRT 2 (Simples com excesso de sublimite)', matriz: 'DADO-CONTADOR-MATRIZ-CRT2-SUBLIMITE' },
-    { chave: 'crt3_presumido', nome: 'Loja CRT3 Presumido', ie: 'FIXTURE-IE-CRT3P', im: 'FIXTURE-IM-CRT3P', serie: 33, cert: 'certificado_a1', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Presumido)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-PRESUMIDO' },
-    { chave: 'crt3_real', nome: 'Loja CRT3 Real', ie: 'FIXTURE-IE-CRT3R', im: 'FIXTURE-IM-CRT3R', serie: 34, cert: 'procuracao_rfb', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Real)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-REAL' },
-    { chave: 'crt4_mei', nome: 'Loja CRT4 MEI', ie: 'FIXTURE-IE-CRT4', im: 'FIXTURE-IM-CRT4', serie: 44, cert: 'procuracao_rfb', crt: 4, regime: 'simples_das', rotulo: 'CRT 4 (MEI)', matriz: 'DADO-CONTADOR-MATRIZ-CRT4-MEI' },
-    { chave: 'crt1_regular_opcao', nome: 'Loja CRT1 Opcao Regime Regular IBS CBS', ie: 'FIXTURE-IE-CRT1R', im: 'FIXTURE-IM-CRT1R', serie: 55, cert: 'certificado_a1', crt: 1, regime: 'regular_opcao', rotulo: 'Simples com opcao pelo regime regular de IBS/CBS', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-REGIME-REGULAR' },
+    { chave: 'crt1_simples', nome: 'Loja Pendente', ie: 'FIXTURE-IE-CRT1', im: 'ISENTO', serie: 11, cert: 'certificado_a1', crt: 1, regime: 'simples_das', rotulo: 'CRT 1 (Simples Nacional)', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-SIMPLES', endereco: 'Rua Fixture, 100, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750000' },
+    { chave: 'crt2_sublimite', nome: 'Loja CRT2 Excesso Sublimite', ie: 'FIXTURE-IE-CRT2', im: 'FIXTURE-IM-CRT2', serie: 22, cert: 'procuracao_rfb', crt: 2, regime: 'simples_das', rotulo: 'CRT 2 (Simples com excesso de sublimite)', matriz: 'DADO-CONTADOR-MATRIZ-CRT2-SUBLIMITE', endereco: 'Rua Fixture, 200, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750001' },
+    { chave: 'crt3_presumido', nome: 'Loja CRT3 Presumido', ie: 'FIXTURE-IE-CRT3P', im: 'FIXTURE-IM-CRT3P', serie: 33, cert: 'certificado_a1', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Presumido)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-PRESUMIDO', endereco: 'Rua Fixture, 300, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750002' },
+    { chave: 'crt3_real', nome: 'Loja CRT3 Real', ie: 'FIXTURE-IE-CRT3R', im: 'FIXTURE-IM-CRT3R', serie: 34, cert: 'procuracao_rfb', crt: 3, regime: 'regime_normal', rotulo: 'CRT 3 (Lucro Real)', matriz: 'DADO-CONTADOR-MATRIZ-CRT3-REAL', endereco: 'Rua Fixture, 400, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750003' },
+    { chave: 'crt4_mei', nome: 'Loja CRT4 MEI', ie: 'FIXTURE-IE-CRT4', im: 'FIXTURE-IM-CRT4', serie: 44, cert: 'procuracao_rfb', crt: 4, regime: 'simples_das', rotulo: 'CRT 4 (MEI)', matriz: 'DADO-CONTADOR-MATRIZ-CRT4-MEI', endereco: 'Rua Fixture, 500, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750004' },
+    { chave: 'crt1_regular_opcao', nome: 'Loja CRT1 Opcao Regime Regular IBS CBS', ie: 'FIXTURE-IE-CRT1R', im: 'FIXTURE-IM-CRT1R', serie: 55, cert: 'certificado_a1', crt: 1, regime: 'regular_opcao', rotulo: 'Simples com opcao pelo regime regular de IBS/CBS', matriz: 'DADO-CONTADOR-MATRIZ-CRT1-REGIME-REGULAR', endereco: 'Rua Fixture, 600, Centro, Cidade - BA', uf: 'BA', ibge: '2918357', cep: '44750005' },
   ]
   fixtures.forEach((f, i) => { f.cnpj = i === 0 ? '00000000000101' : String(2000 + i * 11).padStart(14, '0') })
   const lojasCrt = { crt1_simples: lojaPendente }
 
   await comoUsuario(fDono, async () => {
     await db.query(`update public.lojas set ie = $2, im = $3, serie_fiscal = $4, certificado_ou_procuracao = $5,
-      crt = $6, regime_ibs_cbs = $7 where id = $1`,
-      [lojaPendente, fixtures[0].ie, fixtures[0].im, fixtures[0].serie, fixtures[0].cert, fixtures[0].crt, fixtures[0].regime])
+      crt = $6, regime_ibs_cbs = $7, endereco = $8, uf = $9, cod_municipio_ibge = $10, cep = $11 where id = $1`,
+      [lojaPendente, fixtures[0].ie, fixtures[0].im, fixtures[0].serie, fixtures[0].cert, fixtures[0].crt, fixtures[0].regime,
+        fixtures[0].endereco, fixtures[0].uf, fixtures[0].ibge, fixtures[0].cep])
     const completa = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [lojaPendente])).rows[0]
     confere(completa.obrigacoes_ativas === true && completa.situacao === 'completo' && completa.pendencias.length === 0,
       'cadastro fiscal: com todos os dados do contador a loja CRT 1 fica completa (obrigações ativas)', det(completa))
@@ -1557,16 +1608,18 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
 
     for (const f of fixtures.slice(1)) {
       const nova = await um(`insert into public.lojas
-        (empresa_id, nome, cnpj, ie, im, serie_fiscal, certificado_ou_procuracao, crt, regime_ibs_cbs)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-        [empF, f.nome, f.cnpj, f.ie, f.im, f.serie, f.cert, f.crt, f.regime])
+        (empresa_id, nome, cnpj, ie, im, serie_fiscal, certificado_ou_procuracao, crt, regime_ibs_cbs,
+         endereco, uf, cod_municipio_ibge, cep)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
+        [empF, f.nome, f.cnpj, f.ie, f.im, f.serie, f.cert, f.crt, f.regime, f.endereco, f.uf, f.ibge, f.cep])
       lojasCrt[f.chave] = nova.id
       const v = (await db.query('select * from public.fiscal_cadastro_loja where loja_id = $1', [nova.id])).rows[0]
       confere(
         v.obrigacoes_ativas === true && v.situacao === 'completo' && v.pendencias.length === 0
         && v.cnpj === f.cnpj && v.inscricao_estadual === f.ie && v.inscricao_municipal === f.im
         && v.serie === f.serie && v.certificado_ou_procuracao === f.cert
-        && v.crt === f.crt && v.regime_ibs_cbs === f.regime && v.ambiente === 'homologacao',
+        && v.crt === f.crt && v.regime_ibs_cbs === f.regime && v.ambiente === 'homologacao'
+        && v.endereco === f.endereco && String(v.uf).trim() === f.uf && v.cod_municipio_ibge === f.ibge && v.cep === f.cep,
         `cadastro fiscal ${f.rotulo}: dados próprios completos (sem herdar valores de outra loja)`, det(v))
     }
   })
@@ -2204,11 +2257,13 @@ secao('Modelo fiscal (T-048 / P2) — cadastro por loja, classificação version
   await comoUsuario(fDono, async () => {
     const c = (await um(`select public.fiscal_emissao_contexto('venda', $1) as c`, [vendaBase])).c
     confere(c.empresa_id === empF && c.loja_id === lojaBase && c.origem === 'venda'
-      && c.cadastro.situacao === 'completo' && c.cadastro.obrigacoes_ativas === true && c.ja_emitida === false,
-      'emissão: dono consulta contexto da venda com cadastro fiscal completo', det(c))
+      && c.cadastro.situacao === 'completo' && c.cadastro.obrigacoes_ativas === true && c.ja_emitida === false
+      && c.loja_cep === fixtures[0].cep && c.loja_endereco === fixtures[0].endereco,
+      'emissão: dono consulta contexto da venda com cadastro fiscal completo e loja_cep da coluna nova (fatia 1b)', det(c))
     const cl = (await um('select public.fiscal_emissao_contexto_loja($1) as c', [lojaBase])).c
-    confere(cl.empresa_id === empF && cl.loja_id === lojaBase && cl.cadastro_pendente === false,
-      'emissão: dono consulta contexto da loja para dryRun', det(cl))
+    confere(cl.empresa_id === empF && cl.loja_id === lojaBase && cl.cadastro_pendente === false
+      && cl.loja_cep === fixtures[0].cep && cl.loja_uf === fixtures[0].uf,
+      'emissão: dono consulta contexto da loja para dryRun com loja_cep da coluna nova (fatia 1b)', det(cl))
     await esperaErro('emissão: origem inválida é recusada no contexto', () =>
       db.query(`select public.fiscal_emissao_contexto('inventada', $1)`, [vendaBase]), 'Origem inválida')
   })
@@ -2450,9 +2505,10 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
   const dbAntigo = new PGlite()
   const NOSSAS = ['20261216140000_fiscal_cadastro_loja.sql', '20261216150000_fiscal_classificacao.sql', '20261216160000_fiscal_snapshot.sql']
   const NOSSA_EMISSAO = '20261216180000_fiscal_emissor_credenciais.sql'
+  const NOSSA_CEP = '20261230120000_fiscal_cadastro_endereco_cep.sql'
   try {
     await dbAntigo.exec(AMBIENTE_SUPABASE)
-    for (const m of migracoes.filter(m => !NOSSAS.includes(m) && m !== NOSSA_EMISSAO)) {
+    for (const m of migracoes.filter(m => !NOSSAS.includes(m) && m !== NOSSA_EMISSAO && m !== NOSSA_CEP)) {
       await dbAntigo.exec(readFileSync(new URL(m, PASTA), 'utf8'))
     }
     passou('upgrade: schema anterior aplicado do zero (todas as migrações antes do P2)')
@@ -2548,6 +2604,32 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
       'upgrade: P3/P4 cria cofre/tentativas/eventos e remove salvar_nfce sem alterar lojas ou vendas legadas', JSON.stringify(emissorLegado))
 
     // Reversibilidade: desfaz os objetos das três migrations do P2 + a migration do emissor e restaura o modelo anterior.
+    // T-064 sobre o schema anterior (com dados): nova migration do CEP/endereço.
+    await dbAntigo.exec(readFileSync(new URL(NOSSA_CEP, PASTA), 'utf8'))
+    passou(`upgrade: ${NOSSA_CEP} aplicada sobre o schema anterior com dados`)
+    const vistaLegadoCep = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select * from public.fiscal_cadastro_loja')).rows[0])
+    confere(
+      vistaLegadoCep && vistaLegadoCep.situacao === 'pendente' && vistaLegadoCep.obrigacoes_ativas === false
+        && vistaLegadoCep.pendencias.length === 11
+        && vistaLegadoCep.pendencias.includes('Informe o endereço da loja (rua, número, bairro, cidade).')
+        && vistaLegadoCep.pendencias.includes('Informe a UF da loja.')
+        && vistaLegadoCep.pendencias.includes('Informe o código IBGE do município da loja.')
+        && vistaLegadoCep.pendencias.includes('Informe o CEP da loja.')
+        && vistaLegadoCep.endereco === null && vistaLegadoCep.uf === null
+        && vistaLegadoCep.cod_municipio_ibge === null && vistaLegadoCep.cep === null,
+      'upgrade T-064: loja legada continua pendente e passa a cobrar endereço/UF/IBGE/CEP (11 pendências, nada presumido)',
+      JSON.stringify(vistaLegadoCep),
+    )
+    await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      dbAntigo.query(`update public.lojas set endereco = 'Rua Legada, 1, Centro, Cidade - BA', uf = 'BA',
+        cod_municipio_ibge = '2918357', cep = '44750-000' where id = $1`, [lojaLegado]))
+    const ctxLojaLegado = await comoUsuarioEm(dbAntigo, uAntigo, async () =>
+      (await dbAntigo.query('select public.fiscal_emissao_contexto_loja($1) as c', [lojaLegado])).rows[0].c)
+    confere(ctxLojaLegado && ctxLojaLegado.loja_cep === '44750000' && ctxLojaLegado.cadastro_pendente === true
+      && ctxLojaLegado.pendencias.some(p => p.includes('CNPJ')),
+      'upgrade T-064: contexto do emissor lê lojas.cep normalizado (loja_cep) e mantém cadastro_pendente', JSON.stringify(ctxLojaLegado))
+    // Reversibilidade: desfaz os objetos das três migrations do P2 + as migrations do emissor e do T-064.
     const REVERSAO = `
       drop function if exists public.fiscal_resultado_registrar(text, text, text, text, text, text, text);
       drop function if exists public.fiscal_evento_registrar(text, text, text, jsonb);
@@ -2588,11 +2670,14 @@ secao('Modelo fiscal — upgrade do schema anterior (com dados) e reversibilidad
       drop trigger if exists lojas_fiscal_validar on public.lojas;
       drop function if exists app.lojas_fiscal_validar();
       drop view if exists public.fiscal_cadastro_loja;
+      drop function if exists app.fiscal_cadastro_pendencias(text, text, text, smallint, text, smallint, text, text, text, text, text, text);
       drop function if exists app.fiscal_cadastro_pendencias(text, text, text, smallint, text, smallint, text, text);
       alter table public.lojas
+        drop constraint if exists lojas_cep_check,
         drop constraint if exists lojas_serie_fiscal_check,
         drop constraint if exists lojas_certificado_ou_procuracao_check,
         drop constraint if exists lojas_regime_ibs_cbs_check,
+        drop column if exists cep,
         drop column if exists regime_ibs_cbs,
         drop column if exists certificado_ou_procuracao,
         drop column if exists serie_fiscal,
