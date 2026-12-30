@@ -8,5 +8,9 @@
 // Nenhum uso ou custo observado nesse ambiente; gasto total externo NÃO verificado (outras
 // contas Cloudflare, app/número na Meta e chaves em produção ficaram com o laudo do DevOps).
 // Reativar só com os critérios dos tickets T-047 e T-049 em memoria/estado.json.
-export const FISCAL_ATIVO = false
+// T-061 (29/12/2026, pedido do dono): fluxo fiscal visível ao usuário final.
+// A flag liga só a interface; a emissão real/produção continua bloqueada no
+// servidor (emissor só homologação, gatilho CADASTRO_FISCAL_PENDENTE e chave
+// NotaaS externa). Nenhuma outra camada é afetada por esta constante.
+export const FISCAL_ATIVO = true
 export const WHATSAPP_ATIVO = false

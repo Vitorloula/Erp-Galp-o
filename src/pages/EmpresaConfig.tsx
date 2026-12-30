@@ -1,5 +1,5 @@
 import { Building2, CircleCheck, CreditCard, Download, Monitor, OctagonAlert, Pencil, Plus, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '../components/Toast'
 import { Aviso, Cabecalho, Carregando, Modal, Nota, Segmentado, cx } from '../components/ui'
 import { useAtiva } from '../contexto/Empresa'
@@ -75,6 +75,9 @@ export function EmpresaConfig() {
   const [salvando, setSalvando] = useState(false)
   const [baixandoDados, setBaixandoDados] = useState(false)
   const [lojaEditando, setLojaEditando] = useState<Partial<Loja> | null>(null)
+  // Grupo escolhido num salto da navegação: realinhado se o layout mudar durante a rolagem.
+  const destinoRef = useRef<GrupoId | null>(null)
+  const limparDestinoRef = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     empresas.dadosEmpresa(empresa.empresa_id).then(setDados, e => setErro((e as Error).message))
@@ -135,10 +138,45 @@ export function EmpresaConfig() {
     window.addEventListener('scroll', calcular, { passive: true })
     window.addEventListener('resize', calcular)
     calcular()
+
+    // T-061: o conteúdo acima dos grupos carrega depois do primeiro quadro (lojas,
+    // cadastro e conferência fiscal). Se a altura mudar no meio de um salto da
+    // navegação, o grupo escolhido sai do lugar e o indicador cairia no grupo
+    // anterior; por isso o alvo é realinhado até o layout assentar.
+    const linhaDeLeitura = () => Math.min(260, Math.max(140, window.innerHeight * 0.35))
+    const naBase = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+    const aoInteragir = () => {
+      destinoRef.current = null
+      window.clearTimeout(limparDestinoRef.current)
+    }
+    const observadorTamanho =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            const alvo = destinoRef.current
+            if (!alvo) return
+            const el = document.getElementById(alvo)
+            if (!el) return
+            if (el.getBoundingClientRect().top <= linhaDeLeitura() + 2) return
+            if (naBase()) return
+            if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          })
+        : null
+    const pai = elementos[0].parentElement
+    if (observadorTamanho && pai) observadorTamanho.observe(pai)
+    window.addEventListener('wheel', aoInteragir, { passive: true })
+    window.addEventListener('touchstart', aoInteragir, { passive: true })
+    window.addEventListener('keydown', aoInteragir)
+    window.addEventListener('pointerdown', aoInteragir)
     return () => {
       observador.disconnect()
+      observadorTamanho?.disconnect()
       window.removeEventListener('scroll', calcular)
       window.removeEventListener('resize', calcular)
+      window.removeEventListener('wheel', aoInteragir)
+      window.removeEventListener('touchstart', aoInteragir)
+      window.removeEventListener('keydown', aoInteragir)
+      window.removeEventListener('pointerdown', aoInteragir)
+      window.clearTimeout(limparDestinoRef.current)
     }
   }, [])
 
@@ -161,6 +199,13 @@ export function EmpresaConfig() {
     const reduzir = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'start' })
     if (typeof el.focus === 'function') el.focus({ preventScroll: true })
+    // O destino fica armado por 2 s para o observador de tamanho realinhar o
+    // salto se o conteúdo assíncrono mudar a altura; interação manual cancela.
+    destinoRef.current = id
+    window.clearTimeout(limparDestinoRef.current)
+    limparDestinoRef.current = window.setTimeout(() => {
+      destinoRef.current = null
+    }, 2000)
   }
 
   async function salvarDados(e: React.FormEvent) {

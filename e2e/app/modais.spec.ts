@@ -113,8 +113,8 @@ test.describe('Modais', () => {
     await expect(d.getByRole('button', { name: 'Cancelar' })).toBeVisible()
     await expect(d.getByRole('button', { name: 'Continuar' })).toBeVisible()
     const barra = page.locator('[data-modal-subcabecalho]')
-    // T-055: o total de etapas vem do próprio indicador (3 com FISCAL_ATIVO=false,
-    // 4 com a etapa fiscal ativa) — o subtítulo tem que concordar com ele.
+    // T-055/T-061: o total de etapas vem do próprio indicador (4 com o fluxo fiscal
+    // visível: Dados → Preços → Estoque → Fiscal) — o subtítulo tem que concordar com ele.
     const totalEtapas = await d.locator('ol[aria-label="Etapas"] li').count()
     await expect(barra).toContainText(`Etapa 1 de ${totalEtapas}`)
     await expect(barra.getByRole('button', { name: /Etapa 1: Dados/ })).toHaveAttribute('aria-current', 'step')

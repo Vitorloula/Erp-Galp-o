@@ -187,8 +187,8 @@ test.describe('Identificação do produto', () => {
     await expect(dialogo.getByLabel('Código de barras')).toHaveValue('7899999999991')
     await dialogo.getByLabel('Nome do produto *').fill('Herbicida Novo 100 SL')
     await dialogo.getByLabel('Unidade *').selectOption('L')
-    // D5 (T-055): o cadastro rápido segue o wizard completo (3 etapas com
-    // FISCAL_ATIVO=false); o helper caminha até a última etapa real e salva.
+    // D5 (T-055): o cadastro rápido segue o wizard completo (4 etapas com o
+    // fluxo fiscal visível, T-061); o helper caminha até a última etapa real e salva.
     await salvarProduto(dialogo)
   
     // 🔧 CORREÇÃO: regex flexível — código auto-gerado pode variar ou não aparecer

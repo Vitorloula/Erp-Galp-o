@@ -1,3 +1,4 @@
+import { abrirCaixa, esperarSincronizado, ler, novaVenda, pagar } from '../apoio/pdv.ts'
 import { ConexaoTeste, adicionarMembro, criarDonoComExemplo, entrarComo } from '../apoio/supabase.ts'
 import { expect, linhasEstoque, testeSemLogin as test, toast } from '../base.ts'
 
@@ -74,6 +75,31 @@ test.describe('Papéis', () => {
     await expect(page.getByRole('link', { name: 'Saída' })).toHaveCount(0)
     await page.goto('/historico')
     await expect(page.locator('button[title="Lançar correção"]')).toHaveCount(0)
+
+    // T-061: o fluxo fiscal aparece para o caixa, somente para consulta.
+    await expect(page.locator('aside').getByRole('link', { name: 'Conferência fiscal' })).toBeVisible()
+    await page.goto('/fiscal')
+    await expect(page.getByRole('heading', { level: 1, name: 'Conferência fiscal' })).toBeVisible()
+    await expect(page.getByText(/Somente o dono ou o gerente decide a nota fiscal/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Fechar o dia' })).toHaveCount(0)
+
+    // O caixa vende; com a venda na fila, ele a vê, mas sem os botões de gestão.
+    await abrirCaixa(page)
+    await ler(page, '7891000000014')
+    await pagar(page)
+    await novaVenda(page)
+    await esperarSincronizado(page)
+    await servidor.sql(`update public.vendas set nfce_decisao = 'emitir' where empresa_id = $1 and numero = 1`, [dono.empresaId])
+    await page.goto('/vendas')
+    await page.getByRole('button', { name: 'Fila NFC-e' }).click()
+    const linha = page.locator('[data-fila-venda="01-000001"]')
+    await expect(linha).toContainText('Nota pendente')
+    await expect(linha.getByRole('button', { name: /Reemitir NFC-e|Marcar venda .* como resolvida/ })).toHaveCount(0)
+    await linha.getByRole('button', { name: 'Ver venda 01-000001 na fila da NFC-e' }).click()
+    const detalhe = page.getByRole('dialog', { name: 'Venda 01-000001 · Fila NFC-e' })
+    await expect(detalhe).toContainText('Nota pendente')
+    await expect(detalhe.getByRole('button', { name: 'Reemitir', exact: true })).toHaveCount(0)
+    await expect(detalhe.getByRole('button', { name: 'Marcar resolvida' })).toHaveCount(0)
   })
 
   test('estoquista lança e cadastra, mas não corrige lote nem mexe na equipe', async ({ page, servidor }) => {
@@ -96,6 +122,15 @@ test.describe('Papéis', () => {
     await expect(toast(page, /Saída registrada/)).toBeVisible()
     await page.goto('/historico')
     await expect(page.locator('[data-mov]').first()).toContainText('Edu Estoque')
+
+    // T-061: o estoquista enxerga o fluxo fiscal, mas não decide nem gere a fila.
+    await page.goto('/fiscal')
+    await expect(page.getByRole('heading', { level: 1, name: 'Conferência fiscal' })).toBeVisible()
+    await expect(page.getByText(/Somente o dono ou o gerente decide a nota fiscal/)).toBeVisible()
+    await page.goto('/vendas')
+    await expect(page.getByRole('button', { name: 'Fila NFC-e' })).toBeVisible()
+    await page.getByRole('button', { name: 'Fila NFC-e' }).click()
+    await expect(page.getByText('Sem vendas na fila da NFC-e')).toBeVisible()
   })
 
   test('gerente convida estoquista e caixa, mas não outro gerente', async ({ page, servidor }) => {
@@ -108,6 +143,43 @@ test.describe('Papéis', () => {
     const d = page.getByRole('dialog', { name: 'Convidar pessoa' })
     await expect(d.getByRole('radio', { name: /Gerente/ })).toHaveCount(0)
     await expect(d.getByRole('radio', { name: /Caixa/ })).toBeVisible()
+  })
+
+  test('gerente decide a nota na Conferência fiscal e gerencia a Fila NFC-e', async ({ page, servidor }) => {
+    const dono = await criarDonoComExemplo(servidor)
+    const gerente = await adicionarMembro(servidor, dono.usuarioId, dono.empresaId, 'gerente', 'Gil Gerente')
+    await servidor.sql(`update public.lojas set crt = 1 where empresa_id = $1`, [dono.empresaId])
+    await servidor.sql(
+      `update public.produtos set ncm = '38089199', cfop = '5102', cst_csosn = '102', origem = 0 where empresa_id = $1`,
+      [dono.empresaId],
+    )
+    await entrarComo(page, servidor, gerente.usuarioId)
+
+    // Vende no caixa e decide "Emitir" na Conferência fiscal (gerente pode decidir).
+    await abrirCaixa(page)
+    await ler(page, '7891000000014')
+    await pagar(page)
+    await novaVenda(page)
+    await esperarSincronizado(page)
+    await page.goto('/fiscal')
+    await expect(page.getByText(/Somente o dono ou o gerente decide a nota fiscal/)).toHaveCount(0)
+    const naConferencia = page.locator('section[aria-labelledby="conferencia-dia"] li').filter({ hasText: 'Venda 01-000001' })
+    await expect(naConferencia).toContainText('Pronta')
+    await naConferencia.getByRole('button', { name: 'Emitir', exact: true }).click()
+    await expect(toast(page, 'Venda 01-000001 marcada para emitir.')).toBeVisible()
+
+    // Na Fila NFC-e o gerente vê as ações de gestão e resolve a venda com motivo.
+    await page.goto('/vendas')
+    await page.getByRole('button', { name: 'Fila NFC-e' }).click()
+    const linha = page.locator('[data-fila-venda="01-000001"]')
+    await expect(linha).toContainText('Nota pendente')
+    await expect(linha.getByRole('button', { name: 'Reemitir NFC-e da venda 01-000001' })).toBeVisible()
+    await linha.getByRole('button', { name: 'Marcar venda 01-000001 como resolvida' }).click()
+    const modal = page.getByRole('dialog', { name: 'Marcar venda 01-000001 como resolvida' })
+    await modal.getByLabel(/Motivo da resolução/).fill('Venda sem nota por acordo com o cliente')
+    await modal.getByRole('button', { name: 'Marcar como resolvida' }).click()
+    await expect(toast(page, 'Venda 01-000001 marcada como resolvida.')).toBeVisible()
+    await expect(linha).toHaveCount(0)
   })
 })
 

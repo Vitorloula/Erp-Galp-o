@@ -6,8 +6,8 @@ export type EtapaProduto = 'Dados' | 'Preços' | 'Estoque' | 'Fiscal'
 /**
  * Ordem real das etapas do wizard, lida do próprio app: o indicador
  * (`ol[aria-label="Etapas"]` dentro do diálogo) lista as etapas que existem
- * neste build. Com FISCAL_ATIVO=false são 3 (Dados → Preços → Estoque);
- * com a etapa fiscal ativa, 4. O teste nunca fixa a lista (T-055 §3).
+ * neste build. Com FISCAL_ATIVO=true (T-061) são 4 (Dados → Preços → Estoque → Fiscal).
+ * O teste nunca fixa a lista (T-055 §3); o helper caminha até a última etapa real.
  */
 async function ordemProduto(dialogo: Locator): Promise<string[]> {
   return dialogo.locator('ol[aria-label="Etapas"] li button').evaluateAll(botoes =>
