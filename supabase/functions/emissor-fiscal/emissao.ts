@@ -132,6 +132,128 @@ export function regimeTributarioNotaas(crt: number | null | undefined): DadosPro
   throw new Error('Regime tributário (CRT) da loja não informado para o projeto NotaaS.')
 }
 
+type EnderecoNotaas = NonNullable<DadosProjetoNotaas['endereco']>
+
+const UFS_BRASIL = new Set([
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
+  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+])
+
+function limparTextoEndereco(valor: string): string {
+  return valor.replace(/\s+/g, ' ').trim()
+}
+
+function ufBrasileira(valor: string | null | undefined): string | undefined {
+  const uf = (valor ?? '').trim().toUpperCase()
+  return UFS_BRASIL.has(uf) ? uf : undefined
+}
+
+function pareceNumeroEndereco(valor: string): boolean {
+  const texto = valor.trim()
+  if (/^(?:s\/n|sn|sem\s+n[uú]mero)$/i.test(texto)) return true
+  return /^(?:n[ºo°.]?\s*)?\d+\s*[A-Za-z]?(?:\s*[-/]\s*[A-Za-z0-9]{1,6})?$/.test(texto)
+}
+
+function extrairCep(partes: string[]): { partes: string[]; cep?: string } {
+  let cep: string | undefined
+  const restantes: string[] = []
+  for (const original of partes) {
+    let parte = original
+    const achado = cep
+      ? null
+      : parte.match(/^(?:cep\s*:?\s*)?(\d{5})[-.\s]?(\d{3})$/i) ??
+        parte.match(/\bcep\s*:?\s*(\d{5})[-.\s]?(\d{3})\b/i) ??
+        parte.match(/(?:^|\s[-–—]\s*)(\d{5})[-.\s]?(\d{3})$/)
+    if (achado) {
+      cep = `${achado[1]}${achado[2]}`
+      parte = limparTextoEndereco(parte.replace(achado[0], '').replace(/[\s,;|/\-–—]+$/, ''))
+    }
+    if (parte) restantes.push(parte)
+  }
+  return cep ? { partes: restantes, cep } : { partes: restantes }
+}
+
+/**
+ * Monta o bloco `endereco` aceito no POST /org/projects da Org API da NotaaS
+ * (doc oficial: endereco.{logradouro, numero, complemento, bairro, cidade, uf, cep};
+ * cep só dígitos e uf a sigla do estado). O ERP guarda o endereço da loja em um
+ * único texto livre (`lojas.endereco`, convenção da tela Empresa:
+ * "Rua, número, bairro, cidade") + a coluna `uf`. Cada campo só entra quando é
+ * extraído de forma inequívoca: nada é inventado (cidade não sai do IBGE, CEP só
+ * com 8 dígitos, UF só com sigla válida) e campo ausente fica fora do payload.
+ */
+export function montarEnderecoNotaas(
+  contexto: Pick<ContextoEmissao, 'loja_endereco' | 'loja_uf'>,
+): EnderecoNotaas | undefined {
+  const bruto = limparTextoEndereco(contexto.loja_endereco ?? '')
+  const ufColuna = ufBrasileira(contexto.loja_uf)
+  let ufTexto: string | undefined
+  let cep: string | undefined
+  let partes = bruto
+    ? bruto.split(/[,;]+/).map(limparTextoEndereco).filter(Boolean)
+    : []
+
+  if (partes.length > 0) {
+    const comCep = extrairCep(partes)
+    partes = comCep.partes
+    cep = comCep.cep
+
+    // A última parte pode trazer a UF ("Cidade/BA", "Cidade - BA") ou ser só a
+    // sigla ("BA"). Sem separador explícito não se adivinha (evita "Natal" -> AL).
+    const ultima = partes[partes.length - 1]
+    if (ultima) {
+      const isolada = ultima.match(/^([A-Za-z]{2})$/)
+      const comSeparador = ultima.match(/^(.+?)\s*[\/\-–]\s*([A-Za-z]{2})$/)
+      if (isolada && ufBrasileira(isolada[1])) {
+        ufTexto = ufBrasileira(isolada[1])
+        partes.pop()
+      } else if (comSeparador && ufBrasileira(comSeparador[2])) {
+        ufTexto = ufBrasileira(comSeparador[2])
+        const semUf = limparTextoEndereco(comSeparador[1])
+        if (semUf) partes[partes.length - 1] = semUf
+        else partes.pop()
+      }
+    }
+  }
+
+  const logradouro = partes[0]
+  let indice = 1
+  let numero: string | undefined
+  if (partes[indice] && pareceNumeroEndereco(partes[indice])) {
+    numero = partes[indice]
+    indice += 1
+  }
+  const resto = partes.slice(indice)
+  let complemento: string | undefined
+  let bairro: string | undefined
+  let cidade: string | undefined
+  if (resto.length === 1) {
+    bairro = resto[0]
+  } else if (resto.length === 2) {
+    bairro = resto[0]
+    cidade = resto[1]
+  } else if (resto.length === 3) {
+    complemento = resto[0]
+    bairro = resto[1]
+    cidade = resto[2]
+  } else if (resto.length > 3) {
+    complemento = resto.slice(0, -2).join(', ')
+    bairro = resto[resto.length - 2]
+    cidade = resto[resto.length - 1]
+  }
+
+  const endereco: EnderecoNotaas = {}
+  if (logradouro) endereco.logradouro = logradouro
+  if (numero) endereco.numero = numero
+  if (complemento) endereco.complemento = complemento
+  if (bairro) endereco.bairro = bairro
+  if (cidade) endereco.cidade = cidade
+  const uf = ufColuna ?? ufTexto
+  if (uf) endereco.uf = uf
+  if (cep) endereco.cep = cep
+  return Object.keys(endereco).length > 0 ? endereco : undefined
+}
+
 export function montarProjetoDaLoja(contexto: ContextoEmissao, cadastro: CadastroFiscalSnapshot): DadosProjetoNotaas {
   const cnpj = somenteDigitos(cadastro.cnpj)
   if (cnpj.length !== 14) throw new Error('CNPJ da loja inválido para o projeto NotaaS.')
@@ -148,6 +270,8 @@ export function montarProjetoDaLoja(contexto: ContextoEmissao, cadastro: Cadastr
   if (im) projeto.inscricaoMunicipal = im
   const municipio = somenteDigitos(contexto.loja_cod_municipio_ibge)
   if (municipio.length === 7) projeto.codigoMunicipio = municipio
+  const endereco = montarEnderecoNotaas(contexto)
+  if (endereco) projeto.endereco = endereco
   return projeto
 }
 

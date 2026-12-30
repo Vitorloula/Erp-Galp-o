@@ -5,6 +5,7 @@ import {
   chaveIdempotenciaPadrao,
   hashPayload,
   idempotencyKeyValida,
+  montarEnderecoNotaas,
   montarPayloadNFCe,
   montarProjetoDaLoja,
   PAYLOAD_FIXTURE_DRYRUN,
@@ -19,6 +20,8 @@ const fixture = <T>(nome: string): T =>
   JSON.parse(readFileSync(new URL(`./fixtures/${nome}`, import.meta.url), 'utf8')) as T
 
 const SNAPSHOT = fixture<SnapshotFiscalEmissao>('snapshot-fiscal.json')
+const PROJETO_COM_ENDERECO = fixture<Record<string, unknown>>('golden-projeto-notaas-com-endereco.json')
+const PROJETO_SEM_ENDERECO = fixture<Record<string, unknown>>('golden-projeto-notaas-sem-endereco.json')
 
 function snapshot(alterar?: (s: SnapshotFiscalEmissao) => void): SnapshotFiscalEmissao {
   const s = structuredClone(SNAPSHOT)
@@ -126,9 +129,98 @@ describe('projeto NotaaS e fixture de homologação', () => {
       inscricaoEstadual: 'ISENTO',
       inscricaoMunicipal: 'ISENTO',
       codigoMunicipio: '2918357',
+      endereco: { logradouro: 'Rua Teste', numero: '100', uf: 'BA' },
     })
     expect(() => montarProjetoDaLoja(CONTEXTO, { ...SNAPSHOT.cadastro!, cnpj: '123' })).toThrow('CNPJ')
     expect(() => montarProjetoDaLoja(CONTEXTO, { ...SNAPSHOT.cadastro!, crt: null })).toThrow('CRT')
+  })
+
+  it('payload de criação COM endereço completo bate com o golden file da Org API', () => {
+    const contextoCompleto: ContextoEmissao = {
+      ...CONTEXTO,
+      loja_endereco: 'Avenida Paulista, 1000, Bela Vista, São Paulo/SP, 01310-100',
+      loja_uf: 'SP',
+      loja_cod_municipio_ibge: '3550308',
+    }
+    const projeto = montarProjetoDaLoja(contextoCompleto, SNAPSHOT.cadastro!)
+    expect(projeto).toEqual(PROJETO_COM_ENDERECO)
+    expect(projeto.endereco).toEqual({
+      logradouro: 'Avenida Paulista',
+      numero: '1000',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+      cep: '01310100',
+    })
+  })
+
+  it('payload de criação SEM endereço/UF não inclui o campo endereco e bate com o golden file', () => {
+    const contextoSemEndereco: ContextoEmissao = {
+      ...CONTEXTO,
+      loja_endereco: null,
+      loja_uf: null,
+      loja_cod_municipio_ibge: null,
+    }
+    const projeto = montarProjetoDaLoja(contextoSemEndereco, SNAPSHOT.cadastro!)
+    expect(projeto).toEqual(PROJETO_SEM_ENDERECO)
+    expect('endereco' in projeto).toBe(false)
+    expect('codigoMunicipio' in projeto).toBe(false)
+  })
+
+  it('endereço da loja de homologação (texto livre com "TESTE - ... Cidade/UF") vira endereco estruturado', () => {
+    const contextoQa: ContextoEmissao = {
+      ...CONTEXTO,
+      loja_nome: 'TESTE QA HOMOLOGACAO 2 (fixture - Joao Dourado/BA)',
+      loja_endereco: 'TESTE - Rua Fixture Homologacao, 100, Centro, Joao Dourado/BA',
+      loja_uf: 'BA',
+      loja_cod_municipio_ibge: '2918357',
+    }
+    const cadastroQa = { ...SNAPSHOT.cadastro!, cnpj: '20251230000130' }
+    const projeto = montarProjetoDaLoja(contextoQa, cadastroQa)
+    expect(projeto.ambiente).toBe(2)
+    expect(projeto.codigoMunicipio).toBe('2918357')
+    expect(projeto.endereco).toEqual({
+      logradouro: 'TESTE - Rua Fixture Homologacao',
+      numero: '100',
+      bairro: 'Centro',
+      cidade: 'Joao Dourado',
+      uf: 'BA',
+    })
+    expect('cep' in (projeto.endereco ?? {})).toBe(false)
+  })
+
+  it('endereço: campo faltante não vai no payload e nada é inventado (UF/IBGE/cidade)', () => {
+    // Só a coluna uf preenchida: envia apenas uf, sem rua/cidade inventadas.
+    expect(montarEnderecoNotaas({ loja_endereco: null, loja_uf: 'ba' })).toEqual({ uf: 'BA' })
+    // Rua e número sem UF: não deriva UF do IBGE nem cidade do código IBGE.
+    const semUf = montarProjetoDaLoja(
+      { ...CONTEXTO, loja_endereco: 'Rua Teste, 100', loja_uf: null, loja_cod_municipio_ibge: '2918357' },
+      SNAPSHOT.cadastro!,
+    )
+    expect(semUf.endereco).toEqual({ logradouro: 'Rua Teste', numero: '100' })
+    expect(semUf.codigoMunicipio).toBe('2918357')
+    expect('uf' in (semUf.endereco ?? {})).toBe(false)
+    // "Natal" é cidade, não UF AL; e UF inválida ('XX') fica de fora.
+    expect(montarEnderecoNotaas({ loja_endereco: 'Rua Teste, 100, Centro, Natal', loja_uf: 'XX' })).toEqual({
+      logradouro: 'Rua Teste',
+      numero: '100',
+      bairro: 'Centro',
+      cidade: 'Natal',
+    })
+    // Complemento e CEP (com prefixo "CEP", normalizado só para dígitos) entram quando presentes.
+    expect(
+      montarEnderecoNotaas({ loja_endereco: 'Rua X, 10, Bloco B, Centro, São Paulo - SP, CEP 01310-100', loja_uf: 'SP' }),
+    ).toEqual({
+      logradouro: 'Rua X',
+      numero: '10',
+      complemento: 'Bloco B',
+      bairro: 'Centro',
+      cidade: 'São Paulo',
+      uf: 'SP',
+      cep: '01310100',
+    })
+    // Texto vazio/espaços e UF inválida não geram endereco nenhum.
+    expect(montarEnderecoNotaas({ loja_endereco: '   ', loja_uf: '  ' })).toBeUndefined()
   })
 
   it('fixture de dryRun é claramente marcada como teste e nunca traz CST/alíquota inventada', () => {

@@ -478,6 +478,7 @@ describe('emissor-fiscal — emissão NFC-e de venda', () => {
       ambiente: 2,
       regimeTributario: '3',
       codigoMunicipio: '2918357',
+      endereco: { logradouro: 'Rua Teste', numero: '100', uf: 'BA' },
     })
     expect(nc.criarApiKeyProjeto).toHaveLength(1)
     expect(chamadas.salvarCredencial[0]).toMatchObject({
@@ -487,6 +488,19 @@ describe('emissor-fiscal — emissão NFC-e de venda', () => {
       ambiente: 'homologacao',
       projetoExternoId: 'proj_fixture_001',
     })
+  })
+
+  it('sem endereço/UF na loja, o provisionamento não envia o campo endereco', async () => {
+    const { banco } = bancoFalso({
+      credencial: null,
+      contexto: contexto({ loja_endereco: null, loja_uf: null, loja_cod_municipio_ibge: null }),
+    })
+    const { notaas, chamadas: nc } = notaasFalso({ projetos: [] })
+    const r = await criarHandler({ notaas, banco })(requisicao(CORPO_EMITIR))
+    expect(r.status).toBe(202)
+    expect(nc.criarProjeto).toHaveLength(1)
+    expect('endereco' in (nc.criarProjeto[0] as Record<string, unknown>)).toBe(false)
+    expect('codigoMunicipio' in (nc.criarProjeto[0] as Record<string, unknown>)).toBe(false)
   })
 
   it('dry_run:true numa venda real valida snapshot/payload na NotaaS sem criar tentativa nem gravar resultado', async () => {
