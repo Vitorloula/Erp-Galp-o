@@ -281,7 +281,8 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: (tela?: TelaMenuCaixa) => 
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left" onClick={() => setEditando(i)}>
                   <span className="w-6 text-xs font-semibold text-texto-3">{k + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-tinta">{i.descricao}</span>
+                    {/* [PONTO-UI #42] Nome do produto em 18px (antes: padrão ~16px). REVERTER: remover text-lg. */}
+                    <span className="block truncate text-lg font-semibold text-tinta">{i.descricao}</span>
                     <span className="block text-xs text-texto-2">
                       {formatarNumero(i.quantidade)} {i.unidade} × {formatarReais(i.precoUnitario)}
                       {i.descontoItem > 0 && ` · desconto ${formatarReais(i.descontoItem)}`}
@@ -351,7 +352,8 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: (tela?: TelaMenuCaixa) => 
           )}
           <div className="flex items-end justify-between">
             <span className="text-sm font-semibold text-texto-2">Total</span>
-            <span className="text-3xl font-black tabular-nums text-tinta" data-total>{formatarReais(totais.total)}</span>
+            {/* [PONTO-UI #42] Total em 32px+ (antes: text-3xl/30px) — leitura rápida em monitor de caixa ruim. REVERTER: voltar para text-3xl. */}
+            <span className="text-[32px] font-black tabular-nums text-tinta" data-total>{formatarReais(totais.total)}</span>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">

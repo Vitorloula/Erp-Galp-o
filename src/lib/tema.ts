@@ -10,15 +10,21 @@ export type TemaEfetivo = 'claro' | 'escuro'
 export const CHAVE_TEMA = 'ponto-tema'
 export const COR_TEMA: Record<TemaEfetivo, string> = { claro: '#FAFAF8', escuro: '#171512' }
 
+// [PONTO-UI #42] Padrão "claro" (antes: "auto" herdava o Windows). Motivo: legibilidade em monitor de caixa ruim.
+// REVERTER: trocar os dois retornos abaixo para 'auto' e, em resolverTema, voltar a consultar o sistema quando pref === 'auto'.
 export function normalizarPreferencia(valor: unknown): PreferenciaTema {
-  return valor === 'claro' || valor === 'escuro' ? valor : 'auto'
+  return valor === 'claro' || valor === 'escuro' || valor === 'auto' ? valor : 'claro'
 }
 
 export function lerPreferenciaTema(): PreferenciaTema {
   try {
+    // [PONTO-UI #42] Sem preferência salva, o padrão é "claro" (antes: "auto", que herdava o Windows e
+    // abria o sistema escuro sem o lojista saber que existia opção clara). "Automático" continua
+    // disponível para quem escolher explicitamente em Mais → Aparência.
+    // REVERTER: trocar o retorno do null/inválido para 'auto'.
     return normalizarPreferencia(JSON.parse(localStorage.getItem(CHAVE_TEMA) ?? 'null'))
   } catch {
-    return 'auto'
+    return 'claro'
   }
 }
 

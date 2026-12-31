@@ -16,10 +16,14 @@
     <title>Ponto — Gestão de Loja</title>
     <script>
       // Anti-flash: aplica o tema antes do primeiro paint, sem esperar o bundle.
+      // [PONTO-UI #42] Padrão "claro" (antes: "auto", herdava o Windows e abria escuro sem o usuário saber).
+      // Motivo: operação de caixa em monitor de baixa qualidade — tema claro é o objetivo (issue #42).
+      // REVERTER: voltar var p = 'auto' e a linha do "escuro" para:
+      //   p === 'escuro' || (p !== 'claro' && window.matchMedia && ...)
       (function () {
-        var p = 'auto'
+        var p = 'claro'
         try { p = JSON.parse(localStorage.getItem('ponto-tema') || 'null') } catch (e) {}
-        var escuro = p === 'escuro' || (p !== 'claro' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        var escuro = p === 'escuro' || (p === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro'
         var meta = document.querySelector('meta[name="theme-color"]')
         if (meta) meta.setAttribute('content', escuro ? '#171512' : '#FAFAF8')
