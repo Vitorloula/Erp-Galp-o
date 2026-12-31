@@ -1,4 +1,4 @@
-import { ArrowLeft, CloudOff, LoaderCircle, Menu, RefreshCw, Store, TriangleAlert, Wifi } from 'lucide-react'
+import { ArrowLeft, CloudOff, LoaderCircle, RefreshCw, Store, TriangleAlert, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { TelaCheia } from '../../components/TelaCheia'
@@ -13,7 +13,7 @@ import { lerNumero } from '../../lib/formato'
 import { PdvProvider, usePdv, type CaixaLocal } from '../../pdv/contexto'
 import { dispositivoId } from '../../pdv/local'
 import { centavos, formatarReais, uuidv7 } from '../../pdv/venda'
-import { MenuCaixa } from './MenuCaixa'
+import { MenuCaixa, type Tela as TelaMenu } from './MenuCaixa'
 import { TelaVenda } from './Venda'
 
 /** Frente de caixa (PDV) em tela cheia. Vende sem internet; sincroniza sozinho quando a conexão volta. */
@@ -37,7 +37,11 @@ export function Pdv() {
 
 function Caixa() {
   const pdv = usePdv()
-  const [menu, setMenu] = useState(false)
+  // [PONTO-UI #49] menu guarda a tela inicial do MenuCaixa (null = fechado). Antes: boolean simples.
+  // REVERTER: voltar para "const [menu, setMenu] = useState(false)", setMenu(true)/setMenu(false) e
+  // <MenuCaixa aberto={menu} aoFechar={() => setMenu(false)} />.
+  const [menu, setMenu] = useState<TelaMenu | null>(null)
+  const abrirMenu = (tela?: TelaMenu) => setMenu(tela ?? 'menu')
   if (!pdv.pronto) return <Carregando texto="Abrindo o caixa..." />
   if (pdv.bloqueadoPorOutraAba)
     return (
@@ -53,18 +57,22 @@ function Caixa() {
   if (!pdv.temCatalogo) tela = <PreparandoCatalogo />
   else if (!pdv.caixa) tela = <EscolherCaixa />
   else if (!pdv.sessao) tela = <AbrirCaixa />
-  else tela = <TelaVenda abrirMenu={() => setMenu(true)} />
+  else tela = <TelaVenda abrirMenu={abrirMenu} />
 
   return (
     <div className="flex min-h-dvh flex-col bg-chao">
-      <BarraTopo aoAbrirMenu={pdv.sessao ? () => setMenu(true) : undefined} />
+      {/* [PONTO-UI #49] Botão hambúrguer do topo removido: com a BarraAcoesCaixa sempre visível,
+          abrir o menu virou passo redundante (decisão do dono em uso real). O MenuCaixa continua
+          acessível via F10 e pelos botões da barra. REVERTER: recolocar a prop aoAbrirMenu em
+          BarraTopo e o bloco do botão <Menu/> no canto direito do header. */}
+      <BarraTopo />
       {tela}
-      {pdv.sessao && <MenuCaixa aberto={menu} aoFechar={() => setMenu(false)} />}
+      {pdv.sessao && <MenuCaixa aberto={menu !== null} telaInicial={menu ?? 'menu'} aoFechar={() => setMenu(null)} />}
     </div>
   )
 }
 
-function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
+function BarraTopo() {
   const { usuario } = useAuth()
   const { empresa, loja, lojas } = useAtiva()
   const { caixa } = usePdv()
@@ -87,17 +95,13 @@ function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
           {usuario?.nome}
         </p>
       </div>
+      {/* [PONTO-UI #55] IndicadorSync recolocado no topo (auditoria UX P2, issue #55): o operador
+          precisa ver "Offline · N pendentes" no alto da tela de venda, sem procurar o botão
+          Sincronizar da barra inferior. O botão da BarraAcoesCaixa continua existindo; o
+          hambúrguer removido (#49) NÃO volta — decisão do dono mantida.
+          REVERTER: remover o <IndicadorSync /> abaixo; o componente exportado e seus testes
+          continuam no código para reuso. */}
       <IndicadorSync />
-      {aoAbrirMenu && (
-        <button
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-botao p-2 text-papel/80 transition hover:bg-papel/10 hover:text-papel"
-          onClick={aoAbrirMenu}
-          aria-label="Menu do caixa (F10)"
-          title="Menu do caixa (F10)"
-        >
-          <Menu className="size-5" />
-        </button>
-      )}
     </header>
   )
 }
