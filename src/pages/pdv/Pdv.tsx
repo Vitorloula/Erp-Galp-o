@@ -95,10 +95,13 @@ function BarraTopo() {
           {usuario?.nome}
         </p>
       </div>
-      {/* [PONTO-UI #49] IndicadorSync e botão hambúrguer removidos do topo: com a BarraAcoesCaixa
-          sempre visível, viraram redundância (decisão do dono em uso real). O componente
-          IndicadorSync abaixo continua existindo (exportado, com testes) para reuso futuro.
-          REVERTER: recolocar <IndicadorSync /> e o bloco do botão <Menu/> (com a prop aoAbrirMenu). */}
+      {/* [PONTO-UI #55] IndicadorSync recolocado no topo (auditoria UX P2, issue #55): o operador
+          precisa ver "Offline · N pendentes" no alto da tela de venda, sem procurar o botão
+          Sincronizar da barra inferior. O botão da BarraAcoesCaixa continua existindo; o
+          hambúrguer removido (#49) NÃO volta — decisão do dono mantida.
+          REVERTER: remover o <IndicadorSync /> abaixo; o componente exportado e seus testes
+          continuam no código para reuso. */}
+      <IndicadorSync />
     </header>
   )
 }
