@@ -296,10 +296,16 @@ export function Layout() {
       </header>
 
       <div className="space-y-2 px-4 pt-3 empty:hidden sm:px-6 lg:px-10">
+        {/* [PONTO-UI banner-offline] O QUE MUDOU: texto do aviso offline da retaguarda.
+            POR QUÊ: dizia "os lançamentos só serão salvos quando a conexão voltar", mas não há
+            fila offline na retaguarda (registrarEntrada é RPC direta, src/lib/dados/movimentos.ts);
+            a promessa era falsa e quebrava a confiança do lojista na primeira queda de rede.
+            Agora o texto é verdadeiro e orienta o próximo passo.
+            REVERTER: restaurar a linha abaixo para "Sem internet. Os lançamentos só serão salvos quando a conexão voltar." */}
         {!online && (
           <Aviso tom="erro">
             <span className="flex items-center gap-2">
-              <WifiOff className="size-4.5" /> Sem internet. Os lançamentos só serão salvos quando a conexão voltar.
+              <WifiOff className="size-4.5" /> Sem internet. Novos lançamentos não são salvos — aguarde a conexão para registrar.
             </span>
           </Aviso>
         )}
