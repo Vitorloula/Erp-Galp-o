@@ -18,14 +18,14 @@ export function BarraAcoesCaixa({ abrirMenu }: { abrirMenu: (tela?: TelaMenuCaix
   // [PONTO-UI #49] Cada ação com uma cor suave própria (paleta clara do sistema, nada agressivo):
   // Vendas azul (info), Sangria vermelho claro (saída de dinheiro), Suprimento verde claro (entrada),
   // Sincronizar âmbar (fica vermelho se houver erro de envio — o selo conta as pendências),
-  // Fechar tinta sólida (ação de fim de dia — a única escura).
+  // Fechar em cinza quente claro (chao) — neutro e calmo, sem competir com as ações de dinheiro.
   // REVERTER: remover as classes de cor de cada item abaixo (voltar ao neutro btn-secundario).
   const acoes: { tela: TelaMenuCaixa; icone: typeof History; titulo: string; curto: string; selo?: number; cor: string }[] = [
     { tela: 'vendas', icone: History, titulo: 'Últimas vendas', curto: 'Vendas', cor: 'bg-info-fundo text-info hover:opacity-80' },
     { tela: 'sangria', icone: ArrowUpFromLine, titulo: 'Sangria (retirar dinheiro)', curto: 'Sangria', cor: 'bg-erro-fundo text-erro hover:opacity-80' },
     { tela: 'suprimento', icone: ArrowDownToLine, titulo: 'Suprimento (colocar dinheiro)', curto: 'Suprimento', cor: 'bg-marca/15 text-marca-escura hover:opacity-80' },
     { tela: 'sincronizacao', icone: RefreshCw, titulo: 'Sincronização', curto: 'Sincronizar', selo: pend || undefined, cor: sincErro ? 'bg-erro-fundo text-erro hover:opacity-80' : 'bg-alerta-fundo text-alerta hover:opacity-80' },
-    { tela: 'fechar', icone: Lock, titulo: 'Fechar caixa', curto: 'Fechar', cor: 'bg-tinta text-papel hover:opacity-80' },
+    { tela: 'fechar', icone: Lock, titulo: 'Fechar caixa', curto: 'Fechar', cor: 'bg-chao text-tinta hover:opacity-80' },
   ]
   return (
     <nav
