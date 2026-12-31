@@ -768,7 +768,9 @@ describe('Pdv', () => {
     expect(screen.getByText('Loja Centro · Ana')).toBeTruthy()
     expect(screen.getByText('Passe o código de barras ou digite o código/nome do produto.')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Menu do caixa (F10)' }))
+    // [PONTO-UI #49] Botão hambúrguer do topo removido (redundante com a barra de ações);
+    // o menu do caixa continua acessível pelo atalho F10.
+    fireEvent.keyDown(window, { key: 'F10' })
     const dialog = await screen.findByRole('dialog', { name: 'Menu do caixa' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu do caixa' })).toBeNull())

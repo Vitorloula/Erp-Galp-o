@@ -1,4 +1,4 @@
-import { ArrowLeft, CloudOff, LoaderCircle, Menu, RefreshCw, Store, TriangleAlert, Wifi } from 'lucide-react'
+import { ArrowLeft, CloudOff, LoaderCircle, RefreshCw, Store, TriangleAlert, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { TelaCheia } from '../../components/TelaCheia'
@@ -61,14 +61,18 @@ function Caixa() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-chao">
-      <BarraTopo aoAbrirMenu={pdv.sessao ? () => setMenu('menu') : undefined} />
+      {/* [PONTO-UI #49] Botão hambúrguer do topo removido: com a BarraAcoesCaixa sempre visível,
+          abrir o menu virou passo redundante (decisão do dono em uso real). O MenuCaixa continua
+          acessível via F10 e pelos botões da barra. REVERTER: recolocar a prop aoAbrirMenu em
+          BarraTopo e o bloco do botão <Menu/> no canto direito do header. */}
+      <BarraTopo />
       {tela}
       {pdv.sessao && <MenuCaixa aberto={menu !== null} telaInicial={menu ?? 'menu'} aoFechar={() => setMenu(null)} />}
     </div>
   )
 }
 
-function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
+function BarraTopo() {
   const { usuario } = useAuth()
   const { empresa, loja, lojas } = useAtiva()
   const { caixa } = usePdv()
@@ -91,20 +95,10 @@ function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
           {usuario?.nome}
         </p>
       </div>
-      {/* [PONTO-UI #49] IndicadorSync removido do topo: o estado de sincronização agora mora no botão
-          "Sincronizar" da BarraAcoesCaixa (antes a mesma info aparecia em duas áreas — redundante).
-          O componente IndicadorSync abaixo continua existindo (exportado, com testes) para reuso futuro.
-          REVERTER: recolocar <IndicadorSync /> nesta posição. */}
-      {aoAbrirMenu && (
-        <button
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-botao p-2 text-papel/80 transition hover:bg-papel/10 hover:text-papel"
-          onClick={aoAbrirMenu}
-          aria-label="Menu do caixa (F10)"
-          title="Menu do caixa (F10)"
-        >
-          <Menu className="size-5" />
-        </button>
-      )}
+      {/* [PONTO-UI #49] IndicadorSync e botão hambúrguer removidos do topo: com a BarraAcoesCaixa
+          sempre visível, viraram redundância (decisão do dono em uso real). O componente
+          IndicadorSync abaixo continua existindo (exportado, com testes) para reuso futuro.
+          REVERTER: recolocar <IndicadorSync /> e o bloco do botão <Menu/> (com a prop aoAbrirMenu). */}
     </header>
   )
 }
