@@ -10,13 +10,15 @@ import type { EventoPendente, VendaLocal } from '../../pdv/local'
 import { FORMAS, NOME_FORMA, centavos, formatarReais, uuidv7, type FormaPagamento } from '../../pdv/venda'
 import { Cupom, type DadosCupom } from './Cupom'
 
-type Tela = 'menu' | 'sangria' | 'suprimento' | 'vendas' | 'fechar' | 'sincronizacao'
+// [PONTO-UI #49] Tela exportada para a BarraAcoesCaixa abrir direto na ação pedida (antes: sempre 'menu').
+// REVERTER: voltar para "type Tela = ..." sem export e remover a prop telaInicial abaixo.
+export type Tela = 'menu' | 'sangria' | 'suprimento' | 'vendas' | 'fechar' | 'sincronizacao'
 
-export function MenuCaixa({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+export function MenuCaixa({ aberto, aoFechar, telaInicial }: { aberto: boolean; aoFechar: () => void; telaInicial?: Tela }) {
   const [tela, setTela] = useState<Tela>('menu')
   useEffect(() => {
-    if (aberto) setTela('menu')
-  }, [aberto])
+    if (aberto) setTela(telaInicial ?? 'menu')
+  }, [aberto, telaInicial])
   const fechar = () => aoFechar()
   const titulos: Record<Tela, string> = {
     menu: 'Menu do caixa',

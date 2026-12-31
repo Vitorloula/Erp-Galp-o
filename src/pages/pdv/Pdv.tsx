@@ -13,7 +13,7 @@ import { lerNumero } from '../../lib/formato'
 import { PdvProvider, usePdv, type CaixaLocal } from '../../pdv/contexto'
 import { dispositivoId } from '../../pdv/local'
 import { centavos, formatarReais, uuidv7 } from '../../pdv/venda'
-import { MenuCaixa } from './MenuCaixa'
+import { MenuCaixa, type Tela as TelaMenu } from './MenuCaixa'
 import { TelaVenda } from './Venda'
 
 /** Frente de caixa (PDV) em tela cheia. Vende sem internet; sincroniza sozinho quando a conexão volta. */
@@ -37,7 +37,11 @@ export function Pdv() {
 
 function Caixa() {
   const pdv = usePdv()
-  const [menu, setMenu] = useState(false)
+  // [PONTO-UI #49] menu guarda a tela inicial do MenuCaixa (null = fechado). Antes: boolean simples.
+  // REVERTER: voltar para "const [menu, setMenu] = useState(false)", setMenu(true)/setMenu(false) e
+  // <MenuCaixa aberto={menu} aoFechar={() => setMenu(false)} />.
+  const [menu, setMenu] = useState<TelaMenu | null>(null)
+  const abrirMenu = (tela?: TelaMenu) => setMenu(tela ?? 'menu')
   if (!pdv.pronto) return <Carregando texto="Abrindo o caixa..." />
   if (pdv.bloqueadoPorOutraAba)
     return (
@@ -53,13 +57,13 @@ function Caixa() {
   if (!pdv.temCatalogo) tela = <PreparandoCatalogo />
   else if (!pdv.caixa) tela = <EscolherCaixa />
   else if (!pdv.sessao) tela = <AbrirCaixa />
-  else tela = <TelaVenda abrirMenu={() => setMenu(true)} />
+  else tela = <TelaVenda abrirMenu={abrirMenu} />
 
   return (
     <div className="flex min-h-dvh flex-col bg-chao">
-      <BarraTopo aoAbrirMenu={pdv.sessao ? () => setMenu(true) : undefined} />
+      <BarraTopo aoAbrirMenu={pdv.sessao ? () => setMenu('menu') : undefined} />
       {tela}
-      {pdv.sessao && <MenuCaixa aberto={menu} aoFechar={() => setMenu(false)} />}
+      {pdv.sessao && <MenuCaixa aberto={menu !== null} telaInicial={menu ?? 'menu'} aoFechar={() => setMenu(null)} />}
     </div>
   )
 }
@@ -87,7 +91,10 @@ function BarraTopo({ aoAbrirMenu }: { aoAbrirMenu?: () => void }) {
           {usuario?.nome}
         </p>
       </div>
-      <IndicadorSync />
+      {/* [PONTO-UI #49] IndicadorSync removido do topo: o estado de sincronização agora mora no botão
+          "Sincronizar" da BarraAcoesCaixa (antes a mesma info aparecia em duas áreas — redundante).
+          O componente IndicadorSync abaixo continua existindo (exportado, com testes) para reuso futuro.
+          REVERTER: recolocar <IndicadorSync /> nesta posição. */}
       {aoAbrirMenu && (
         <button
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-botao p-2 text-papel/80 transition hover:bg-papel/10 hover:text-papel"

@@ -29,6 +29,9 @@ import {
   type Pagamento,
 } from '../../pdv/venda'
 import { Cupom, type DadosCupom } from './Cupom'
+// [PONTO-UI #49] Overlay de ações do caixa (pílula flutuante). REVERTER: remover import e o <BarraAcoesCaixa/> na section de itens.
+import { BarraAcoesCaixa } from './BarraAcoesCaixa'
+import type { Tela as TelaMenuCaixa } from './MenuCaixa'
 
 type ModalVenda = null | 'busca' | 'desconto' | 'pagamento' | 'preco' | 'camera' | 'cancelar'
 
@@ -39,7 +42,9 @@ interface Alerta {
   codigo?: string
 }
 
-export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
+// [PONTO-UI #49] abrirMenu agora aceita a tela do MenuCaixa (ex.: abrir direto em Sangria).
+// REVERTER: voltar para "(abrirMenu: () => void)" e "F10: () => abrirMenu()".
+export function TelaVenda({ abrirMenu }: { abrirMenu: (tela?: TelaMenuCaixa) => void }) {
   const pdv = usePdv()
   const { empresa, loja, lojas } = useAtiva()
   const { usuario } = useAuth()
@@ -190,7 +195,7 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
         F2: () => setModal('busca'),
         F3: () => itens.length && setModal('desconto'),
         F4: () => itens.length && setModal('pagamento'),
-        F10: abrirMenu,
+        F10: () => abrirMenu(),
         Escape: () => itens.length && setModal('cancelar'),
       }
       if (acoes[e.key]) {
@@ -206,6 +211,9 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
 
   return (
     <main className="flex flex-1 flex-col gap-3 p-3 pb-40 lg:flex-row lg:p-4 lg:pb-4">
+      {/* [PONTO-UI #49] A BarraAcoesCaixa é o último filho desta section (flex-col): fica fixa no
+          rodapé da lista de produtos, posição definida pelo lojista (issue #49).
+          REVERTER: remover o <BarraAcoesCaixa/> (e deletar o componente). */}
       <section className="cartao flex min-h-0 flex-1 flex-col overflow-hidden">
         <form
           className="flex gap-2 border-b border-borda p-3"
@@ -324,6 +332,8 @@ export function TelaVenda({ abrirMenu }: { abrirMenu: () => void }) {
             ))}
           </ul>
         )}
+        {/* [PONTO-UI #49] Overlay das ações do caixa (ver BarraAcoesCaixa.tsx). REVERTER: remover esta linha. */}
+        <BarraAcoesCaixa abrirMenu={abrirMenu} />
       </section>
 
       {/* Totais: lateral no computador, barra fixa embaixo no celular */}
