@@ -251,7 +251,7 @@ describe('BoasVindas', () => {
     renderComRota(<BoasVindas />)
     fireEvent.change(screen.getByLabelText(/Recebi um convite/), { target: { value: 'http://x' } })
     fireEvent.submit(screen.getByLabelText(/Recebi um convite/).closest('form')!)
-    expect(screen.getByText(/Cole o link do convite completo/)).toBeTruthy()
+    expect(screen.getByText(/Convite não reconhecido. Copie o link inteiro/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText(/Recebi um convite/), { target: { value: 'codigo' } })
     fireEvent.submit(screen.getByLabelText(/Recebi um convite/).closest('form')!)
     expect(h.convite.guardar).toHaveBeenCalledWith('token')

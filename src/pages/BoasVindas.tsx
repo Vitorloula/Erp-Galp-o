@@ -50,7 +50,11 @@ export function BoasVindas({ dentroDoSistema }: { dentroDoSistema?: boolean }) {
   function usarConvite(e: React.FormEvent) {
     e.preventDefault()
     const token = empresas.tokenDoConvite(link)
-    if (!token) return setErro('Cole o link do convite completo (ou o código de 64 caracteres).')
+    // [PONTO-UI #65] O QUE MUDOU: a mensagem de erro do convite não fala mais em "código de 64 caracteres".
+    // POR QUÊ: o lojista leigo não sabe o que é um código de 64 caracteres e se assusta; o campo já aceita
+    // colar o link inteiro do convite. Agora o erro diz o que fazer, em linguagem humana.
+    // REVERTER: restaurar a linha para setErro('Cole o link do convite completo (ou o código de 64 caracteres).')
+    if (!token) return setErro('Convite não reconhecido. Copie o link inteiro que você recebeu e cole aqui de novo.')
     guardarConvite(token)
     window.location.assign('/') // abre a tela do convite
   }
